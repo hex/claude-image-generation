@@ -753,7 +753,8 @@ body {
   }
   .brand { padding: 0; margin: 0 auto 0 0; border: 0; }
   .theme { margin: 0; width: 180px; }
-  .sessions { order: 3; flex: 1 0 100%; flex-direction: row; gap: 6px; overflow-x: auto; }
+  /* The padding, taken back by the margin, keeps a chip's focus ring inside the scrolling row. */
+  .sessions { order: 3; flex: 1 0 100%; flex-direction: row; gap: 6px; overflow-x: auto; padding: 4px; margin: -4px; }
   .sessions > li { flex: none; }
   .session-row { grid-template-columns: auto auto auto; gap: 6px; padding: 3px 10px; background: var(--matte); }
   /* A chip has no hover to show its delete button on; Delete project… on the top line does it. */
@@ -761,7 +762,7 @@ body {
   .lamp:not(.live) { display: none; }
   .providers { order: 4; flex: 1 0 100%; display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; border: 0; }
   .rail-title { margin: 0; padding: 0; }
-  .provider-toggles { flex-direction: row; gap: 6px; overflow-x: auto; }
+  .provider-toggles { flex-direction: row; gap: 6px; overflow-x: auto; padding: 4px; margin: -4px; }
   .provider-toggles > li { flex: none; }
   .provider-toggle { width: auto; grid-template-columns: auto auto auto; gap: 6px; padding: 3px 10px; background: var(--matte); }
   .toggle-mark:empty { display: none; }
