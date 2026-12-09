@@ -33,6 +33,7 @@ const loupeNote = document.getElementById('loupe-note');
 const loupePrompt = document.getElementById('loupe-prompt');
 const themeInputs = [...document.querySelectorAll('.theme input')];
 const deleteProject = document.getElementById('delete-project');
+const clearGone = document.getElementById('clear-gone');
 const confirmDialog = document.getElementById('confirm');
 const confirmTitle = document.getElementById('confirm-title');
 const confirmBody = document.getElementById('confirm-body');
@@ -743,6 +744,9 @@ function applyFilter() {
   const session = selected !== null && runs.find(run => run.cwd === selected);
   here.textContent = selected === null ? 'All projects' : session ? session.session : selected;
   deleteProject.hidden = !runs.some(run => run.cwd === selected && run.status !== 'live');
+  const gone = goneRuns().length;
+  clearGone.hidden = !gone;
+  clearGone.textContent = 'Clear ' + counted(gone, 'gone run') + '\u2026';
   runCount.textContent = shown + (shown === 1 ? ' run' : ' runs');
   sizeStrips();
 }
@@ -765,33 +769,58 @@ function counted(n, noun) {
   return n + ' ' + noun + (n === 1 ? '' : 's');
 }
 
-// Asks before deleting runs, none of them live: the dialog names every image file that goes and
-// every file that stays with why, as the server decides: one the server does not delete (its name,
-// or not a file) and one a run outside the delete also names, by any path. A file two of the runs
-// name goes with the later of them, as the server deletes it, and is listed once. The dialog says
-// how many of a project's runs stay because they are still generating. Cancel has the focus.
+// Asks before deleting runs, none of them live: the dialog names every image file that goes, every
+// file already gone and every file that stays with why, as the server decides: one the server does
+// not delete (its name, or not a file) and one a run outside the delete also names, by any path. A
+// file two of the runs name goes with the later of them, as the server deletes it, and is listed
+// once. Only files on disk count as deleted, and the delete lists only those, so a file that comes
+// back after the dialog opened stays. The dialog says how many of a project's runs stay because they
+// are still generating. Cancel has the focus.
 function askToDelete(chosen, project, generating) {
   const ids = chosen.map(run => run.id);
   const outside = new Set(runs.filter(run => !ids.includes(run.id)).flatMap(run => run.files.map(file => file.entry)));
   const listed = {};
+  const gone = new Set();
   const staying = new Map();
   chosen.forEach((run, index) => {
     listed[run.id] = [];
     for (const file of run.files) {
-      if (file.kept) staying.set(file.path, file.kept);
+      if (!file.on_disk) gone.add(file.path);
+      else if (file.kept) staying.set(file.path, file.kept);
       else if (outside.has(file.entry)) staying.set(file.path, 'another run uses it');
       else if (!chosen.slice(index + 1).some(later => later.files.some(other => other.entry === file.entry))) listed[run.id].push(file.path);
     }
   });
   const going = Object.values(listed).flat();
-  const named = chosen.some(run => run.files.length);
   const selected = selectedSession();
   const empties = selected !== null && runs.filter(run => run.cwd === selected).every(run => ids.includes(run.id));
   deleting = { frame: null, listed, empties, busy: false };
   const removes = project ? 'Removes its ' + counted(chosen.length, 'run') + ' from the gallery' : 'Removes it from the gallery';
-  const files = going.length ? ' and deletes ' + counted(going.length, 'image') + ' from disk.' : named ? '. It deletes no images.' : '. ' + (project ? 'They have' : 'It has') + ' no saved images.';
+  const files = going.length ? ' and deletes ' + counted(going.length, 'image') + ' from disk.' + alreadyGone(gone.size)
+    : staying.size ? '. It deletes no images.' + alreadyGone(gone.size)
+    : gone.size ? '. ' + (project ? 'Their' : 'Its') + ' images are already gone, so it only removes the gallery ' + (project ? 'entries.' : 'entry.')
+    : '. ' + (project ? 'They have' : 'It has') + ' no saved images.';
   const stays = generating ? ' ' + counted(generating, 'run') + ' still generating ' + (generating === 1 ? 'stays' : 'stay') + '.' : '';
-  showConfirm(project ? 'Delete ' + project.name + ' from the gallery?' : 'Delete this run?', removes + files, stays, going, staying, named);
+  showConfirm(project ? 'Delete ' + project.name + ' from the gallery?' : 'Delete this run?', removes + files + staysOnDisk(staying) + stays,
+    fileItems(going, gone, staying), 'Delete');
+}
+
+// " 2 images are already gone." after what a delete does to the files still on disk.
+function alreadyGone(n) {
+  return n ? ' ' + counted(n, 'image') + (n === 1 ? ' is' : ' are') + ' already gone.' : '';
+}
+
+function staysOnDisk(staying) {
+  return staying.size ? ' ' + counted(staying.size, 'file') + ' ' + (staying.size === 1 ? 'stays' : 'stay') + ' on disk.' : '';
+}
+
+// The delete dialog's list: each file that goes, each already gone, then each that stays with why.
+function fileItems(going, gone, staying) {
+  return [
+    ...going.map(path => el('li', { text: path })),
+    ...[...gone].map(path => el('li', { text: path + ': already gone' })),
+    ...[...staying].map(([path, why]) => el('li', { text: path + ': kept, ' + why })),
+  ];
 }
 
 // Asks before deleting one frame of a run that is not live, the way askToDelete asks for a run:
@@ -801,28 +830,50 @@ function askToDeleteFrame(run, name) {
   const own = run.files.filter(file => file.provider === name);
   const outside = new Set(runs.filter(other => other.id !== run.id).flatMap(other => other.files.map(file => file.entry)));
   const going = [];
+  const gone = new Set();
   const staying = new Map();
   for (const file of own) {
-    if (file.kept) staying.set(file.path, file.kept);
+    if (!file.on_disk) gone.add(file.path);
+    else if (file.kept) staying.set(file.path, file.kept);
     else if (outside.has(file.entry)) staying.set(file.path, 'another run uses it');
     else going.push(file.path);
   }
   deleting = { frame: { run: run.id, provider: name }, listed: { [run.id]: going }, empties: false, busy: false };
-  const removes = 'Removes it from this run' + (going.length ? ' and deletes ' + counted(going.length, 'image') + ' from disk.' : own.length ? '. It deletes no images.' : '. It has no saved image.');
-  showConfirm('Delete the ' + providerName(name) + ' image?', removes, '', going, staying, own.length > 0);
+  const removes = 'Removes it from this run' + (going.length ? ' and deletes ' + counted(going.length, 'image') + ' from disk.' + alreadyGone(gone.size)
+    : staying.size ? '. It deletes no images.' + alreadyGone(gone.size)
+    : gone.size ? '. ' + (gone.size === 1 ? 'Its image is' : 'Its images are') + ' already gone, so it only removes the gallery entry.'
+    : '. It has no saved image.');
+  showConfirm('Delete the ' + providerName(name) + ' image?', removes + staysOnDisk(staying), fileItems(going, gone, staying), 'Delete');
 }
 
-// Opens the delete dialog: what goes, then each file that stays and the note on what else stays,
-// the file paths listed under it. Cancel has the focus.
-function showConfirm(title, removes, stays, going, staying, named) {
+// The gone runs in view: those the server says have ended with every image they saved gone.
+function goneRuns() {
+  const selected = selectedSession();
+  return runs.filter(run => run.gone && (selected === null || run.cwd === selected));
+}
+
+// Asks before clearing the gone runs in view from the gallery, listing them by prompt. The delete
+// lists no file for them, so the server deletes none, even one that came back since the snapshot.
+function askToClearGone() {
+  const chosen = goneRuns();
+  const ids = chosen.map(run => run.id);
+  const selected = selectedSession();
+  const empties = selected !== null && runs.filter(run => run.cwd === selected).every(run => ids.includes(run.id));
+  deleting = { frame: null, listed: Object.fromEntries(ids.map(id => [id, []])), empties, busy: false };
+  const one = chosen.length === 1;
+  showConfirm('Clear ' + counted(chosen.length, 'gone run') + '?',
+    'Removes ' + (one ? 'it' : 'them') + ' from the gallery. ' + (one ? 'Its' : 'Their') + ' images are already gone, so nothing on disk changes.',
+    chosen.map(run => el('li', { class: 'listed-prompt', text: run.prompt || run.id, title: run.prompt })), 'Clear');
+}
+
+// Opens the delete dialog: what it does, the items it lists under that, and the button that does it.
+// Cancel has the focus.
+function showConfirm(title, body, items, verb) {
   confirmTitle.textContent = title;
-  const keeps = staying.size ? ' ' + counted(staying.size, 'file') + ' ' + (staying.size === 1 ? 'stays' : 'stay') + ' on disk.' : '';
-  confirmBody.textContent = removes + keeps + stays + ' This can\u2019t be undone.';
-  confirmFiles.replaceChildren(
-    ...going.map(path => el('li', { text: path })),
-    ...[...staying].map(([path, why]) => el('li', { text: path + ': kept, ' + why })),
-  );
-  confirmFiles.hidden = !named;
+  confirmBody.textContent = body + ' This can\u2019t be undone.';
+  confirmFiles.replaceChildren(...items);
+  confirmFiles.hidden = !items.length;
+  confirmDelete.textContent = verb;
   confirmDelete.hidden = false;
   confirmDelete.disabled = false;
   confirmCancel.disabled = false;
@@ -1065,6 +1116,7 @@ loupe.addEventListener('click', event => {
 // ── Wiring ───────────────────────────────────────────────────────
 
 deleteProject.addEventListener('click', () => askToDeleteProject(selectedSession()));
+clearGone.addEventListener('click', askToClearGone);
 confirmDelete.addEventListener('click', deleteListed);
 confirmCancel.addEventListener('click', () => confirmDialog.close());
 // Escape closes the dialog, except while a delete it sent is still unanswered.

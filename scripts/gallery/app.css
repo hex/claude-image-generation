@@ -196,6 +196,15 @@ body {
   cursor: default;
 }
 .delete-project:hover { background: var(--matte); }
+/* Clears the runs whose images are all gone; it deletes nothing on disk, so it is not red. */
+.clear-gone {
+  margin-left: 2px; padding: 4px 12px;
+  border: 1px solid var(--rule-strong); border-radius: 999px;
+  background: none; color: var(--ink);
+  font: inherit; font-weight: 600;
+  cursor: default;
+}
+.clear-gone:hover { background: var(--matte); }
 .here { color: var(--ink); font-weight: 600; }
 
 .empty { margin: 0; padding: 24px 0; color: var(--ink-3); }
@@ -379,6 +388,7 @@ body {
   font: 12px/1.6 var(--mono);
   overflow-wrap: anywhere;
 }
+.listed-prompt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .confirm-bar { display: flex; justify-content: flex-end; gap: 8px; }
 .confirm-bar button {
   padding: 6px 14px;
