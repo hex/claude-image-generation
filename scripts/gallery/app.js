@@ -971,7 +971,7 @@ function askToDelete(chosen, project, generating) {
     : gone.size ? '. ' + (project ? 'Their' : 'Its') + ' images are already gone, so it only removes the gallery ' + (project ? 'entries.' : 'entry.')
     : '. ' + (project ? 'They have' : 'It has') + ' no saved images.';
   const stays = generating ? ' ' + counted(generating, 'run') + ' still generating ' + (generating === 1 ? 'stays' : 'stay') + '.' : '';
-  const hidden = project ? hiddenProvidersNote('images', chosen) : '';
+  const hidden = project ? hiddenProvidersNote('images', chosen.flatMap(run => run.files.map(file => file.provider))) : '';
   showConfirm(project ? 'Delete ' + project.name + ' from the gallery?' : 'Delete this run?', removes + files + staysOnDisk(staying) + stays + hidden,
     fileItems(going, gone, staying), 'Delete');
 }
@@ -1034,15 +1034,15 @@ function askToClearGone() {
   deleting = { frame: null, listed: Object.fromEntries(ids.map(id => [id, []])), empties, busy: false };
   const one = chosen.length === 1;
   showConfirm('Clear ' + counted(chosen.length, 'gone run') + '?',
-    'Removes ' + (one ? 'it' : 'them') + ' from the gallery and deletes no image file.' + hiddenProvidersNote('frames', chosen),
+    'Removes ' + (one ? 'it' : 'them') + ' from the gallery and deletes no image file.'
+      + hiddenProvidersNote('frames', chosen.flatMap(run => run.providers.map(card => card.name))),
     chosen.map(run => el('li', { class: 'listed-prompt', text: run.prompt || run.id, title: run.prompt })), 'Clear');
 }
 
-// The sentence a project's delete and Clear add while the provider filter hides a provider of the runs
-// they act on: both act on whole runs, so they take the hidden providers' images or frames too.
-function hiddenProvidersNote(what, chosen) {
-  const off = PROVIDERS.filter(([key]) => providersOff.has(key) && chosen.some(run => run.providers.some(card => card.name === key)))
-    .map(([, name]) => name);
+// The sentence a project's delete and Clear add while the provider filter hides a provider among those
+// whose images or frames they take: both act on whole runs, hidden providers included.
+function hiddenProvidersNote(what, providers) {
+  const off = PROVIDERS.filter(([key]) => providersOff.has(key) && providers.includes(key)).map(([, name]) => name);
   if (!off.length) return '';
   const names = off.length === 1 ? off[0] : off.slice(0, -1).join(', ') + ' and ' + off[off.length - 1];
   return ' It includes the ' + what + ' of ' + names + ', which the provider filter hides.';
