@@ -5,7 +5,7 @@ This file lists every notable change to claude-image-generation. The format foll
 versioning in `YYYY.M.PATCH` format. [GitHub releases](https://github.com/hex/claude-image-generation/releases)
 cover the versions up to 2026.9.1.
 
-## Unreleased
+## 2026.12.0 - 2026-12-09
 
 ### Added
 - A **Providers** filter in the gallery's rail, under the projects: a toggle per provider, all on at first, that hides that provider's frames and any run left with no frame to show. It works together with the project choice, the rail's counts follow it, and the browser remembers it across reloads (one that blocks site data starts with every provider on). With every provider off the page says so. It only hides: deletes and **Clear N gone runs…** act on whole runs and count as before, and the **Delete project…** dialog says when it includes the images of a provider that is off, as the **Clear** dialog does for frames.
