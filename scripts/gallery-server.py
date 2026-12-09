@@ -677,20 +677,20 @@ def mark_files(runs):
 
 
 def file_state(path):
-    """(on_disk, is_file) for path: whether anything is at it, a file or a symlink, as a delete finds it
-    (removed, not missing), and whether it is a file, as the image route asks before it serves one
-    (os.path.isfile), through a symlink too. One lstat for all but a symlink. on_disk is None for a
-    relative path or one holding a NUL, which a delete keeps without looking (keep_reason), and the
-    route's check finds no file at."""
+    """(on_disk, gone) for path: whether anything is at it, a file or a symlink, as a delete finds it
+    (removed, not missing), and whether it is not a file, which the image route refuses to serve
+    (os.path.isfile), through a symlink too. One lstat for all but a symlink. Both are None for a
+    relative path or one holding a NUL, which a delete keeps without looking (keep_reason): the
+    server cannot tell whether a file is there."""
     if "\0" in path or not os.path.isabs(path):
-        return None, False
+        return None, None
     try:
         mode = os.lstat(path).st_mode
     except (OSError, ValueError):
-        return False, False
+        return False, True
     if stat.S_ISLNK(mode):
-        return True, os.path.isfile(path)
-    return True, stat.S_ISREG(mode)
+        return True, not os.path.isfile(path)
+    return True, not stat.S_ISREG(mode)
 
 
 def mark_gone(runs):
@@ -702,7 +702,7 @@ def mark_gone(runs):
         for f in run["files"]:
             f["on_disk"] = states[f["path"]][0]
         for card in run["providers"]:
-            card["gone"] = card["image"] is not None and not states[card["image"]["path"]][1]
+            card["gone"] = states[card["image"]["path"]][1] if card["image"] is not None else False
 
 
 def image_type(head):
