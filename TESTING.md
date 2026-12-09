@@ -440,7 +440,7 @@ wait
 1. Run `/generate-image a glass bird, with xAI only`, then `/generate-image a clay bowl, with OpenAI and OpenRouter only`
 2. Narrow the window until the runs are less than 980 pixels wide, then widen it again
 
-**Expected:** The xAI run shows one frame at the left edge, and the second run shows OpenAI then OpenRouter from the left, each frame the same size as a frame of a four-provider run. Compact runs pack their small frames from the left the same way. Under 980 pixels a full-size run shows its frames two by two, starting at the left. Each Gemini and OpenRouter caption, and their toggles under Providers, show the provider's mark before its name in the text's color, in light and in dark; OpenAI and xAI show the name alone.
+**Expected:** The xAI run shows one frame at the left edge, and the second run shows OpenAI then OpenRouter from the left, each frame the same size as a frame of a four-provider run. Compact runs pack their small frames from the left the same way. Under 980 pixels a full-size run shows its frames two by two, starting at the left. Each caption, and each toggle under Providers, shows the provider's mark before its name in the text's color, in light and in dark: the four-pointed star for Gemini, the Blossom for OpenAI, the SpaceX X with its swoosh for xAI, and the arrows for OpenRouter.
 
 **Provider filter:**
 
