@@ -19,6 +19,13 @@ const ICONS = {
   'x': 'M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z',
 };
 
+// Providers' own marks, the path data read out of Simple Icons 16.40.0 (icons/<slug>.svg: googlegemini,
+// openrouter). Simple Icons has none for OpenAI or xAI, so theirs show their name alone.
+const PROVIDER_MARKS = new Map([
+  ['gemini', 'M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81'],
+  ['openrouter', 'M16.778 1.844v1.919q-.569-.026-1.138-.032-.708-.008-1.415.037c-1.93.126-4.023.728-6.149 2.237-2.911 2.066-2.731 1.95-4.14 2.75-.396.223-1.342.574-2.185.798-.841.225-1.753.333-1.751.333v4.229s.768.108 1.61.333c.842.224 1.789.575 2.185.799 1.41.798 1.228.683 4.14 2.75 2.126 1.509 4.22 2.11 6.148 2.236.88.058 1.716.041 2.555.005v1.918l7.222-4.168-7.222-4.17v2.176c-.86.038-1.611.065-2.278.021-1.364-.09-2.417-.357-3.979-1.465-2.244-1.593-2.866-2.027-3.68-2.508.889-.518 1.449-.906 3.822-2.59 1.56-1.109 2.614-1.377 3.978-1.466.667-.044 1.418-.017 2.278.02v2.176L24 6.014Z'],
+]);
+
 const stripList = document.getElementById('strip-list');
 const empty = document.getElementById('empty');
 const sessionList = document.getElementById('sessions');
@@ -95,12 +102,25 @@ function el(tag, attrs, ...children) {
 }
 
 function icon(name) {
+  return pathIcon(ICONS[name], 256);
+}
+
+// A provider's mark, which app.css sizes to the text beside it, or null for a provider with none.
+function providerMark(name) {
+  if (!PROVIDER_MARKS.has(name)) return null;
+  const svg = pathIcon(PROVIDER_MARKS.get(name), 24);
+  svg.setAttribute('class', 'provider-mark');
+  return svg;
+}
+
+// One path, drawn in the text's color on a square of side size, hidden from screen readers.
+function pathIcon(d, size) {
   const svg = document.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 256 256');
+  svg.setAttribute('viewBox', '0 0 ' + size + ' ' + size);
   svg.setAttribute('fill', 'currentColor');
   svg.setAttribute('aria-hidden', 'true');
   const path = document.createElementNS(SVG_NS, 'path');
-  path.setAttribute('d', ICONS[name]);
+  path.setAttribute('d', d);
   svg.append(path);
   return svg;
 }
@@ -409,7 +429,7 @@ function frameNode(run, card, entry) {
   const state = frameState(run, card);
   plate.append(...state.plate(run, card, frame));
   const caption = el('p', { class: 'caption' },
-    el('span', { class: 'provider', text: providerName(card.name) }),
+    el('span', { class: 'provider' }, providerMark(card.name), providerName(card.name)),
     state.secs(run, card, entry),
     card.model ? el('span', { class: 'model', text: card.model }) : null);
   node.append(plate, caption, note);

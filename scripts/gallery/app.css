@@ -579,6 +579,8 @@ body {
   font-size: 13px;
 }
 .provider { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A provider's own mark before its name, in the text's color: the page keeps color for state. */
+.provider-mark { width: 1em; height: 1em; margin-right: 5px; vertical-align: -.125em; }
 .secs { font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .frame[data-state="error"] .secs { color: var(--fail); font-weight: 600; }
 .caption .model { grid-column: 1 / -1; font-size: 12px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

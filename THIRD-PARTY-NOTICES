@@ -4,6 +4,16 @@ claude-image-generation is under the MIT licence in LICENSE. It carries the
 following work by others.
 
 
+Simple Icons
+https://simpleicons.org
+
+The provider marks in scripts/gallery/app.js (Google Gemini and OpenRouter)
+are path data from Simple Icons 16.40.0, which is released under CC0 1.0
+Universal: https://creativecommons.org/publicdomain/zero/1.0/
+The marks are trademarks of their owners. Showing them names each provider
+and implies no endorsement.
+
+
 Phosphor Icons
 https://phosphoricons.com
 
