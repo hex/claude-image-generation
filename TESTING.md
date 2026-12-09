@@ -377,7 +377,7 @@ wait
 
 - Within a second of step 1, each of the run's frames turns into a short bar reading `moved or deleted` with its trash button, and the provider and time under it; the run still reads Done, and the top line shows **Clear 1 gone run…**. With a project picked in the rail, the button counts only that project's gone runs
 - Step 2's body reads `Removes it from the gallery. Its images are already gone, so it only removes the gallery entry. This can’t be undone.`, and the list shows each path as `<path>: already gone`
-- Step 3's title reads `Clear 1 gone run?`, the body `Removes it from the gallery. Its images are already gone, so nothing on disk changes. This can’t be undone.`, the list shows the run's prompt, the focus is on **Cancel**, and the other button reads **Clear**
+- Step 3's title reads `Clear 1 gone run?`, the body `Removes it from the gallery and deletes no file, so nothing on disk changes. This can’t be undone.`, the list shows the run's prompt, the focus is on **Cancel**, and the other button reads **Clear**
 - After step 4 the run leaves the page and the image moved back stays in its folder. A run whose providers all failed never counts toward the button and keeps its **Retry**
 - With `chmod 0` on the folder of another finished run's images, within a second each of its frames reads `can’t be shown`, the run does not count toward **Clear gone runs…**, and its trash dialog lists each file as `<path>: kept, Permission denied`, none as already gone. Put the folder's mode back afterwards
 

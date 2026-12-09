@@ -263,7 +263,7 @@ function waitingPlate(run, card, frame) {
 // A provider can finish without naming a file; its frame then stays empty. A frame whose image the
 // server says is gone draws as gone without asking for it; one whose image fails to load turns so.
 // One whose image the server cannot tell is there, which its image route refuses too, says it can't
-// be shown; its delete dialog gives the reason.
+// be shown; its delete dialog lists the file as kept with the reason, or a symlink as the link it removes.
 function imagePlate(run, card, frame) {
   if (!card.image) return [];
   if (card.gone) return gonePlate(run, card, frame);
@@ -939,7 +939,7 @@ function askToClearGone() {
   deleting = { frame: null, listed: Object.fromEntries(ids.map(id => [id, []])), empties, busy: false };
   const one = chosen.length === 1;
   showConfirm('Clear ' + counted(chosen.length, 'gone run') + '?',
-    'Removes ' + (one ? 'it' : 'them') + ' from the gallery. ' + (one ? 'Its' : 'Their') + ' images are already gone, so nothing on disk changes.',
+    'Removes ' + (one ? 'it' : 'them') + ' from the gallery and deletes no file, so nothing on disk changes.',
     chosen.map(run => el('li', { class: 'listed-prompt', text: run.prompt || run.id, title: run.prompt })), 'Clear');
 }
 
