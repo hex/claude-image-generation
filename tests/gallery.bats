@@ -1946,3 +1946,19 @@ delete_frame() {
   rm "$out/here-gemini.png"
   wait_for_snapshot '.runs[4].gone == true'
 }
+
+@test "a delete that lists no files removes a gone run from the gallery and leaves every file at its paths on disk, one that came back too" {
+  local out="${BATS_TEST_TMPDIR}/out" a=20261125T100000Z-00000000a1 answer
+  ln -s "$out/nowhere.png" "$out/dangling-xai.png"
+  write_run "$a" "$out" "gemini\tcomplete\t1000\tmodel-a\t$out/lost-gemini.png\nopenai\tcomplete\t1000\tmodel-b\t$out/back-openai.png\nxai\tcomplete\t1000\tmodel-c\t$out/dangling-xai.png\n" done
+  start_gallery
+  wait_for_snapshot '.runs[0].gone == true'
+  # The file comes back after the page last heard the run was gone.
+  printf 'png' > "$out/back-openai.png"
+  answer=$(delete_runs "{\"runs\": {\"$a\": []}}")
+  [[ "$answer" == "{\"deleted\": [{\"id\": \"$a\", \"removed\": [], \"missing\": [], \"kept_files\": [{\"path\": \"$out/lost-gemini.png\", \"reason\": \"the delete did not list it\"}, {\"path\": \"$out/back-openai.png\", \"reason\": \"the delete did not list it\"}, {\"path\": \"$out/dangling-xai.png\", \"reason\": \"the delete did not list it\"}]}], \"kept\": []} 200" ]] || {
+    echo "$answer"; return 1; }
+  [[ "$(ls "$out" | tr '\n' ' ')" == "back-openai.png dangling-xai.png " ]] || { ls -la "$out"; return 1; }
+  [[ -L "$out/dangling-xai.png" && ! -e "$IMAGE_GALLERY_DIR/runs/$a" ]]
+  [[ "$(snapshot | jq -c '.runs')" == '[]' ]]
+}
