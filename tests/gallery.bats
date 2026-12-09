@@ -1899,3 +1899,23 @@ delete_frame() {
   wait_for_snapshot '.runs[0].status == "done" and .runs[0].providers[0].state == "complete"'
   rm "$MOCK_DIR/bash"
 }
+
+@test "a frame whose image is not a file on disk is gone in the snapshot, turning as the file goes and comes back, and each file says whether anything is at its path" {
+  local out="${BATS_TEST_TMPDIR}/out" a=20261125T100000Z-00000000a1
+  printf 'png' > "$out/here-gemini.png"
+  printf 'png' > "$out/later-openai.png"
+  ln -s "$out/nowhere.png" "$out/dangling-xai.png"
+  write_run "$a" "$out" "gemini\tcomplete\t1000\tmodel-a\t$out/here-gemini.png\nopenai\tcomplete\t1000\tmodel-b\t$out/later-openai.png\nxai\tcomplete\t1000\tmodel-c\t$out/dangling-xai.png\nopenrouter\tcomplete\t1000\tmodel-d\t$out/never-openrouter.png\n" done
+  start_gallery
+  wait_for_snapshot '.runs | length == 1'
+  # A dangling symlink serves no image, so its frame is gone, yet a delete would still find the link there.
+  [[ "$(jq -c '.runs[0].providers | map({(.name): .gone}) | add' <<< "$SNAPSHOT")" == \
+    '{"gemini":false,"openai":false,"openrouter":true,"xai":true}' ]] || { echo "$SNAPSHOT"; return 1; }
+  [[ "$(jq -c '.runs[0].files | map({(.provider): .on_disk}) | add' <<< "$SNAPSHOT")" == \
+    '{"gemini":true,"openai":true,"openrouter":false,"xai":true}' ]] || { echo "$SNAPSHOT"; return 1; }
+  # A file deleted by hand changes none of the run's own files, and the page still hears of it.
+  rm "$out/later-openai.png"
+  wait_for_snapshot '.runs[0].providers[1].gone == true and .runs[0].files[1].on_disk == false'
+  printf 'png' > "$out/later-openai.png"
+  wait_for_snapshot '.runs[0].providers[1].gone == false and .runs[0].files[1].on_disk == true'
+}

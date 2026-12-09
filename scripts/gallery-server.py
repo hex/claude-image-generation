@@ -676,6 +676,18 @@ def mark_files(runs):
             f["entry"] = entries.setdefault(entry, len(entries))
 
 
+def mark_gone(runs):
+    """Gives each file a run names on_disk: whether anything is at its path, a file or a symlink, as a
+    delete finds it (removed, not missing); and each frame gone: whether the image it shows is not a
+    file, which the image route refuses to serve, a dangling symlink too. Read on every scan, since
+    deleting an image by hand changes none of its run's files."""
+    for run in runs:
+        for f in run["files"]:
+            f["on_disk"] = os.path.lexists(f["path"])
+        for card in run["providers"]:
+            card["gone"] = card["image"] is not None and not os.path.isfile(card["image"]["path"])
+
+
 def image_type(head):
     if head.startswith(b"\x89PNG\r\n\x1a\n"):
         return "image/png"
@@ -819,6 +831,7 @@ class Gallery:
             del self.read_runs[name]
         add_usual_times(runs)
         mark_files(runs)
+        mark_gone(runs)
         snapshot = json.dumps({"instance": self.instance, "version": self.version, "runs": runs})
         if snapshot != self.snapshot:
             with self.changed:
