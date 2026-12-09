@@ -33,6 +33,7 @@ const loupeNote = document.getElementById('loupe-note');
 const loupePrompt = document.getElementById('loupe-prompt');
 const themeInputs = [...document.querySelectorAll('.theme input')];
 const deleteProject = document.getElementById('delete-project');
+const clearGone = document.getElementById('clear-gone');
 const confirmDialog = document.getElementById('confirm');
 const confirmTitle = document.getElementById('confirm-title');
 const confirmBody = document.getElementById('confirm-body');
@@ -61,6 +62,10 @@ const TITLE = 'Gallery \u00b7 Image Generation';
 const LOUPE_MS = 200;
 // How long the note that a resend started stays under its run's line.
 const RESEND_NOTE_MS = 10000;
+// How long the note that says whether Copy prompt copied stays under its run's line.
+const COPY_NOTE_MS = 4000;
+// The lines the editor's prompt grows to with its text before it scrolls.
+const EDITOR_ROWS = 16;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const dayAndClock = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -255,23 +260,41 @@ function waitingPlate(run, card, frame) {
   return parts;
 }
 
-// A provider can finish without naming a file; its frame then stays empty.
+// A provider can finish without naming a file; its frame then stays empty. A frame whose image the
+// server says is gone draws as gone without asking for it; one whose image fails to load turns so.
+// One whose image the server cannot tell is there, which its image route refuses too, says it can't
+// be shown; its delete dialog lists the file as kept with the reason, or a symlink as the link it removes.
 function imagePlate(run, card, frame) {
   if (!card.image) return [];
+  if (card.gone) return gonePlate(run, card, frame);
+  if (card.gone === null) return barPlate(run, card, frame, 'can\u2019t be shown');
   const url = imageUrl(run, card);
   const image = el('img', { alt: providerName(card.name) + ' image for: ' + run.prompt, loading: 'lazy', decoding: 'async' });
   image.addEventListener('load', () => image.classList.add('shown'), { once: true });
-  image.addEventListener('error', () => {
-    frame.node.classList.add('missing');
-    frame.plate.replaceChildren(el('p', { class: 'gone', text: 'moved or deleted' }));
-  }, { once: true });
+  image.addEventListener('error', () => frame.plate.replaceChildren(...gonePlate(run, card, frame)), { once: true });
   image.src = url;
   const view = el('button', { type: 'button', class: 'view', 'data-key': 'view' }, image);
   view.addEventListener('click', () => openLoupe(run.id, card.name));
-  // The delete button hides while the run is working (app.css), so a run ending redraws no frame.
+  return [view, el('div', { class: 'actions slab' }, revealButton(() => url, frame.note), fullSizeLink(url), frameTrash(run, card))];
+}
+
+// A frame whose image is no longer on disk: a short bar that says so.
+function gonePlate(run, card, frame) {
+  return barPlate(run, card, frame, 'moved or deleted');
+}
+
+// A frame with no image to show: a short bar with text saying why, and the delete that drops the
+// frame from its run. The missing class keeps the loupe off it.
+function barPlate(run, card, frame, text) {
+  frame.node.classList.add('missing');
+  return [el('p', { class: 'gone', text }), el('div', { class: 'actions' }, frameTrash(run, card))];
+}
+
+// The delete button hides while the run is working (app.css), so a run ending redraws no frame.
+function frameTrash(run, card) {
   const trash = el('button', { type: 'button', class: 'act frame-delete', 'aria-label': 'Delete the ' + providerName(card.name) + ' image', 'data-key': 'delete-frame' }, icon('trash'));
   trash.addEventListener('click', () => askToDeleteFrame(strips.get(run.id).run, card.name));
-  return [view, el('div', { class: 'actions slab' }, revealButton(() => url, frame.note), fullSizeLink(url), trash)];
+  return trash;
 }
 
 // A JSON string's contents as text; as written, when they do not parse.
@@ -402,8 +425,8 @@ function hasImage(entry, card) {
 // ── Runs ─────────────────────────────────────────────────────────
 
 // A run's state, as the dot and word that open its line say it. A finished run failed when no
-// provider brought back an image and at least one said why; one with any image is done, its failed
-// frames marked on their own.
+// provider brought back an image and at least one said why; one with any image, a deleted one
+// included, is done, its failed frames marked on their own.
 const RUN_STATES = {
   working: { word: 'Working' },
   done: { word: 'Done' },
@@ -415,7 +438,8 @@ function runState(run) {
   if (run.status === 'live') return 'working';
   if (run.status === 'interrupted') return 'stopped';
   if (run.status !== 'done') throw new Error('unknown run status "' + run.status + '" for run ' + run.id);
-  const failed = run.providers.some(card => card.state === 'error') && !run.providers.some(card => card.image);
+  const imaged = run.providers.some(card => card.image || card.state === 'deleted');
+  const failed = run.providers.some(card => card.state === 'error') && !imaged;
   return failed ? 'failed' : 'done';
 }
 
@@ -428,8 +452,8 @@ function whenNode(run) {
 }
 
 // The run's head: its line (state, folder, time, how long ago a live run last moved, then Edit
-// prompt when the run can be resent and the retry offer while it is open), the prompt under it, and
-// any problem reading the run.
+// prompt when the run can be resent, Copy prompt and the retry offer while it is open), the prompt
+// under it, which a click or Enter opens in full, and any problem reading the run.
 function headNode(run) {
   const state = runState(run);
   const line = el('div', { class: 'line' },
@@ -442,6 +466,11 @@ function headNode(run) {
       icon('pencil-simple'), el('span', { text: 'Edit prompt' }));
     edit.addEventListener('click', () => openEditor(strips.get(run.id)));
     line.append(edit);
+  }
+  if (run.prompt) {
+    const copy = el('button', { type: 'button', class: 'copy-prompt', 'data-key': 'copy' }, el('span', { text: 'Copy prompt' }));
+    copy.addEventListener('click', () => copyPrompt(strips.get(run.id)));
+    line.append(copy);
   }
   if (run.retry && run.retry.length) {
     const note = el('span', { class: 'note', 'aria-live': 'polite' });
@@ -460,8 +489,44 @@ function headNode(run) {
   }
   return el('header', { class: 'head' },
     line,
-    run.prompt ? el('p', { class: 'prompt', id: 'prompt-' + run.id, text: run.prompt }) : null,
+    run.prompt ? promptNode(run) : null,
     run.problem ? el('p', { class: 'problem', text: run.problem }) : null);
+}
+
+// The prompt, cut to two lines (app.css) until a click, Enter or Space opens it in full. A click that
+// ends a text selection leaves it as it is, so the prompt can be selected and copied by hand.
+function promptNode(run) {
+  const prompt = el('p', { class: 'prompt', id: 'prompt-' + run.id, role: 'button', tabindex: '0', 'aria-expanded': 'false', 'data-key': 'prompt', text: run.prompt });
+  prompt.addEventListener('click', () => {
+    if (!getSelection().isCollapsed) return;
+    togglePrompt(strips.get(run.id));
+  });
+  prompt.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    togglePrompt(strips.get(run.id));
+  });
+  return prompt;
+}
+
+function togglePrompt(entry) {
+  entry.promptOpen = !entry.promptOpen;
+  showPrompt(entry);
+}
+
+// The prompt open or cut, as the reader left it; a snapshot that redraws the head keeps it.
+function showPrompt(entry) {
+  const prompt = entry.head.querySelector('.prompt');
+  if (prompt) prompt.setAttribute('aria-expanded', String(entry.promptOpen));
+}
+
+async function copyPrompt(entry) {
+  try {
+    await navigator.clipboard.writeText(entry.run.prompt);
+    noteUnderLine(entry, 'Copied the prompt.', COPY_NOTE_MS);
+  } catch (error) {
+    noteUnderLine(entry, 'Could not copy the prompt: ' + error.message, COPY_NOTE_MS);
+  }
 }
 
 // Replaces a node, keeping keyboard focus on the control of the same data-key in its successor.
@@ -477,7 +542,7 @@ function swap(old, next) {
 function newStrip(run) {
   const frameList = el('ol', { class: 'frames' });
   const node = el('li', { class: 'strip', 'data-id': run.id });
-  const entry = { run, node, head: null, headKey: '', frameList, frames: new Map(), roundSeen: new Map(), editor: null };
+  const entry = { run, node, head: null, headKey: '', frameList, frames: new Map(), roundSeen: new Map(), editor: null, promptOpen: false };
   node.append(el('article', run.prompt ? { 'aria-labelledby': 'prompt-' + run.id } : { 'aria-label': run.session || run.id }, frameList));
   updateStrip(entry, run);
   return entry;
@@ -494,6 +559,7 @@ function updateStrip(entry, run) {
     else entry.frameList.before(head);
     entry.head = head;
     entry.headKey = headKey;
+    showPrompt(entry);
     if (entry.editor && !run.resendable) closeEditor(entry);
     else showEditing(entry);
   }
@@ -559,7 +625,10 @@ function openEditor(entry) {
       readyToSend(editor);
     });
   }
-  prompt.addEventListener('input', () => readyToSend(editor));
+  prompt.addEventListener('input', () => {
+    fitPrompt(prompt);
+    readyToSend(editor);
+  });
   node.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !editor.busy) {
       event.preventDefault();
@@ -574,8 +643,24 @@ function openEditor(entry) {
   entry.editor = editor;
   readyToSend(editor);
   showEditing(entry);
+  // Sized once it is on the page, which gives it a scroll height; it opens at the prompt's start.
+  fitPrompt(prompt);
   prompt.focus();
-  prompt.setSelectionRange(prompt.value.length, prompt.value.length);
+  prompt.setSelectionRange(0, 0);
+  prompt.scrollTop = 0;
+}
+
+// Fits the editor's prompt to its text, from the stylesheet's least height up to EDITOR_ROWS lines,
+// past which it scrolls. Its box is border-box, so its height counts its padding and border, and its
+// scroll height its padding alone.
+function fitPrompt(prompt) {
+  const style = getComputedStyle(prompt);
+  const border = parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
+  const most = EDITOR_ROWS * parseFloat(style.lineHeight) + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + border;
+  prompt.style.height = 'auto';
+  const wanted = prompt.scrollHeight + border;
+  prompt.style.height = Math.min(wanted, most) + 'px';
+  prompt.style.overflowY = wanted > most ? 'auto' : 'hidden';
 }
 
 // A select of values, the first option the providers' own default, with chosen selected: null
@@ -653,13 +738,17 @@ async function resend(entry) {
   if (document.activeElement === document.body) editor.prompt.focus();
 }
 
-// A note under the run's line, beside its head rather than in it, so a snapshot that redraws the head
-// keeps it. The text goes in once the empty status node is in place, so a screen reader announces it.
 function noteResendStarted(entry) {
+  noteUnderLine(entry, 'The resend started and will appear in the gallery.', RESEND_NOTE_MS);
+}
+
+// A note under the run's line for ms, beside its head rather than in it, so a snapshot that redraws the
+// head keeps it. The text goes in once the empty status node is in place, so a screen reader announces it.
+function noteUnderLine(entry, text, ms) {
   const note = el('p', { class: 'editor-note', role: 'status' });
   entry.head.after(note);
-  setTimeout(() => { note.textContent = 'The resend started and will appear in the gallery.'; }, 100);
-  setTimeout(() => note.remove(), RESEND_NOTE_MS);
+  setTimeout(() => { note.textContent = text; }, 100);
+  setTimeout(() => note.remove(), ms);
 }
 
 // ── Sessions ─────────────────────────────────────────────────────
@@ -732,6 +821,9 @@ function applyFilter() {
   const session = selected !== null && runs.find(run => run.cwd === selected);
   here.textContent = selected === null ? 'All projects' : session ? session.session : selected;
   deleteProject.hidden = !runs.some(run => run.cwd === selected && run.status !== 'live');
+  const gone = goneRuns().length;
+  clearGone.hidden = !gone;
+  clearGone.textContent = 'Clear ' + counted(gone, 'gone run') + '\u2026';
   runCount.textContent = shown + (shown === 1 ? ' run' : ' runs');
   sizeStrips();
 }
@@ -754,33 +846,58 @@ function counted(n, noun) {
   return n + ' ' + noun + (n === 1 ? '' : 's');
 }
 
-// Asks before deleting runs, none of them live: the dialog names every image file that goes and
-// every file that stays with why, as the server decides: one the server does not delete (its name,
-// or not a file) and one a run outside the delete also names, by any path. A file two of the runs
-// name goes with the later of them, as the server deletes it, and is listed once. The dialog says
-// how many of a project's runs stay because they are still generating. Cancel has the focus.
+// Asks before deleting runs, none of them live: the dialog names every image file that goes, every
+// file already gone and every file that stays with why, as the server decides: one the server does
+// not delete (its name, or not a file) and one a run outside the delete also names, by any path. A
+// file two of the runs name goes with the later of them, as the server deletes it, and is listed
+// once. Only files on disk count as deleted, and the delete lists only those, so a file that comes
+// back after the dialog opened stays. The dialog says how many of a project's runs stay because they
+// are still generating. Cancel has the focus.
 function askToDelete(chosen, project, generating) {
   const ids = chosen.map(run => run.id);
   const outside = new Set(runs.filter(run => !ids.includes(run.id)).flatMap(run => run.files.map(file => file.entry)));
   const listed = {};
+  const gone = new Set();
   const staying = new Map();
   chosen.forEach((run, index) => {
     listed[run.id] = [];
     for (const file of run.files) {
-      if (file.kept) staying.set(file.path, file.kept);
+      if (file.on_disk === false) gone.add(file.path);
+      else if (file.kept) staying.set(file.path, file.kept);
       else if (outside.has(file.entry)) staying.set(file.path, 'another run uses it');
       else if (!chosen.slice(index + 1).some(later => later.files.some(other => other.entry === file.entry))) listed[run.id].push(file.path);
     }
   });
   const going = Object.values(listed).flat();
-  const named = chosen.some(run => run.files.length);
   const selected = selectedSession();
   const empties = selected !== null && runs.filter(run => run.cwd === selected).every(run => ids.includes(run.id));
   deleting = { frame: null, listed, empties, busy: false };
   const removes = project ? 'Removes its ' + counted(chosen.length, 'run') + ' from the gallery' : 'Removes it from the gallery';
-  const files = going.length ? ' and deletes ' + counted(going.length, 'image') + ' from disk.' : named ? '. It deletes no images.' : '. ' + (project ? 'They have' : 'It has') + ' no saved images.';
+  const files = going.length ? ' and deletes ' + counted(going.length, 'image') + ' from disk.' + alreadyGone(gone.size)
+    : staying.size ? '. It deletes no images.' + alreadyGone(gone.size)
+    : gone.size ? '. ' + (project ? 'Their' : 'Its') + ' images are already gone, so it only removes the gallery ' + (project ? 'entries.' : 'entry.')
+    : '. ' + (project ? 'They have' : 'It has') + ' no saved images.';
   const stays = generating ? ' ' + counted(generating, 'run') + ' still generating ' + (generating === 1 ? 'stays' : 'stay') + '.' : '';
-  showConfirm(project ? 'Delete ' + project.name + ' from the gallery?' : 'Delete this run?', removes + files, stays, going, staying, named);
+  showConfirm(project ? 'Delete ' + project.name + ' from the gallery?' : 'Delete this run?', removes + files + staysOnDisk(staying) + stays,
+    fileItems(going, gone, staying), 'Delete');
+}
+
+// " 2 images are already gone." after what a delete does to the files still on disk.
+function alreadyGone(n) {
+  return n ? ' ' + counted(n, 'image') + (n === 1 ? ' is' : ' are') + ' already gone.' : '';
+}
+
+function staysOnDisk(staying) {
+  return staying.size ? ' ' + counted(staying.size, 'file') + ' ' + (staying.size === 1 ? 'stays' : 'stay') + ' on disk.' : '';
+}
+
+// The delete dialog's list: each file that goes, each already gone, then each that stays with why.
+function fileItems(going, gone, staying) {
+  return [
+    ...going.map(path => el('li', { text: path })),
+    ...[...gone].map(path => el('li', { text: path + ': already gone' })),
+    ...[...staying].map(([path, why]) => el('li', { text: path + ': kept, ' + why })),
+  ];
 }
 
 // Asks before deleting one frame of a run that is not live, the way askToDelete asks for a run:
@@ -790,28 +907,50 @@ function askToDeleteFrame(run, name) {
   const own = run.files.filter(file => file.provider === name);
   const outside = new Set(runs.filter(other => other.id !== run.id).flatMap(other => other.files.map(file => file.entry)));
   const going = [];
+  const gone = new Set();
   const staying = new Map();
   for (const file of own) {
-    if (file.kept) staying.set(file.path, file.kept);
+    if (file.on_disk === false) gone.add(file.path);
+    else if (file.kept) staying.set(file.path, file.kept);
     else if (outside.has(file.entry)) staying.set(file.path, 'another run uses it');
     else going.push(file.path);
   }
   deleting = { frame: { run: run.id, provider: name }, listed: { [run.id]: going }, empties: false, busy: false };
-  const removes = 'Removes it from this run' + (going.length ? ' and deletes ' + counted(going.length, 'image') + ' from disk.' : own.length ? '. It deletes no images.' : '. It has no saved image.');
-  showConfirm('Delete the ' + providerName(name) + ' image?', removes, '', going, staying, own.length > 0);
+  const removes = 'Removes it from this run' + (going.length ? ' and deletes ' + counted(going.length, 'image') + ' from disk.' + alreadyGone(gone.size)
+    : staying.size ? '. It deletes no images.' + alreadyGone(gone.size)
+    : gone.size ? '. ' + (gone.size === 1 ? 'Its image is' : 'Its images are') + ' already gone, so it only removes the gallery entry.'
+    : '. It has no saved image.');
+  showConfirm('Delete the ' + providerName(name) + ' image?', removes + staysOnDisk(staying), fileItems(going, gone, staying), 'Delete');
 }
 
-// Opens the delete dialog: what goes, then each file that stays and the note on what else stays,
-// the file paths listed under it. Cancel has the focus.
-function showConfirm(title, removes, stays, going, staying, named) {
+// The gone runs in view: those the server says have ended with every image they saved gone.
+function goneRuns() {
+  const selected = selectedSession();
+  return runs.filter(run => run.gone && (selected === null || run.cwd === selected));
+}
+
+// Asks before clearing the gone runs in view from the gallery, listing them by prompt. The delete
+// lists no file for them, so the server deletes none, even one that came back since the snapshot.
+function askToClearGone() {
+  const chosen = goneRuns();
+  const ids = chosen.map(run => run.id);
+  const selected = selectedSession();
+  const empties = selected !== null && runs.filter(run => run.cwd === selected).every(run => ids.includes(run.id));
+  deleting = { frame: null, listed: Object.fromEntries(ids.map(id => [id, []])), empties, busy: false };
+  const one = chosen.length === 1;
+  showConfirm('Clear ' + counted(chosen.length, 'gone run') + '?',
+    'Removes ' + (one ? 'it' : 'them') + ' from the gallery and deletes no image file.',
+    chosen.map(run => el('li', { class: 'listed-prompt', text: run.prompt || run.id, title: run.prompt })), 'Clear');
+}
+
+// Opens the delete dialog: what it does, the items it lists under that, and the button that does it.
+// Cancel has the focus.
+function showConfirm(title, body, items, verb) {
   confirmTitle.textContent = title;
-  const keeps = staying.size ? ' ' + counted(staying.size, 'file') + ' ' + (staying.size === 1 ? 'stays' : 'stay') + ' on disk.' : '';
-  confirmBody.textContent = removes + keeps + stays + ' This can\u2019t be undone.';
-  confirmFiles.replaceChildren(
-    ...going.map(path => el('li', { text: path })),
-    ...[...staying].map(([path, why]) => el('li', { text: path + ': kept, ' + why })),
-  );
-  confirmFiles.hidden = !named;
+  confirmBody.textContent = body + ' This can\u2019t be undone.';
+  confirmFiles.replaceChildren(...items);
+  confirmFiles.hidden = !items.length;
+  confirmDelete.textContent = verb;
   confirmDelete.hidden = false;
   confirmDelete.disabled = false;
   confirmCancel.disabled = false;
@@ -1054,6 +1193,7 @@ loupe.addEventListener('click', event => {
 // ── Wiring ───────────────────────────────────────────────────────
 
 deleteProject.addEventListener('click', () => askToDeleteProject(selectedSession()));
+clearGone.addEventListener('click', askToClearGone);
 confirmDelete.addEventListener('click', deleteListed);
 confirmCancel.addEventListener('click', () => confirmDialog.close());
 // Escape closes the dialog, except while a delete it sent is still unanswered.

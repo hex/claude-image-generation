@@ -30,6 +30,7 @@ teardown() {
   [[ -n "${EVENTS_PID:-}" ]] && kill "$EVENTS_PID" 2>/dev/null
   [[ -n "${HOLDER_PID:-}" ]] && kill "$HOLDER_PID" 2>/dev/null
   [[ -n "${LISTENER_PID:-}" ]] && kill "$LISTENER_PID" 2>/dev/null
+  [[ -n "${LOCKED_DIR:-}" ]] && chmod 700 "$LOCKED_DIR"
   stop_gallery
   cleanup_tmpdir
 }
@@ -1898,4 +1899,97 @@ delete_frame() {
   [[ "$(cat "$MOCK_DIR/first.answer")" == "{\"run\": \"$a\"} 200" ]] || { cat "$MOCK_DIR/first.answer"; return 1; }
   wait_for_snapshot '.runs[0].status == "done" and .runs[0].providers[0].state == "complete"'
   rm "$MOCK_DIR/bash"
+}
+
+@test "a frame whose image is not a file on disk is gone in the snapshot, turning as the file goes and comes back, and each file says whether anything is at its path" {
+  local out="${BATS_TEST_TMPDIR}/out" a=20261125T100000Z-00000000a1
+  printf 'png' > "$out/here-gemini.png"
+  printf 'png' > "$out/later-openai.png"
+  ln -s "$out/nowhere.png" "$out/dangling-xai.png"
+  write_run "$a" "$out" "gemini\tcomplete\t1000\tmodel-a\t$out/here-gemini.png\nopenai\tcomplete\t1000\tmodel-b\t$out/later-openai.png\nxai\tcomplete\t1000\tmodel-c\t$out/dangling-xai.png\nopenrouter\tcomplete\t1000\tmodel-d\t$out/never-openrouter.png\n" done
+  start_gallery
+  wait_for_snapshot '.runs | length == 1'
+  # A dangling symlink serves no image, so its frame is gone, yet a delete would still find the link there.
+  [[ "$(jq -c '.runs[0].providers | map({(.name): .gone}) | add' <<< "$SNAPSHOT")" == \
+    '{"gemini":false,"openai":false,"openrouter":true,"xai":true}' ]] || { echo "$SNAPSHOT"; return 1; }
+  [[ "$(jq -c '.runs[0].files | map({(.provider): .on_disk}) | add' <<< "$SNAPSHOT")" == \
+    '{"gemini":true,"openai":true,"openrouter":false,"xai":true}' ]] || { echo "$SNAPSHOT"; return 1; }
+  # A file deleted by hand changes none of the run's own files, and the page still hears of it.
+  rm "$out/later-openai.png"
+  wait_for_snapshot '.runs[0].providers[1].gone == true and .runs[0].files[1].on_disk == false'
+  printf 'png' > "$out/later-openai.png"
+  wait_for_snapshot '.runs[0].providers[1].gone == false and .runs[0].files[1].on_disk == true'
+  # A relative path names no file the server can find, so whether a file is there the server does not
+  # say, for the frame or the file: a delete keeps the path, not as gone.
+  write_run 20261125T100100Z-00000000b2 "$out" 'gemini\tcomplete\t1000\tmodel-a\trelative-gemini.png\n' done
+  wait_for_snapshot '.runs | length == 2'
+  [[ "$(jq -c '.runs[0] | [.providers[0].gone, .files[0].on_disk, .files[0].kept]' <<< "$SNAPSHOT")" == '[null,null,"not an absolute path"]' ]] || {
+    echo "$SNAPSHOT"; return 1; }
+  # Nor can it tell for a file in a folder it cannot read: a delete keeps it, with the reason. Nor
+  # whether a symlink into that folder leads to a file, though a delete would find the link there.
+  mkdir "$out/locked"
+  printf 'png' > "$out/locked/hidden-gemini.png"
+  ln -s "$out/locked/hidden-gemini.png" "$out/through-xai.png"
+  LOCKED_DIR="$out/locked"
+  chmod 0 "$LOCKED_DIR"
+  write_run 20261125T100200Z-00000000c3 "$out" "gemini\tcomplete\t1000\tmodel-a\t$out/locked/hidden-gemini.png\nxai\tcomplete\t1000\tmodel-c\t$out/through-xai.png\n" done
+  wait_for_snapshot '.runs | length == 3'
+  [[ "$(jq -c '.runs[0] | [.providers, .files] | transpose | map([.[0].gone, .[1].on_disk, .[1].kept])' <<< "$SNAPSHOT")" == \
+    '[[null,null,"Permission denied"],[null,true,null]]' ]] || {
+    echo "$SNAPSHOT"; return 1; }
+}
+
+@test "a run is gone once it has ended, nothing holds it, it saved an image and every frame is gone, deleted or failed" {
+  local out="${BATS_TEST_TMPDIR}/out" gone="${BATS_TEST_TMPDIR}/out/gone"
+  printf 'png' > "$out/here-gemini.png"
+  # Gone and failed; failed only, which never saved an image; deleted and gone; one image still here.
+  write_run 20261125T100000Z-00000000a1 "$out" "gemini\tcomplete\t1000\tmodel-a\t$gone-gemini.png\nopenai\terror\t\tmodel-b\t\n" done
+  write_run 20261125T100100Z-00000000b2 "$out" 'openai\terror\t\tmodel-b\t\n' done
+  write_run 20261125T100200Z-00000000c3 "$out" "gemini\tcomplete\t1000\tmodel-a\t$gone-gemini.png\ngemini\tdeleted\t\t\t\nxai\tcomplete\t1000\tmodel-c\t$gone-xai.png\n" done
+  write_run 20261125T100300Z-00000000d4 "$out" "gemini\tcomplete\t1000\tmodel-a\t$out/here-gemini.png\nopenai\tcomplete\t1000\tmodel-b\t$gone-openai.png\n" done
+  # Still held by its process; stopped while a frame was at work; stopped once every frame had ended.
+  write_run 20261125T100400Z-00000000e5 "$out" "gemini\tcomplete\t1000\tmodel-a\t$gone-gemini.png\n"
+  sleep 60 &
+  HOLDER_PID=$!
+  LC_ALL=C TZ=UTC0 ps -o lstart= -p "$HOLDER_PID" > "$IMAGE_GALLERY_DIR/runs/20261125T100400Z-00000000e5/active/run-all.$HOLDER_PID"
+  write_run 20261125T100500Z-00000000f6 "$out" "gemini\tcomplete\t1000\tmodel-a\t$gone-gemini.png\nopenai\tquerying\t\tmodel-b\t\n"
+  write_run 20261125T100600Z-0000000017 "$out" "gemini\tcomplete\t1000\tmodel-a\t$gone-gemini.png\n"
+  # A frame that completed without naming a file saved no image.
+  write_run 20261125T100700Z-0000000028 "$out" 'gemini\tcomplete\t1000\tmodel-a\t\nopenai\terror\t\tmodel-b\t\n' done
+  # Done, yet a process still holds it, as a frame's retry does.
+  write_run 20261125T100800Z-0000000039 "$out" "gemini\tcomplete\t1000\tmodel-a\t$gone-gemini.png\n" done
+  # A relative path, and a file in a folder the server cannot read: the server cannot tell either is gone.
+  write_run 20261125T095900Z-00000000b0 "$out" 'gemini\tcomplete\t1000\tmodel-a\trelative-gemini.png\n' done
+  mkdir "$out/locked"
+  printf 'png' > "$out/locked/hidden-gemini.png"
+  LOCKED_DIR="$out/locked"
+  chmod 0 "$LOCKED_DIR"
+  write_run 20261125T095800Z-00000000c0 "$out" "gemini\tcomplete\t1000\tmodel-a\t$out/locked/hidden-gemini.png\n" done
+  ln -s "$out/locked/hidden-gemini.png" "$out/through-xai.png"
+  write_run 20261125T095700Z-00000000d0 "$out" "xai\tcomplete\t1000\tmodel-c\t$out/through-xai.png\n" done
+  cp "$IMAGE_GALLERY_DIR/runs/20261125T100400Z-00000000e5/active/run-all.$HOLDER_PID" "$IMAGE_GALLERY_DIR/runs/20261125T100800Z-0000000039/active/"
+  start_gallery
+  wait_for_snapshot '(.runs | length == 12) and .runs[4].status == "live"'
+  [[ "$(jq -c '[.runs[] | [.id[-2:], .gone]]' <<< "$SNAPSHOT")" == \
+    '[["39",false],["28",false],["17",true],["f6",false],["e5",false],["d4",false],["c3",true],["b2",false],["a1",true],["b0",false],["c0",false],["d0",false]]' ]] || {
+    echo "$SNAPSHOT"; return 1; }
+  # The run is gone once its last image is: one deleted by hand turns it.
+  rm "$out/here-gemini.png"
+  wait_for_snapshot '.runs[5].gone == true'
+}
+
+@test "a delete that lists no files removes a gone run from the gallery and leaves every file at its paths on disk, one that came back too" {
+  local out="${BATS_TEST_TMPDIR}/out" a=20261125T100000Z-00000000a1 answer
+  ln -s "$out/nowhere.png" "$out/dangling-xai.png"
+  write_run "$a" "$out" "gemini\tcomplete\t1000\tmodel-a\t$out/lost-gemini.png\nopenai\tcomplete\t1000\tmodel-b\t$out/back-openai.png\nxai\tcomplete\t1000\tmodel-c\t$out/dangling-xai.png\n" done
+  start_gallery
+  wait_for_snapshot '.runs[0].gone == true'
+  # The file comes back after the page last heard the run was gone.
+  printf 'png' > "$out/back-openai.png"
+  answer=$(delete_runs "{\"runs\": {\"$a\": []}}")
+  [[ "$answer" == "{\"deleted\": [{\"id\": \"$a\", \"removed\": [], \"missing\": [], \"kept_files\": [{\"path\": \"$out/lost-gemini.png\", \"reason\": \"the delete did not list it\"}, {\"path\": \"$out/back-openai.png\", \"reason\": \"the delete did not list it\"}, {\"path\": \"$out/dangling-xai.png\", \"reason\": \"the delete did not list it\"}]}], \"kept\": []} 200" ]] || {
+    echo "$answer"; return 1; }
+  [[ "$(ls "$out" | tr '\n' ' ')" == "back-openai.png dangling-xai.png " ]] || { ls -la "$out"; return 1; }
+  [[ -L "$out/dangling-xai.png" && ! -e "$IMAGE_GALLERY_DIR/runs/$a" ]]
+  [[ "$(snapshot | jq -c '.runs')" == '[]' ]]
 }
