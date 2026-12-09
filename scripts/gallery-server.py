@@ -676,16 +676,29 @@ def mark_files(runs):
             f["entry"] = entries.setdefault(entry, len(entries))
 
 
+def file_state(path):
+    """(on_disk, is_file) for path: whether anything is at it, a file or a symlink, as a delete finds it
+    (removed, not missing), and whether it is a file, as the image route asks before it serves one
+    (os.path.isfile), through a symlink too. One lstat for all but a symlink."""
+    try:
+        mode = os.lstat(path).st_mode
+    except (OSError, ValueError):
+        return False, False
+    if stat.S_ISLNK(mode):
+        return True, os.path.isfile(path)
+    return True, stat.S_ISREG(mode)
+
+
 def mark_gone(runs):
-    """Gives each file a run names on_disk: whether anything is at its path, a file or a symlink, as a
-    delete finds it (removed, not missing); and each frame gone: whether the image it shows is not a
-    file, which the image route refuses to serve, a dangling symlink too. Read on every scan, since
-    deleting an image by hand changes none of its run's files."""
+    """Gives each file a run names on_disk, and each frame gone: whether the image it shows is not a
+    file (file_state), which the image route refuses to serve, a dangling symlink too. Read on every
+    scan, since deleting an image by hand changes none of its run's files."""
     for run in runs:
+        states = {f["path"]: file_state(f["path"]) for f in run["files"]}
         for f in run["files"]:
-            f["on_disk"] = os.path.lexists(f["path"])
+            f["on_disk"] = states[f["path"]][0]
         for card in run["providers"]:
-            card["gone"] = card["image"] is not None and not os.path.isfile(card["image"]["path"])
+            card["gone"] = card["image"] is not None and not states[card["image"]["path"]][1]
 
 
 def image_type(head):
@@ -832,6 +845,8 @@ class Gallery:
         add_usual_times(runs)
         mark_files(runs)
         mark_gone(runs)
+        for run in runs:
+            run["gone"] = self.run_gone(run)
         snapshot = json.dumps({"instance": self.instance, "version": self.version, "runs": runs})
         if snapshot != self.snapshot:
             with self.changed:
@@ -861,6 +876,20 @@ class Gallery:
             return None
         self.read_runs[run_dir.name] = (files, run, held)
         return run
+
+    def run_gone(self, run):
+        """True when every image a run saved is gone, so dropping it from the gallery changes nothing on
+        disk: it has ended, at least one frame saved an image, every frame's image is gone (mark_gone)
+        or the frame was deleted or failed, and nothing keeps it (in_use). A deleted frame saved one,
+        since delete_frame deletes only a frame that did. A run that has ended is not held, as run
+        re-reads one whose holder comes or goes, so in_use, which reads meta.json, is asked only while
+        a run-all.sh the server started runs and may be starting a retry in it. Call it holding
+        runs_lock."""
+        frames = ["gone" if card["gone"] else card["state"] for card in run["providers"]]
+        return (run["status"] != "live"
+                and all(frame in ("gone", "deleted", "error") for frame in frames)
+                and any(frame in ("gone", "deleted") for frame in frames)
+                and (not self.resending() or self.in_use(self.runs_dir / run["id"]) is None))
 
     def image_namers(self):
         """Each file a run in the gallery names as its image or uses as an input image, by its

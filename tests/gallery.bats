@@ -1919,3 +1919,30 @@ delete_frame() {
   printf 'png' > "$out/later-openai.png"
   wait_for_snapshot '.runs[0].providers[1].gone == false and .runs[0].files[1].on_disk == true'
 }
+
+@test "a run is gone once it has ended, nothing holds it, it saved an image and every frame is gone, deleted or failed" {
+  local out="${BATS_TEST_TMPDIR}/out" gone="${BATS_TEST_TMPDIR}/out/gone"
+  printf 'png' > "$out/here-gemini.png"
+  # Gone and failed; failed only, which never saved an image; deleted and gone; one image still here.
+  write_run 20261125T100000Z-00000000a1 "$out" "gemini\tcomplete\t1000\tmodel-a\t$gone-gemini.png\nopenai\terror\t\tmodel-b\t\n" done
+  write_run 20261125T100100Z-00000000b2 "$out" 'openai\terror\t\tmodel-b\t\n' done
+  write_run 20261125T100200Z-00000000c3 "$out" "gemini\tcomplete\t1000\tmodel-a\t$gone-gemini.png\ngemini\tdeleted\t\t\t\nxai\tcomplete\t1000\tmodel-c\t$gone-xai.png\n" done
+  write_run 20261125T100300Z-00000000d4 "$out" "gemini\tcomplete\t1000\tmodel-a\t$out/here-gemini.png\nopenai\tcomplete\t1000\tmodel-b\t$gone-openai.png\n" done
+  # Still held by its process; stopped while a frame was at work; stopped once every frame had ended.
+  write_run 20261125T100400Z-00000000e5 "$out" "gemini\tcomplete\t1000\tmodel-a\t$gone-gemini.png\n"
+  sleep 60 &
+  HOLDER_PID=$!
+  LC_ALL=C TZ=UTC0 ps -o lstart= -p "$HOLDER_PID" > "$IMAGE_GALLERY_DIR/runs/20261125T100400Z-00000000e5/active/run-all.$HOLDER_PID"
+  write_run 20261125T100500Z-00000000f6 "$out" "gemini\tcomplete\t1000\tmodel-a\t$gone-gemini.png\nopenai\tquerying\t\tmodel-b\t\n"
+  write_run 20261125T100600Z-0000000017 "$out" "gemini\tcomplete\t1000\tmodel-a\t$gone-gemini.png\n"
+  # A frame that completed without naming a file saved no image.
+  write_run 20261125T100700Z-0000000028 "$out" 'gemini\tcomplete\t1000\tmodel-a\t\nopenai\terror\t\tmodel-b\t\n' done
+  start_gallery
+  wait_for_snapshot '(.runs | length == 8) and .runs[3].status == "live"'
+  [[ "$(jq -c '[.runs[] | [.id[-2:], .gone]]' <<< "$SNAPSHOT")" == \
+    '[["28",false],["17",true],["f6",false],["e5",false],["d4",false],["c3",true],["b2",false],["a1",true]]' ]] || {
+    echo "$SNAPSHOT"; return 1; }
+  # The run is gone once its last image is: one deleted by hand turns it.
+  rm "$out/here-gemini.png"
+  wait_for_snapshot '.runs[4].gone == true'
+}
