@@ -1,6 +1,6 @@
 /* The image gallery: each image run is a section on a plain canvas, parted from the next by a
-   hairline, with its state, folder and time over the prompt and one square plate per provider in a
-   fixed column. Light and dark come from one set of tokens: light-dark() picks a value by the
+   hairline, with its state, folder and time over the prompt and one square plate per provider,
+   packed from the left. Light and dark come from one set of tokens: light-dark() picks a value by the
    color-scheme, which follows the system under Auto and is fixed by the rail's Light and Dark. */
 :root {
   color-scheme: light dark;
@@ -150,6 +150,31 @@ body {
 /* A dot beside a project with a run at work, nothing otherwise. */
 .lamp { width: 6px; height: 6px; border-radius: 50%; }
 .lamp.live { background: var(--signal); }
+
+/* Providers, under the projects: a toggle per provider, its mark, its name and a box filled while
+   its frames show. The box and the dimmed name say a provider is off, not the color alone. */
+.providers { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--rule); }
+.rail-title { margin: 0 0 6px; padding: 0 10px; font-size: 12px; font-weight: 600; color: var(--ink-3); }
+.provider-toggles { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.provider-toggle {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 0; border-radius: 6px;
+  background: none; color: var(--ink);
+  font: inherit; font-size: 13px; text-align: left;
+  cursor: default;
+}
+.provider-toggle:hover { background: color-mix(in srgb, var(--matte) 55%, transparent); }
+.provider-toggle::after { content: ""; width: 10px; height: 10px; border: 1.5px solid currentColor; border-radius: 3px; }
+.provider-toggle[aria-pressed="true"]::after { background: currentColor; }
+.provider-toggle[aria-pressed="false"] { color: var(--ink-3); }
+.toggle-mark { display: grid; place-items: center; }
+.toggle-mark .provider-mark { width: 14px; height: 14px; margin: 0; }
+.toggle-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Auto, Light and Dark as one segmented control at the foot of the rail. */
 .theme {
@@ -408,9 +433,9 @@ body {
 
 /* ── Frames ────────────────────────────────────────────────────── */
 
-/* Four columns, one per provider, so a provider always sits in its own; app.js sets each frame's
-   --col. A run started within the last day takes the width, an older one is a strip of small
-   squares. */
+/* Four columns, as many as the providers, so a frame keeps its size whatever the run's providers;
+   a run's frames fill them from the left in provider order (app.js). A run started within the last
+   day takes the width, an older one is a strip of small squares. */
 .frames {
   --cell: minmax(0, 1fr);
   list-style: none;
@@ -422,11 +447,10 @@ body {
   align-items: start;
 }
 .compact .frames { --cell: minmax(0, 148px); gap: 10px; }
-.frame { min-width: 0; grid-column: var(--col, auto); }
+.frame { min-width: 0; }
 
 @container (max-width: 980px) {
   .strip:not(.compact) .frames { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .strip:not(.compact) .frame { grid-column: auto; }
 }
 
 /* Every frame is the same square, whatever shape its image is, on the matte. */
@@ -580,6 +604,8 @@ body {
   font-size: 13px;
 }
 .provider { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A provider's own mark before its name, in the text's color: the page keeps color for state. */
+.provider-mark { width: 1em; height: 1em; margin-right: 5px; vertical-align: -.125em; }
 .secs { font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .frame[data-state="error"] .secs { color: var(--fail); font-weight: 600; }
 .caption .model { grid-column: 1 / -1; font-size: 12px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -711,7 +737,7 @@ body {
   .loupe-frame { transform: none; }
 }
 
-/* ── Narrow windows: the rail becomes a row of project chips over the runs ── */
+/* ── Narrow windows: the rail becomes rows of project and provider chips over the runs ── */
 
 @media (max-width: 720px) {
   body { display: block; }
@@ -727,12 +753,18 @@ body {
   }
   .brand { padding: 0; margin: 0 auto 0 0; border: 0; }
   .theme { margin: 0; width: 180px; }
-  .sessions { order: 3; flex: 1 0 100%; flex-direction: row; gap: 6px; overflow-x: auto; }
+  /* The padding, taken back by the margin, keeps a chip's focus ring inside the scrolling row. */
+  .sessions { order: 3; flex: 1 0 100%; flex-direction: row; gap: 6px; overflow-x: auto; padding: 4px; margin: -4px; }
   .sessions > li { flex: none; }
   .session-row { grid-template-columns: auto auto auto; gap: 6px; padding: 3px 10px; background: var(--matte); }
   /* A chip has no hover to show its delete button on; Delete project… on the top line does it. */
   .rail-delete { display: none; }
   .lamp:not(.live) { display: none; }
+  .providers { order: 4; flex: 1 0 100%; display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; border: 0; }
+  .rail-title { margin: 0; padding: 0; }
+  .provider-toggles { flex-direction: row; gap: 6px; overflow-x: auto; padding: 4px; margin: -4px; }
+  .provider-toggles > li { flex: none; }
+  .provider-toggle { width: auto; grid-template-columns: auto auto auto; gap: 6px; padding: 3px 10px; background: var(--matte); }
   .canvas { padding: 16px 16px 48px; }
   .fresh { left: 50%; }
   .loupe { padding: 44px 12px 12px; }

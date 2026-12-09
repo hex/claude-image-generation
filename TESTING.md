@@ -435,6 +435,29 @@ wait
 - After step 3 the page does not reload: its top line reads `The gallery server is now version 9999.1.2: reload the page`, and the runs stay as they were
 - After step 4 the run starts a server of the plugin's own version, and the page reloads once and shows the run
 
+**Layout:**
+
+1. Run `/generate-image a glass bird, with xAI only`, then `/generate-image a clay bowl, with OpenAI and OpenRouter only`
+2. Narrow the window until the runs are less than 980 pixels wide, then widen it again
+
+**Expected:** The xAI run shows one frame at the left edge, and the second run shows OpenAI then OpenRouter from the left, each frame the same size as a frame of a four-provider run. Compact runs pack their small frames from the left the same way. Under 980 pixels a full-size run shows its frames two by two, starting at the left. Each caption, and each toggle under Providers, shows the provider's mark before its name in the text's color, in light and in dark: the four-pointed star for Gemini, the Blossom for OpenAI, the SpaceX X with its swoosh for xAI, and the arrows for OpenRouter.
+
+**Provider filter:**
+
+1. With the runs from the layout steps and a run of all four providers on the page, click **xAI** under Providers in the rail, or tab to it and press Space
+2. Click **Gemini**, **OpenAI** and **OpenRouter** too
+3. Turn every provider back on but xAI, pick a project in the rail, and reload the page
+4. Open **Delete project…**, then, with a gone run that has an xAI frame in the project, **Clear N gone runs…**, and cancel each. Then pick a project with no xAI run and open **Delete project…** again
+5. Narrow the window to less than 720 pixels
+
+**Expected:**
+
+- After step 1 the xAI toggle's box empties and its name dims, and a screen reader reads it as a toggle button that is not pressed. Every xAI frame hides, the frames after it move left, a run of xAI alone hides, and the counts in the rail and on the top line drop by the runs that hid. Tab shows a focus ring on each toggle
+- After step 2 the page reads `Every provider is turned off. Turn one on under Providers to see its runs.`
+- After step 3 the page shows the same project with xAI still off
+- Step 4's bodies end `It includes the images of xAI, which the provider filter hides. This can’t be undone.` and `It includes the frames of xAI, which the provider filter hides. This can’t be undone.`, and the files the project's dialog lists include the xAI images. **Clear N gone runs…** counts the same as with every provider on. The project with no xAI run gets no such sentence, and with every provider on, neither sentence shows
+- After step 5 the toggles show as a row of chips under the project chips, and still work
+
 **Theme switch:**
 
 1. Click **Light**, then **Dark**, then **Auto** at the bottom of the rail, and switch the system between light and dark mode after each

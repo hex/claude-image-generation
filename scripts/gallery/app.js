@@ -1,6 +1,6 @@
 'use strict';
 
-// The gallery: one section per image run, newest first, its providers' frames in fixed columns.
+// The gallery: one section per image run, newest first, its providers' frames packed from the left.
 // Every value from a run goes into the page as text (textContent) or as an attribute set through
 // the DOM, never as HTML. Strips are kept by run id and frames by provider name, so a
 // snapshot rebuilds only the parts that changed and an image already shown never reloads.
@@ -19,9 +19,21 @@ const ICONS = {
   'x': 'M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z',
 };
 
+// Providers' own marks as path data on a 24 by 24 square. Gemini's and OpenRouter's are read out of
+// Simple Icons 16.40.0 (icons/<slug>.svg: googlegemini, openrouter). OpenAI's is the Blossom from
+// openai.com/brand, and xAI's is the SpaceX symbol from spacexsi.com/brand, where x.ai now leads;
+// each was scaled and centred to fit the square.
+const PROVIDER_MARKS = new Map([
+  ['gemini', 'M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81'],
+  ['openai', 'M9.207 8.763V6.505C9.207 6.315 9.278 6.172 9.444 6.077L13.984 3.463C14.602 3.106 15.339 2.94 16.099 2.94C18.951 2.94 20.758 5.15 20.758 7.503C20.758 7.67 20.758 7.86 20.734 8.05L16.028 5.293C15.743 5.127 15.457 5.127 15.172 5.293L9.207 8.763ZM19.807 17.557V12.162C19.807 11.829 19.664 11.591 19.379 11.425L13.413 7.955L15.362 6.838C15.529 6.743 15.671 6.743 15.838 6.838L20.377 9.452C21.685 10.213 22.564 11.829 22.564 13.397C22.564 15.204 21.495 16.868 19.807 17.557V17.557ZM7.804 12.803L5.855 11.663C5.689 11.568 5.618 11.425 5.618 11.235V6.006C5.618 3.463 7.567 1.538 10.205 1.538C11.203 1.538 12.13 1.871 12.915 2.465L8.232 5.174C7.947 5.341 7.804 5.578 7.804 5.911V12.804L7.804 12.803ZM11.999 15.228L9.207 13.659V10.332L11.999 8.763L14.792 10.332V13.659L11.999 15.228ZM13.794 22.453C12.795 22.453 11.869 22.12 11.084 21.526L15.766 18.817C16.052 18.65 16.194 18.413 16.194 18.08V11.187L18.167 12.328C18.333 12.423 18.405 12.566 18.405 12.756V17.985C18.405 20.528 16.432 22.453 13.794 22.453V22.453ZM8.161 17.153L3.621 14.539C2.314 13.778 1.434 12.162 1.434 10.593C1.434 8.763 2.528 7.123 4.215 6.434V11.853C4.215 12.186 4.358 12.423 4.643 12.59L10.585 16.036L8.636 17.153C8.47 17.248 8.327 17.248 8.161 17.153ZM7.9 21.051C5.214 21.051 3.241 19.031 3.241 16.535C3.241 16.345 3.265 16.155 3.288 15.965L7.971 18.674C8.256 18.841 8.541 18.841 8.826 18.674L14.792 15.228V17.486C14.792 17.676 14.721 17.819 14.554 17.914L10.015 20.528C9.397 20.885 8.66 21.051 7.899 21.051H7.9ZM13.794 23.879C16.67 23.879 19.07 21.835 19.617 19.126C22.279 18.436 23.99 15.941 23.99 13.398C23.99 11.734 23.277 10.118 21.994 8.953C22.113 8.454 22.184 7.955 22.184 7.456C22.184 4.057 19.427 1.514 16.242 1.514C15.6 1.514 14.982 1.609 14.364 1.823C13.295 0.777 11.821 0.111 10.205 0.111C7.329 0.111 4.929 2.155 4.382 4.865C1.72 5.554 0.008 8.05 0.008 10.593C0.008 12.257 0.721 13.873 2.005 15.038C1.886 15.537 1.815 16.036 1.815 16.535C1.815 19.934 4.572 22.477 7.757 22.477C8.398 22.477 9.016 22.382 9.634 22.168C10.704 23.214 12.178 23.879 13.794 23.879Z'],
+  ['xai', 'M23.951 7.402V7.41C21.19 7.635 10.34 8.977 2.816 16.522H0.023L0.335 16.212C1.91 14.695 8.876 8.262 23.95 7.401L23.951 7.402ZM10.773 16.521H8.009L5.553 14.736H5.554C6.007 14.383 6.486 14.029 6.95 13.711L10.773 16.521ZM4.955 12.168C4.456 12.462 3.913 12.802 3.445 13.115L0.203 10.748H2.964L4.955 12.168Z'],
+  ['openrouter', 'M16.778 1.844v1.919q-.569-.026-1.138-.032-.708-.008-1.415.037c-1.93.126-4.023.728-6.149 2.237-2.911 2.066-2.731 1.95-4.14 2.75-.396.223-1.342.574-2.185.798-.841.225-1.753.333-1.751.333v4.229s.768.108 1.61.333c.842.224 1.789.575 2.185.799 1.41.798 1.228.683 4.14 2.75 2.126 1.509 4.22 2.11 6.148 2.236.88.058 1.716.041 2.555.005v1.918l7.222-4.168-7.222-4.17v2.176c-.86.038-1.611.065-2.278.021-1.364-.09-2.417-.357-3.979-1.465-2.244-1.593-2.866-2.027-3.68-2.508.889-.518 1.449-.906 3.822-2.59 1.56-1.109 2.614-1.377 3.978-1.466.667-.044 1.418-.017 2.278.02v2.176L24 6.014Z'],
+]);
+
 const stripList = document.getElementById('strip-list');
 const empty = document.getElementById('empty');
 const sessionList = document.getElementById('sessions');
+const providerToggles = document.getElementById('provider-toggles');
 const connection = document.getElementById('connection');
 const here = document.getElementById('here');
 const runCount = document.getElementById('run-count');
@@ -41,8 +53,8 @@ const confirmFiles = document.getElementById('confirm-files');
 const confirmCancel = document.getElementById('confirm-cancel');
 const confirmDelete = document.getElementById('confirm-delete');
 
-// The four providers run-all.sh can run, in the order of their columns, with the names the page
-// shows. A frame of any other provider takes the first free cell.
+// The four providers run-all.sh can run, in the order a run's frames show in, with the names the
+// page shows. A frame of any other provider comes after them.
 const PROVIDERS = [['gemini', 'Gemini'], ['openai', 'OpenAI'], ['xai', 'xAI'], ['openrouter', 'OpenRouter']];
 const PROVIDER_NAMES = new Map(PROVIDERS);
 // The aspect ratios the editor offers: each one some provider's model draws. A run that recorded
@@ -51,6 +63,7 @@ const ASPECT_RATIOS = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', 
   '9:19.5', '19.5:9', '9:20', '20:9', '5:2', '1:4', '4:1', '1:8', '8:1'];
 const SIZE_TIERS = ['1K', '2K', '4K'];
 const THEME_KEY = 'gallery-theme';
+const PROVIDERS_OFF_KEY = 'gallery-providers-off';
 // A run started within this long ago shows full size; an older one is a compact strip.
 const FULL_SIZE_MS = 24 * 60 * 60 * 1000;
 
@@ -95,12 +108,25 @@ function el(tag, attrs, ...children) {
 }
 
 function icon(name) {
+  return pathIcon(ICONS[name], 256);
+}
+
+// A provider's mark, which app.css sizes to the text beside it, or null for a provider with none.
+function providerMark(name) {
+  if (!PROVIDER_MARKS.has(name)) return null;
+  const svg = pathIcon(PROVIDER_MARKS.get(name), 24);
+  svg.setAttribute('class', 'provider-mark');
+  return svg;
+}
+
+// One path, drawn in the text's color on a square of side size, hidden from screen readers.
+function pathIcon(d, size) {
   const svg = document.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 256 256');
+  svg.setAttribute('viewBox', '0 0 ' + size + ' ' + size);
   svg.setAttribute('fill', 'currentColor');
   svg.setAttribute('aria-hidden', 'true');
   const path = document.createElementNS(SVG_NS, 'path');
-  path.setAttribute('d', ICONS[name]);
+  path.setAttribute('d', d);
   svg.append(path);
   return svg;
 }
@@ -135,6 +161,48 @@ function rememberTheme(choice) {
 
 applyTheme(savedTheme());
 
+// The providers turned off under Providers in the rail. Their frames hide, and so does a run left
+// with no frame to show; deletes still act on whole runs. A provider outside the four has no toggle
+// and always shows.
+const providersOff = savedProvidersOff();
+
+// A browser that blocks site data throws on any use of localStorage. The page then starts with every
+// provider on, and a choice made on it lasts until the page reloads.
+function savedProvidersOff() {
+  try {
+    const saved = localStorage.getItem(PROVIDERS_OFF_KEY) || '';
+    return new Set(saved.split(',').filter(name => PROVIDER_NAMES.has(name)));
+  } catch (error) {
+    if (!(error instanceof DOMException)) throw error;
+    return new Set();
+  }
+}
+
+function rememberProvidersOff() {
+  try {
+    if (providersOff.size) localStorage.setItem(PROVIDERS_OFF_KEY, [...providersOff].join(','));
+    else localStorage.removeItem(PROVIDERS_OFF_KEY);
+  } catch (error) {
+    if (!(error instanceof DOMException)) throw error;
+  }
+}
+
+function providerShown(name) {
+  return !providersOff.has(name);
+}
+
+// A run the provider filter leaves a frame of; one with no frames, which it has nothing to hide of,
+// counts as shown.
+function runHasShownFrame(run) {
+  return !run.providers.length || run.providers.some(card => providerShown(card.name));
+}
+
+// A run in view: one of the project the rail picked (selected, or null for All projects) with a frame
+// the provider filter shows.
+function runShown(run, selected) {
+  return (selected === null || run.cwd === selected) && runHasShownFrame(run);
+}
+
 function setText(node, text) {
   if (node.textContent !== text) node.textContent = text;
 }
@@ -143,14 +211,14 @@ function providerName(name) {
   return PROVIDER_NAMES.get(name) || name;
 }
 
-// A provider's column, 1 to 4, or 0 for a provider outside the four.
-function providerColumn(name) {
+// A provider's place among the four, 1 to 4, or 0 for a provider outside them.
+function providerRank(name) {
   return PROVIDERS.findIndex(([key]) => key === name) + 1;
 }
 
-// The providers' cards in the order of their columns; any other provider after the four.
-function inColumns(cards) {
-  const order = card => providerColumn(card.name) || PROVIDERS.length + 1;
+// The providers' cards in the order of the four; any other provider after them.
+function inProviderOrder(cards) {
+  const order = card => providerRank(card.name) || PROVIDERS.length + 1;
   return [...cards].sort((a, b) => order(a) - order(b));
 }
 
@@ -405,13 +473,11 @@ function frameNode(run, card, entry) {
   const plate = el('div', { class: 'plate' });
   const note = el('p', { class: 'note', 'aria-live': 'polite' });
   const node = el('li', { class: 'frame', 'data-state': card.state });
-  const column = providerColumn(card.name);
-  if (column) node.style.setProperty('--col', String(column));
   const frame = { node, plate, note, entry };
   const state = frameState(run, card);
   plate.append(...state.plate(run, card, frame));
   const caption = el('p', { class: 'caption' },
-    el('span', { class: 'provider', text: providerName(card.name) }),
+    el('span', { class: 'provider' }, providerMark(card.name), providerName(card.name)),
     state.secs(run, card, entry),
     card.model ? el('span', { class: 'model', text: card.model }) : null);
   node.append(plate, caption, note);
@@ -567,7 +633,7 @@ function updateStrip(entry, run) {
   if (recency && run.updated_ms) recency.textContent = updatedAgo(run.updated_ms);
   const seen = new Set();
   let previous = null;
-  for (const card of inColumns(run.providers)) {
+  for (const card of inProviderOrder(run.providers)) {
     seen.add(card.name);
     const key = JSON.stringify(card);
     let frame = entry.frames.get(card.name);
@@ -775,24 +841,26 @@ function railRow(label, href, count, live, current, key, title) {
 }
 
 // One row per session, the one with the newest run first, after "All projects". A session is a working
-// directory: two that share a last folder are two rows, told apart by the path in their title.
+// directory: two that share a last folder are two rows, told apart by the path in their title. Each
+// counts the runs the provider filter shows, as the page does, and keeps its row at none.
 function renderRail() {
   const sessions = new Map();
   for (const run of runs) {
     if (!run.session) continue;
     const session = sessions.get(run.cwd) || { name: run.session, runs: 0, live: false, finished: 0 };
-    session.runs += 1;
+    if (runHasShownFrame(run)) session.runs += 1;
     session.live = session.live || run.status === 'live';
     if (run.status !== 'live') session.finished += 1;
     sessions.set(run.cwd, session);
   }
   const selected = selectedSession();
   const anyLive = runs.some(run => run.status === 'live');
-  const key = JSON.stringify([selected, runs.length, anyLive, [...sessions]]);
+  const shown = runs.filter(runHasShownFrame).length;
+  const key = JSON.stringify([selected, shown, anyLive, [...sessions]]);
   if (key === railKey) return;
   railKey = key;
   const focused = sessionList.contains(document.activeElement) && document.activeElement.dataset.key;
-  const rows = [railRow('All projects', '#', runs.length, anyLive, selected === null, 'all')];
+  const rows = [railRow('All projects', '#', shown, anyLive, selected === null, 'all')];
   for (const [cwd, session] of sessions) {
     const row = railRow(session.name, '#s=' + encodeURIComponent(cwd), session.runs, session.live, selected === cwd, 'session:' + cwd, cwd);
     if (session.finished) {
@@ -813,10 +881,11 @@ function applyFilter() {
   const selected = selectedSession();
   let shown = 0;
   for (const entry of strips.values()) {
-    entry.node.hidden = selected !== null && entry.run.cwd !== selected;
+    entry.node.hidden = !runShown(entry.run, selected);
     if (!entry.node.hidden) shown += 1;
+    for (const [name, frame] of entry.frames) frame.node.hidden = !providerShown(name);
   }
-  empty.textContent = runs.length ? 'No runs from ' + selected + '.' : NO_RUNS;
+  empty.textContent = emptyLine(selected);
   empty.hidden = shown > 0;
   const session = selected !== null && runs.find(run => run.cwd === selected);
   here.textContent = selected === null ? 'All projects' : session ? session.session : selected;
@@ -827,6 +896,30 @@ function applyFilter() {
   runCount.textContent = shown + (shown === 1 ? ' run' : ' runs');
   sizeStrips();
 }
+
+// What the page says when no run is in view: there are none yet, every provider is off, the project
+// picked has none, or none of its runs has a frame from a provider turned on.
+function emptyLine(selected) {
+  if (!runs.length) return NO_RUNS;
+  if (PROVIDERS.every(([key]) => providersOff.has(key))) return 'Every provider is turned off. Turn one on under Providers to see its runs.';
+  if (selected !== null && !runs.some(run => run.cwd === selected)) return 'No runs from ' + selected + '.';
+  return 'No runs ' + (selected === null ? '' : 'from ' + selected + ' ') + 'have a frame from the providers turned on.';
+}
+
+// The toggles under Providers in the rail, one per provider, pressed while its frames show.
+providerToggles.append(...PROVIDERS.map(([key, name]) => {
+  const toggle = el('button', { type: 'button', class: 'provider-toggle', 'aria-pressed': String(providerShown(key)) },
+    el('span', { class: 'toggle-mark' }, providerMark(key)), el('span', { class: 'toggle-name', text: name }));
+  toggle.addEventListener('click', () => {
+    if (providersOff.has(key)) providersOff.delete(key);
+    else providersOff.add(key);
+    toggle.setAttribute('aria-pressed', String(providerShown(key)));
+    rememberProvidersOff();
+    applyFilter();
+    renderRail();
+  });
+  return el('li', null, toggle);
+}));
 
 // The newest run in view, and every run started within FULL_SIZE_MS, show full size; the rest are
 // compact strips.
@@ -878,7 +971,8 @@ function askToDelete(chosen, project, generating) {
     : gone.size ? '. ' + (project ? 'Their' : 'Its') + ' images are already gone, so it only removes the gallery ' + (project ? 'entries.' : 'entry.')
     : '. ' + (project ? 'They have' : 'It has') + ' no saved images.';
   const stays = generating ? ' ' + counted(generating, 'run') + ' still generating ' + (generating === 1 ? 'stays' : 'stay') + '.' : '';
-  showConfirm(project ? 'Delete ' + project.name + ' from the gallery?' : 'Delete this run?', removes + files + staysOnDisk(staying) + stays,
+  const hidden = project ? hiddenProvidersNote('images', chosen.flatMap(run => run.files.map(file => file.provider))) : '';
+  showConfirm(project ? 'Delete ' + project.name + ' from the gallery?' : 'Delete this run?', removes + files + staysOnDisk(staying) + hidden + stays,
     fileItems(going, gone, staying), 'Delete');
 }
 
@@ -923,13 +1017,14 @@ function askToDeleteFrame(run, name) {
   showConfirm('Delete the ' + providerName(name) + ' image?', removes + staysOnDisk(staying), fileItems(going, gone, staying), 'Delete');
 }
 
-// The gone runs in view: those the server says have ended with every image they saved gone.
+// The gone runs of the project the rail picked, whatever the provider filter hides: those the server
+// says have ended with every image they saved gone.
 function goneRuns() {
   const selected = selectedSession();
   return runs.filter(run => run.gone && (selected === null || run.cwd === selected));
 }
 
-// Asks before clearing the gone runs in view from the gallery, listing them by prompt. The delete
+// Asks before clearing those gone runs from the gallery, listing them by prompt. The delete
 // lists no file for them, so the server deletes none, even one that came back since the snapshot.
 function askToClearGone() {
   const chosen = goneRuns();
@@ -939,8 +1034,18 @@ function askToClearGone() {
   deleting = { frame: null, listed: Object.fromEntries(ids.map(id => [id, []])), empties, busy: false };
   const one = chosen.length === 1;
   showConfirm('Clear ' + counted(chosen.length, 'gone run') + '?',
-    'Removes ' + (one ? 'it' : 'them') + ' from the gallery and deletes no image file.',
+    'Removes ' + (one ? 'it' : 'them') + ' from the gallery and deletes no image file.'
+      + hiddenProvidersNote('frames', chosen.flatMap(run => run.providers.map(card => card.name))),
     chosen.map(run => el('li', { class: 'listed-prompt', text: run.prompt || run.id, title: run.prompt })), 'Clear');
+}
+
+// The sentence a project's delete and Clear add while the provider filter hides a provider among those
+// whose images or frames they take: both act on whole runs, hidden providers included.
+function hiddenProvidersNote(what, providers) {
+  const off = PROVIDERS.filter(([key]) => providersOff.has(key) && providers.includes(key)).map(([, name]) => name);
+  if (!off.length) return '';
+  const names = off.length === 1 ? off[0] : off.slice(0, -1).join(', ') + ' and ' + off[off.length - 1];
+  return ' It includes the ' + what + ' of ' + names + ', which the provider filter hides.';
 }
 
 // Opens the delete dialog: what it does, the items it lists under that, and the button that does it.
@@ -1070,7 +1175,7 @@ function render(snapshot) {
     } else {
       entry = newStrip(run);
       strips.set(run.id, entry);
-      if (!firstSnapshot && (selected === null || run.cwd === selected)) landed += 1;
+      if (!firstSnapshot && runShown(run, selected)) landed += 1;
     }
     const slot = previous ? previous.nextSibling : stripList.firstChild;
     if (slot !== entry.node) stripList.insertBefore(entry.node, slot);
@@ -1101,7 +1206,7 @@ loupeClose.addEventListener('click', closeLoupe);
 document.getElementById('loupe-actions').append(loupeReveal, loupeFull, loupeClose);
 
 function framesWithImages(entry) {
-  return inColumns(entry.run.providers).filter(card => hasImage(entry, card));
+  return inProviderOrder(entry.run.providers).filter(card => providerShown(card.name) && hasImage(entry, card));
 }
 
 function showInLoupe() {
