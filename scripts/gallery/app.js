@@ -972,7 +972,7 @@ function askToDelete(chosen, project, generating) {
     : '. ' + (project ? 'They have' : 'It has') + ' no saved images.';
   const stays = generating ? ' ' + counted(generating, 'run') + ' still generating ' + (generating === 1 ? 'stays' : 'stay') + '.' : '';
   const hidden = project ? hiddenProvidersNote('images', chosen.flatMap(run => run.files.map(file => file.provider))) : '';
-  showConfirm(project ? 'Delete ' + project.name + ' from the gallery?' : 'Delete this run?', removes + files + staysOnDisk(staying) + stays + hidden,
+  showConfirm(project ? 'Delete ' + project.name + ' from the gallery?' : 'Delete this run?', removes + files + staysOnDisk(staying) + hidden + stays,
     fileItems(going, gone, staying), 'Delete');
 }
 
