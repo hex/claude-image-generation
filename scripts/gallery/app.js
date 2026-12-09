@@ -255,23 +255,33 @@ function waitingPlate(run, card, frame) {
   return parts;
 }
 
-// A provider can finish without naming a file; its frame then stays empty.
+// A provider can finish without naming a file; its frame then stays empty. A frame whose image the
+// server says is gone draws as gone without asking for it; one whose image fails to load turns so.
 function imagePlate(run, card, frame) {
   if (!card.image) return [];
+  if (card.gone) return gonePlate(run, card, frame);
   const url = imageUrl(run, card);
   const image = el('img', { alt: providerName(card.name) + ' image for: ' + run.prompt, loading: 'lazy', decoding: 'async' });
   image.addEventListener('load', () => image.classList.add('shown'), { once: true });
-  image.addEventListener('error', () => {
-    frame.node.classList.add('missing');
-    frame.plate.replaceChildren(el('p', { class: 'gone', text: 'moved or deleted' }));
-  }, { once: true });
+  image.addEventListener('error', () => frame.plate.replaceChildren(...gonePlate(run, card, frame)), { once: true });
   image.src = url;
   const view = el('button', { type: 'button', class: 'view', 'data-key': 'view' }, image);
   view.addEventListener('click', () => openLoupe(run.id, card.name));
-  // The delete button hides while the run is working (app.css), so a run ending redraws no frame.
+  return [view, el('div', { class: 'actions slab' }, revealButton(() => url, frame.note), fullSizeLink(url), frameTrash(run, card))];
+}
+
+// A frame whose image is no longer on disk: a short bar that says so, with the delete that drops the
+// frame from its run. The missing class keeps the loupe off it.
+function gonePlate(run, card, frame) {
+  frame.node.classList.add('missing');
+  return [el('p', { class: 'gone', text: 'moved or deleted' }), el('div', { class: 'actions' }, frameTrash(run, card))];
+}
+
+// The delete button hides while the run is working (app.css), so a run ending redraws no frame.
+function frameTrash(run, card) {
   const trash = el('button', { type: 'button', class: 'act frame-delete', 'aria-label': 'Delete the ' + providerName(card.name) + ' image', 'data-key': 'delete-frame' }, icon('trash'));
   trash.addEventListener('click', () => askToDeleteFrame(strips.get(run.id).run, card.name));
-  return [view, el('div', { class: 'actions slab' }, revealButton(() => url, frame.note), fullSizeLink(url), trash)];
+  return trash;
 }
 
 // A JSON string's contents as text; as written, when they do not parse.
@@ -402,8 +412,8 @@ function hasImage(entry, card) {
 // ── Runs ─────────────────────────────────────────────────────────
 
 // A run's state, as the dot and word that open its line say it. A finished run failed when no
-// provider brought back an image and at least one said why; one with any image is done, its failed
-// frames marked on their own.
+// provider brought back an image and at least one said why; one with any image, a deleted one
+// included, is done, its failed frames marked on their own.
 const RUN_STATES = {
   working: { word: 'Working' },
   done: { word: 'Done' },
@@ -415,7 +425,8 @@ function runState(run) {
   if (run.status === 'live') return 'working';
   if (run.status === 'interrupted') return 'stopped';
   if (run.status !== 'done') throw new Error('unknown run status "' + run.status + '" for run ' + run.id);
-  const failed = run.providers.some(card => card.state === 'error') && !run.providers.some(card => card.image);
+  const imaged = run.providers.some(card => card.image || card.state === 'deleted');
+  const failed = run.providers.some(card => card.state === 'error') && !imaged;
   return failed ? 'failed' : 'done';
 }
 
