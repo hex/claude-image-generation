@@ -159,7 +159,7 @@ describe('generate tool', () => {
     })
     on('process.run', async ($, e) => {
       runs.push(e.argv)
-      return { value: { exitCode: 0, stdout: '', stderr: '' } }
+      return { value: { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
     })
 
     const answer = await $.tool.call({ tool: TOOL, prompt: 'x', providers: ['gemini', 'openai', 'xai'], outputBase: 'art/hero' })
@@ -182,7 +182,7 @@ describe('generate tool', () => {
     on('process.run', async ($, e) => {
       runs.push(e.argv)
       written = 'art/hero-openai.png'
-      return { value: { exitCode: 1, stdout: '', stderr: 'xAI API returned HTTP 401: bad key' } }
+      return { value: { exitCode: 1, stdout: '', stderr: 'xAI API returned HTTP 401: bad key', isStdoutTruncated: false, isStderrTruncated: false } }
     })
 
     const answer = await $.tool.call({ tool: TOOL, prompt: 'x', providers: ['openai', 'xai'], outputBase: 'art/hero' })
@@ -220,7 +220,7 @@ describe('generate tool', () => {
     on('fs.stat', async ($, e) => ({ deny: `$.fs.stat(${e.path}) failed: ENOENT` }))
     on('process.run', async ($, e) => {
       runs.push(e.argv)
-      return { value: { exitCode: 1, stdout: '', stderr: '' } }
+      return { value: { exitCode: 1, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
     })
 
     await $.tool.call({ tool: TOOL, prompt: 'x', providers: ['openrouter'], outputBase: 'art/wide', aspectRatio: '16:9', size: '2K' })
@@ -238,7 +238,7 @@ describe('generate tool', () => {
     on('fs.stat', async ($, e) => ({ deny: `$.fs.stat(${e.path}) failed: ENOENT` }))
     on('process.run', async ($, e) => {
       displays.push(e.init?.env?.IMAGE_DISPLAY)
-      return { value: { exitCode: 1, stdout: '', stderr: '' } }
+      return { value: { exitCode: 1, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
     })
 
     await $.tool.call({ tool: TOOL, prompt: 'x', providers: ['gemini'], outputBase: 'art/a' })
