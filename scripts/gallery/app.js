@@ -262,9 +262,12 @@ function waitingPlate(run, card, frame) {
 
 // A provider can finish without naming a file; its frame then stays empty. A frame whose image the
 // server says is gone draws as gone without asking for it; one whose image fails to load turns so.
+// One whose image the server cannot tell is there, which its image route refuses too, says it can't
+// be shown; its delete dialog gives the reason.
 function imagePlate(run, card, frame) {
   if (!card.image) return [];
   if (card.gone) return gonePlate(run, card, frame);
+  if (card.gone === null) return barPlate(run, card, frame, 'can\u2019t be shown');
   const url = imageUrl(run, card);
   const image = el('img', { alt: providerName(card.name) + ' image for: ' + run.prompt, loading: 'lazy', decoding: 'async' });
   image.addEventListener('load', () => image.classList.add('shown'), { once: true });
@@ -275,11 +278,16 @@ function imagePlate(run, card, frame) {
   return [view, el('div', { class: 'actions slab' }, revealButton(() => url, frame.note), fullSizeLink(url), frameTrash(run, card))];
 }
 
-// A frame whose image is no longer on disk: a short bar that says so, with the delete that drops the
-// frame from its run. The missing class keeps the loupe off it.
+// A frame whose image is no longer on disk: a short bar that says so.
 function gonePlate(run, card, frame) {
+  return barPlate(run, card, frame, 'moved or deleted');
+}
+
+// A frame with no image to show: a short bar with text saying why, and the delete that drops the
+// frame from its run. The missing class keeps the loupe off it.
+function barPlate(run, card, frame, text) {
   frame.node.classList.add('missing');
-  return [el('p', { class: 'gone', text: 'moved or deleted' }), el('div', { class: 'actions' }, frameTrash(run, card))];
+  return [el('p', { class: 'gone', text }), el('div', { class: 'actions' }, frameTrash(run, card))];
 }
 
 // The delete button hides while the run is working (app.css), so a run ending redraws no frame.
