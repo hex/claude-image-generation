@@ -765,7 +765,6 @@ body {
   .provider-toggles { flex-direction: row; gap: 6px; overflow-x: auto; padding: 4px; margin: -4px; }
   .provider-toggles > li { flex: none; }
   .provider-toggle { width: auto; grid-template-columns: auto auto auto; gap: 6px; padding: 3px 10px; background: var(--matte); }
-  .toggle-mark:empty { display: none; }
   .canvas { padding: 16px 16px 48px; }
   .fresh { left: 50%; }
   .loupe { padding: 44px 12px 12px; }

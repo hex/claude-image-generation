@@ -447,7 +447,7 @@ wait
 1. With the runs from the layout steps and a run of all four providers on the page, click **xAI** under Providers in the rail, or tab to it and press Space
 2. Click **Gemini**, **OpenAI** and **OpenRouter** too
 3. Turn every provider back on but xAI, pick a project in the rail, and reload the page
-4. Open **Delete project…**, then, with a gone run in view, **Clear N gone runs…**, and cancel each
+4. Open **Delete project…**, then, with a gone run that has an xAI frame in the project, **Clear N gone runs…**, and cancel each. Then pick a project with no xAI run and open **Delete project…** again
 5. Narrow the window to less than 720 pixels
 
 **Expected:**
@@ -455,7 +455,7 @@ wait
 - After step 1 the xAI toggle's box empties and its name dims, and a screen reader reads it as a toggle button that is not pressed. Every xAI frame hides, the frames after it move left, a run of xAI alone hides, and the counts in the rail and on the top line drop by the runs that hid. Tab shows a focus ring on each toggle
 - After step 2 the page reads `Every provider is turned off. Turn one on under Providers to see its runs.`
 - After step 3 the page shows the same project with xAI still off
-- Step 4's bodies end `It includes the images of xAI, which the provider filter hides. This can’t be undone.` and `It includes the frames of xAI, which the provider filter hides. This can’t be undone.`, and the files the project's dialog lists include the xAI images. **Clear N gone runs…** counts the same as with every provider on. With every provider on, neither sentence shows
+- Step 4's bodies end `It includes the images of xAI, which the provider filter hides. This can’t be undone.` and `It includes the frames of xAI, which the provider filter hides. This can’t be undone.`, and the files the project's dialog lists include the xAI images. **Clear N gone runs…** counts the same as with every provider on. The project with no xAI run gets no such sentence, and with every provider on, neither sentence shows
 - After step 5 the toggles show as a row of chips under the project chips, and still work
 
 **Theme switch:**
