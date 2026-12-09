@@ -679,15 +679,18 @@ def mark_files(runs):
 def file_state(path):
     """(on_disk, gone) for path: whether anything is at it, a file or a symlink, as a delete finds it
     (removed, not missing), and whether it is not a file, which the image route refuses to serve
-    (os.path.isfile), through a symlink too. One lstat for all but a symlink. Both are None for a
-    relative path or one holding a NUL, which a delete keeps without looking (keep_reason): the
-    server cannot tell whether a file is there."""
+    (os.path.isfile), through a symlink too. One lstat for all but a symlink. Both are None when the
+    server cannot tell whether a file is there: for a relative path or one holding a NUL, which a delete
+    keeps without looking, and for one lstat fails on with an error other than nothing being there, as
+    in a folder it cannot read, which a delete keeps naming the error (keep_reason)."""
     if "\0" in path or not os.path.isabs(path):
         return None, None
     try:
         mode = os.lstat(path).st_mode
-    except (OSError, ValueError):
+    except (FileNotFoundError, NotADirectoryError):
         return False, True
+    except (OSError, ValueError):
+        return None, None
     if stat.S_ISLNK(mode):
         return True, not os.path.isfile(path)
     return True, not stat.S_ISREG(mode)
