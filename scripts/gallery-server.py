@@ -679,7 +679,11 @@ def mark_files(runs):
 def file_state(path):
     """(on_disk, is_file) for path: whether anything is at it, a file or a symlink, as a delete finds it
     (removed, not missing), and whether it is a file, as the image route asks before it serves one
-    (os.path.isfile), through a symlink too. One lstat for all but a symlink."""
+    (os.path.isfile), through a symlink too. One lstat for all but a symlink. on_disk is None for a
+    relative path or one holding a NUL, which a delete keeps without looking (keep_reason), and the
+    route's check finds no file at."""
+    if "\0" in path or not os.path.isabs(path):
+        return None, False
     try:
         mode = os.lstat(path).st_mode
     except (OSError, ValueError):
@@ -881,12 +885,12 @@ class Gallery:
         """True when every image a run saved is gone, so dropping it from the gallery changes nothing on
         disk: it has ended, at least one frame saved an image, every frame's image is gone (mark_gone)
         or the frame was deleted or failed, and nothing keeps it (in_use). A deleted frame saved one,
-        since delete_frame deletes only a frame that did. A run that has ended is not held, as run
-        re-reads one whose holder comes or goes, so in_use, which reads meta.json, is asked only while
-        a run-all.sh the server started runs and may be starting a retry in it. Call it holding
-        runs_lock."""
+        since delete_frame deletes only a frame that did. Whether a process holds it is what run found
+        when it last read the run, which it does again whenever a holder comes or goes, so in_use, which
+        reads meta.json, is asked only while a run-all.sh the server started runs and may be starting
+        a retry in it. Call it holding runs_lock."""
         frames = ["gone" if card["gone"] else card["state"] for card in run["providers"]]
-        return (run["status"] != "live"
+        return (not self.read_runs[run["id"]][2]
                 and all(frame in ("gone", "deleted", "error") for frame in frames)
                 and any(frame in ("gone", "deleted") for frame in frames)
                 and (not self.resending() or self.in_use(self.runs_dir / run["id"]) is None))

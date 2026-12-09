@@ -854,7 +854,7 @@ function askToDelete(chosen, project, generating) {
   chosen.forEach((run, index) => {
     listed[run.id] = [];
     for (const file of run.files) {
-      if (!file.on_disk) gone.add(file.path);
+      if (file.on_disk === false) gone.add(file.path);
       else if (file.kept) staying.set(file.path, file.kept);
       else if (outside.has(file.entry)) staying.set(file.path, 'another run uses it');
       else if (!chosen.slice(index + 1).some(later => later.files.some(other => other.entry === file.entry))) listed[run.id].push(file.path);
@@ -902,7 +902,7 @@ function askToDeleteFrame(run, name) {
   const gone = new Set();
   const staying = new Map();
   for (const file of own) {
-    if (!file.on_disk) gone.add(file.path);
+    if (file.on_disk === false) gone.add(file.path);
     else if (file.kept) staying.set(file.path, file.kept);
     else if (outside.has(file.entry)) staying.set(file.path, 'another run uses it');
     else going.push(file.path);

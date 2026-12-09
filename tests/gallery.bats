@@ -1918,6 +1918,12 @@ delete_frame() {
   wait_for_snapshot '.runs[0].providers[1].gone == true and .runs[0].files[1].on_disk == false'
   printf 'png' > "$out/later-openai.png"
   wait_for_snapshot '.runs[0].providers[1].gone == false and .runs[0].files[1].on_disk == true'
+  # A relative path names no file the server can find, so the image route serves none and the frame is
+  # gone, but whether a file is there the server does not say: a delete keeps the path, not as gone.
+  write_run 20261125T100100Z-00000000b2 "$out" 'gemini\tcomplete\t1000\tmodel-a\trelative-gemini.png\n' done
+  wait_for_snapshot '.runs | length == 2'
+  [[ "$(jq -c '.runs[0] | [.providers[0].gone, .files[0].on_disk, .files[0].kept]' <<< "$SNAPSHOT")" == '[true,null,"not an absolute path"]' ]] || {
+    echo "$SNAPSHOT"; return 1; }
 }
 
 @test "a run is gone once it has ended, nothing holds it, it saved an image and every frame is gone, deleted or failed" {
@@ -1937,14 +1943,17 @@ delete_frame() {
   write_run 20261125T100600Z-0000000017 "$out" "gemini\tcomplete\t1000\tmodel-a\t$gone-gemini.png\n"
   # A frame that completed without naming a file saved no image.
   write_run 20261125T100700Z-0000000028 "$out" 'gemini\tcomplete\t1000\tmodel-a\t\nopenai\terror\t\tmodel-b\t\n' done
+  # Done, yet a process still holds it, as a frame's retry does.
+  write_run 20261125T100800Z-0000000039 "$out" "gemini\tcomplete\t1000\tmodel-a\t$gone-gemini.png\n" done
+  cp "$IMAGE_GALLERY_DIR/runs/20261125T100400Z-00000000e5/active/run-all.$HOLDER_PID" "$IMAGE_GALLERY_DIR/runs/20261125T100800Z-0000000039/active/"
   start_gallery
-  wait_for_snapshot '(.runs | length == 8) and .runs[3].status == "live"'
+  wait_for_snapshot '(.runs | length == 9) and .runs[4].status == "live"'
   [[ "$(jq -c '[.runs[] | [.id[-2:], .gone]]' <<< "$SNAPSHOT")" == \
-    '[["28",false],["17",true],["f6",false],["e5",false],["d4",false],["c3",true],["b2",false],["a1",true]]' ]] || {
+    '[["39",false],["28",false],["17",true],["f6",false],["e5",false],["d4",false],["c3",true],["b2",false],["a1",true]]' ]] || {
     echo "$SNAPSHOT"; return 1; }
   # The run is gone once its last image is: one deleted by hand turns it.
   rm "$out/here-gemini.png"
-  wait_for_snapshot '.runs[4].gone == true'
+  wait_for_snapshot '.runs[5].gone == true'
 }
 
 @test "a delete that lists no files removes a gone run from the gallery and leaves every file at its paths on disk, one that came back too" {
