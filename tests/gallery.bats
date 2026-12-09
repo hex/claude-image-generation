@@ -1327,9 +1327,10 @@ write_resendable_run() {
 }
 
 # retry_frame <run-id> <provider> — POSTs a failed frame's Retry the way its button does, printing the
-# answer and then its status.
+# answer and then its status. The server answers a retry it starts only once the run's status log grows,
+# which a test that holds the provider back allows only after its own checks, so the wait is 30 seconds.
 retry_frame() {
-  gallery_curl -w ' %{http_code}' -X POST -H "$(origin)" "/retry/$1/$2"
+  gallery_curl --max-time 30 -w ' %{http_code}' -X POST -H "$(origin)" "/retry/$1/$2"
 }
 
 @test "a failed frame offers Retry only once its run has ended with no frame at work and recorded its arguments, and the server refuses any other" {
