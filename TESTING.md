@@ -435,6 +435,13 @@ wait
 - After step 3 the page does not reload: its top line reads `The gallery server is now version 9999.1.2: reload the page`, and the runs stay as they were
 - After step 4 the run starts a server of the plugin's own version, and the page reloads once and shows the run
 
+**Layout:**
+
+1. Run `/generate-image a glass bird, with xAI only`, then `/generate-image a clay bowl, with OpenAI and OpenRouter only`
+2. Narrow the window until the runs are less than 980 pixels wide, then widen it again
+
+**Expected:** The xAI run shows one frame at the left edge, and the second run shows OpenAI then OpenRouter from the left, each frame the same size as a frame of a four-provider run. Compact runs pack their small frames from the left the same way. Under 980 pixels a full-size run shows its frames two by two, starting at the left.
+
 **Theme switch:**
 
 1. Click **Light**, then **Dark**, then **Auto** at the bottom of the rail, and switch the system between light and dark mode after each

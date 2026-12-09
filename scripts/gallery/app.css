@@ -1,6 +1,6 @@
 /* The image gallery: each image run is a section on a plain canvas, parted from the next by a
-   hairline, with its state, folder and time over the prompt and one square plate per provider in a
-   fixed column. Light and dark come from one set of tokens: light-dark() picks a value by the
+   hairline, with its state, folder and time over the prompt and one square plate per provider,
+   packed from the left. Light and dark come from one set of tokens: light-dark() picks a value by the
    color-scheme, which follows the system under Auto and is fixed by the rail's Light and Dark. */
 :root {
   color-scheme: light dark;
@@ -408,9 +408,9 @@ body {
 
 /* ── Frames ────────────────────────────────────────────────────── */
 
-/* Four columns, one per provider, so a provider always sits in its own; app.js sets each frame's
-   --col. A run started within the last day takes the width, an older one is a strip of small
-   squares. */
+/* Four columns, as many as the providers, so a frame keeps its size whatever the run's providers;
+   a run's frames fill them from the left in provider order (app.js). A run started within the last
+   day takes the width, an older one is a strip of small squares. */
 .frames {
   --cell: minmax(0, 1fr);
   list-style: none;
@@ -422,11 +422,10 @@ body {
   align-items: start;
 }
 .compact .frames { --cell: minmax(0, 148px); gap: 10px; }
-.frame { min-width: 0; grid-column: var(--col, auto); }
+.frame { min-width: 0; }
 
 @container (max-width: 980px) {
   .strip:not(.compact) .frames { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .strip:not(.compact) .frame { grid-column: auto; }
 }
 
 /* Every frame is the same square, whatever shape its image is, on the matte. */

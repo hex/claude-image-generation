@@ -1,6 +1,6 @@
 'use strict';
 
-// The gallery: one section per image run, newest first, its providers' frames in fixed columns.
+// The gallery: one section per image run, newest first, its providers' frames packed from the left.
 // Every value from a run goes into the page as text (textContent) or as an attribute set through
 // the DOM, never as HTML. Strips are kept by run id and frames by provider name, so a
 // snapshot rebuilds only the parts that changed and an image already shown never reloads.
@@ -41,8 +41,8 @@ const confirmFiles = document.getElementById('confirm-files');
 const confirmCancel = document.getElementById('confirm-cancel');
 const confirmDelete = document.getElementById('confirm-delete');
 
-// The four providers run-all.sh can run, in the order of their columns, with the names the page
-// shows. A frame of any other provider takes the first free cell.
+// The four providers run-all.sh can run, in the order a run's frames show in, with the names the
+// page shows. A frame of any other provider comes after them.
 const PROVIDERS = [['gemini', 'Gemini'], ['openai', 'OpenAI'], ['xai', 'xAI'], ['openrouter', 'OpenRouter']];
 const PROVIDER_NAMES = new Map(PROVIDERS);
 // The aspect ratios the editor offers: each one some provider's model draws. A run that recorded
@@ -143,14 +143,14 @@ function providerName(name) {
   return PROVIDER_NAMES.get(name) || name;
 }
 
-// A provider's column, 1 to 4, or 0 for a provider outside the four.
-function providerColumn(name) {
+// A provider's place among the four, 1 to 4, or 0 for a provider outside them.
+function providerRank(name) {
   return PROVIDERS.findIndex(([key]) => key === name) + 1;
 }
 
-// The providers' cards in the order of their columns; any other provider after the four.
-function inColumns(cards) {
-  const order = card => providerColumn(card.name) || PROVIDERS.length + 1;
+// The providers' cards in the order of the four; any other provider after them.
+function inProviderOrder(cards) {
+  const order = card => providerRank(card.name) || PROVIDERS.length + 1;
   return [...cards].sort((a, b) => order(a) - order(b));
 }
 
@@ -405,8 +405,6 @@ function frameNode(run, card, entry) {
   const plate = el('div', { class: 'plate' });
   const note = el('p', { class: 'note', 'aria-live': 'polite' });
   const node = el('li', { class: 'frame', 'data-state': card.state });
-  const column = providerColumn(card.name);
-  if (column) node.style.setProperty('--col', String(column));
   const frame = { node, plate, note, entry };
   const state = frameState(run, card);
   plate.append(...state.plate(run, card, frame));
@@ -567,7 +565,7 @@ function updateStrip(entry, run) {
   if (recency && run.updated_ms) recency.textContent = updatedAgo(run.updated_ms);
   const seen = new Set();
   let previous = null;
-  for (const card of inColumns(run.providers)) {
+  for (const card of inProviderOrder(run.providers)) {
     seen.add(card.name);
     const key = JSON.stringify(card);
     let frame = entry.frames.get(card.name);
@@ -1101,7 +1099,7 @@ loupeClose.addEventListener('click', closeLoupe);
 document.getElementById('loupe-actions').append(loupeReveal, loupeFull, loupeClose);
 
 function framesWithImages(entry) {
-  return inColumns(entry.run.providers).filter(card => hasImage(entry, card));
+  return inProviderOrder(entry.run.providers).filter(card => hasImage(entry, card));
 }
 
 function showInLoupe() {
