@@ -682,7 +682,8 @@ def file_state(path):
     (os.path.isfile), through a symlink too. One lstat for all but a symlink. Both are None when the
     server cannot tell whether a file is there: for a relative path or one holding a NUL, which a delete
     keeps without looking, and for one lstat fails on with an error other than nothing being there, as
-    in a folder it cannot read, which a delete keeps naming the error (keep_reason)."""
+    in a folder it cannot read, which a delete keeps naming the error (keep_reason). gone alone is None
+    for a symlink whose target stat fails on that way."""
     if "\0" in path or not os.path.isabs(path):
         return None, None
     try:
@@ -692,14 +693,20 @@ def file_state(path):
     except (OSError, ValueError):
         return None, None
     if stat.S_ISLNK(mode):
-        return True, not os.path.isfile(path)
+        try:
+            mode = os.stat(path).st_mode
+        except (FileNotFoundError, NotADirectoryError):
+            return True, True
+        except OSError:
+            return True, None
     return True, not stat.S_ISREG(mode)
 
 
 def mark_gone(runs):
     """Gives each file a run names on_disk, and each frame gone: whether the image it shows is not a
-    file (file_state), which the image route refuses to serve, a dangling symlink too. Read on every
-    scan, since deleting an image by hand changes none of its run's files."""
+    file (file_state), which the image route refuses to serve, a dangling symlink too, or None when the
+    server cannot tell. Read on every scan, since deleting an image by hand changes none of its run's
+    files."""
     for run in runs:
         states = {f["path"]: file_state(f["path"]) for f in run["files"]}
         for f in run["files"]:
@@ -886,8 +893,8 @@ class Gallery:
 
     def run_gone(self, run):
         """True when every image a run saved is gone, so dropping it from the gallery changes nothing on
-        disk: it has ended, at least one frame saved an image, every frame's image is gone (mark_gone)
-        or the frame was deleted or failed, and nothing keeps it (in_use). A deleted frame saved one,
+        disk: it has ended, at least one frame saved an image, every frame's image is gone (mark_gone,
+        so not one the server cannot tell is gone) or the frame was deleted or failed, and nothing keeps it (in_use). A deleted frame saved one,
         since delete_frame deletes only a frame that did. Whether a process holds it is what run found
         when it last read the run, which it does again whenever a holder comes or goes, so in_use, which
         reads meta.json, is asked only while a run-all.sh the server started runs and may be starting

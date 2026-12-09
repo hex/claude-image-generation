@@ -1925,14 +1925,17 @@ delete_frame() {
   wait_for_snapshot '.runs | length == 2'
   [[ "$(jq -c '.runs[0] | [.providers[0].gone, .files[0].on_disk, .files[0].kept]' <<< "$SNAPSHOT")" == '[null,null,"not an absolute path"]' ]] || {
     echo "$SNAPSHOT"; return 1; }
-  # Nor can it tell for a file in a folder it cannot read: a delete keeps it, with the reason.
+  # Nor can it tell for a file in a folder it cannot read: a delete keeps it, with the reason. Nor
+  # whether a symlink into that folder leads to a file, though a delete would find the link there.
   mkdir "$out/locked"
   printf 'png' > "$out/locked/hidden-gemini.png"
+  ln -s "$out/locked/hidden-gemini.png" "$out/through-xai.png"
   LOCKED_DIR="$out/locked"
   chmod 0 "$LOCKED_DIR"
-  write_run 20261125T100200Z-00000000c3 "$out" "gemini\tcomplete\t1000\tmodel-a\t$out/locked/hidden-gemini.png\n" done
+  write_run 20261125T100200Z-00000000c3 "$out" "gemini\tcomplete\t1000\tmodel-a\t$out/locked/hidden-gemini.png\nxai\tcomplete\t1000\tmodel-c\t$out/through-xai.png\n" done
   wait_for_snapshot '.runs | length == 3'
-  [[ "$(jq -c '.runs[0] | [.providers[0].gone, .files[0].on_disk, .files[0].kept]' <<< "$SNAPSHOT")" == '[null,null,"Permission denied"]' ]] || {
+  [[ "$(jq -c '.runs[0] | [.providers, .files] | transpose | map([.[0].gone, .[1].on_disk, .[1].kept])' <<< "$SNAPSHOT")" == \
+    '[[null,null,"Permission denied"],[null,true,null]]' ]] || {
     echo "$SNAPSHOT"; return 1; }
 }
 
@@ -1962,11 +1965,13 @@ delete_frame() {
   LOCKED_DIR="$out/locked"
   chmod 0 "$LOCKED_DIR"
   write_run 20261125T095800Z-00000000c0 "$out" "gemini\tcomplete\t1000\tmodel-a\t$out/locked/hidden-gemini.png\n" done
+  ln -s "$out/locked/hidden-gemini.png" "$out/through-xai.png"
+  write_run 20261125T095700Z-00000000d0 "$out" "xai\tcomplete\t1000\tmodel-c\t$out/through-xai.png\n" done
   cp "$IMAGE_GALLERY_DIR/runs/20261125T100400Z-00000000e5/active/run-all.$HOLDER_PID" "$IMAGE_GALLERY_DIR/runs/20261125T100800Z-0000000039/active/"
   start_gallery
-  wait_for_snapshot '(.runs | length == 11) and .runs[4].status == "live"'
+  wait_for_snapshot '(.runs | length == 12) and .runs[4].status == "live"'
   [[ "$(jq -c '[.runs[] | [.id[-2:], .gone]]' <<< "$SNAPSHOT")" == \
-    '[["39",false],["28",false],["17",true],["f6",false],["e5",false],["d4",false],["c3",true],["b2",false],["a1",true],["b0",false],["c0",false]]' ]] || {
+    '[["39",false],["28",false],["17",true],["f6",false],["e5",false],["d4",false],["c3",true],["b2",false],["a1",true],["b0",false],["c0",false],["d0",false]]' ]] || {
     echo "$SNAPSHOT"; return 1; }
   # The run is gone once its last image is: one deleted by hand turns it.
   rm "$out/here-gemini.png"
