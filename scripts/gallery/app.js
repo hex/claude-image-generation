@@ -62,6 +62,8 @@ const TITLE = 'Gallery \u00b7 Image Generation';
 const LOUPE_MS = 200;
 // How long the note that a resend started stays under its run's line.
 const RESEND_NOTE_MS = 10000;
+// How long the note that says whether Copy prompt copied stays under its run's line.
+const COPY_NOTE_MS = 4000;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const dayAndClock = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -440,8 +442,8 @@ function whenNode(run) {
 }
 
 // The run's head: its line (state, folder, time, how long ago a live run last moved, then Edit
-// prompt when the run can be resent and the retry offer while it is open), the prompt under it, and
-// any problem reading the run.
+// prompt when the run can be resent, Copy prompt and the retry offer while it is open), the prompt
+// under it, which a click or Enter opens in full, and any problem reading the run.
 function headNode(run) {
   const state = runState(run);
   const line = el('div', { class: 'line' },
@@ -454,6 +456,11 @@ function headNode(run) {
       icon('pencil-simple'), el('span', { text: 'Edit prompt' }));
     edit.addEventListener('click', () => openEditor(strips.get(run.id)));
     line.append(edit);
+  }
+  if (run.prompt) {
+    const copy = el('button', { type: 'button', class: 'copy-prompt', 'data-key': 'copy' }, el('span', { text: 'Copy prompt' }));
+    copy.addEventListener('click', () => copyPrompt(strips.get(run.id)));
+    line.append(copy);
   }
   if (run.retry && run.retry.length) {
     const note = el('span', { class: 'note', 'aria-live': 'polite' });
@@ -472,8 +479,44 @@ function headNode(run) {
   }
   return el('header', { class: 'head' },
     line,
-    run.prompt ? el('p', { class: 'prompt', id: 'prompt-' + run.id, text: run.prompt }) : null,
+    run.prompt ? promptNode(run) : null,
     run.problem ? el('p', { class: 'problem', text: run.problem }) : null);
+}
+
+// The prompt, cut to two lines (app.css) until a click, Enter or Space opens it in full. A click that
+// ends a text selection leaves it as it is, so the prompt can be selected and copied by hand.
+function promptNode(run) {
+  const prompt = el('p', { class: 'prompt', id: 'prompt-' + run.id, role: 'button', tabindex: '0', 'aria-expanded': 'false', 'data-key': 'prompt', text: run.prompt });
+  prompt.addEventListener('click', () => {
+    if (!getSelection().isCollapsed) return;
+    togglePrompt(strips.get(run.id));
+  });
+  prompt.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    togglePrompt(strips.get(run.id));
+  });
+  return prompt;
+}
+
+function togglePrompt(entry) {
+  entry.promptOpen = !entry.promptOpen;
+  showPrompt(entry);
+}
+
+// The prompt open or cut, as the reader left it; a snapshot that redraws the head keeps it.
+function showPrompt(entry) {
+  const prompt = entry.head.querySelector('.prompt');
+  if (prompt) prompt.setAttribute('aria-expanded', String(entry.promptOpen));
+}
+
+async function copyPrompt(entry) {
+  try {
+    await navigator.clipboard.writeText(entry.run.prompt);
+    noteUnderLine(entry, 'Copied the prompt.', COPY_NOTE_MS);
+  } catch (error) {
+    noteUnderLine(entry, 'Could not copy the prompt: ' + error.message, COPY_NOTE_MS);
+  }
 }
 
 // Replaces a node, keeping keyboard focus on the control of the same data-key in its successor.
@@ -489,7 +532,7 @@ function swap(old, next) {
 function newStrip(run) {
   const frameList = el('ol', { class: 'frames' });
   const node = el('li', { class: 'strip', 'data-id': run.id });
-  const entry = { run, node, head: null, headKey: '', frameList, frames: new Map(), roundSeen: new Map(), editor: null };
+  const entry = { run, node, head: null, headKey: '', frameList, frames: new Map(), roundSeen: new Map(), editor: null, promptOpen: false };
   node.append(el('article', run.prompt ? { 'aria-labelledby': 'prompt-' + run.id } : { 'aria-label': run.session || run.id }, frameList));
   updateStrip(entry, run);
   return entry;
@@ -506,6 +549,7 @@ function updateStrip(entry, run) {
     else entry.frameList.before(head);
     entry.head = head;
     entry.headKey = headKey;
+    showPrompt(entry);
     if (entry.editor && !run.resendable) closeEditor(entry);
     else showEditing(entry);
   }
@@ -665,13 +709,17 @@ async function resend(entry) {
   if (document.activeElement === document.body) editor.prompt.focus();
 }
 
-// A note under the run's line, beside its head rather than in it, so a snapshot that redraws the head
-// keeps it. The text goes in once the empty status node is in place, so a screen reader announces it.
 function noteResendStarted(entry) {
+  noteUnderLine(entry, 'The resend started and will appear in the gallery.', RESEND_NOTE_MS);
+}
+
+// A note under the run's line for ms, beside its head rather than in it, so a snapshot that redraws the
+// head keeps it. The text goes in once the empty status node is in place, so a screen reader announces it.
+function noteUnderLine(entry, text, ms) {
   const note = el('p', { class: 'editor-note', role: 'status' });
   entry.head.after(note);
-  setTimeout(() => { note.textContent = 'The resend started and will appear in the gallery.'; }, 100);
-  setTimeout(() => note.remove(), RESEND_NOTE_MS);
+  setTimeout(() => { note.textContent = text; }, 100);
+  setTimeout(() => note.remove(), ms);
 }
 
 // ── Sessions ─────────────────────────────────────────────────────

@@ -238,8 +238,9 @@ body {
 .state.stopped::before { border-radius: 1px; }
 .folder { color: var(--ink); font-weight: 500; }
 
-/* The prompt, two lines and an ellipsis; the whole of it is in the loupe. The clamp is the
-   stylesheet's alone, so a live run's prompt holds its height through every update. */
+/* The prompt, two lines and an ellipsis until a click opens the whole of it in place, its line breaks
+   kept; the loupe shows it whole too. The clamp is the stylesheet's alone, so a live run's prompt
+   holds its height through every update. */
 .prompt {
   max-width: 700px;
   font-size: 17px; line-height: 1.4; font-weight: 500;
@@ -251,6 +252,8 @@ body {
   overflow: hidden;
 }
 .compact .prompt { font-size: 14px; color: var(--ink-2); -webkit-line-clamp: 1; }
+.prompt[aria-expanded="true"] { -webkit-line-clamp: unset; white-space: pre-line; }
+.prompt:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; border-radius: 2px; }
 
 .head > .problem { margin-top: 6px; font: 12px/1.4 var(--mono); color: var(--fail); }
 
@@ -297,8 +300,9 @@ body {
 }
 .trash:hover { background: var(--matte); color: var(--fail); }
 
-/* Edit prompt, on the line of a run that can be resent: it opens the editor in the prompt's place. */
-.edit-prompt {
+/* Edit prompt, on the line of a run that can be resent: it opens the editor in the prompt's place.
+   Copy prompt, beside it on every run with a prompt, wears the same pill. */
+.edit-prompt, .copy-prompt {
   display: inline-flex; align-items: center; gap: 6px;
   padding: 4px 12px 4px 10px;
   border: 1px solid var(--rule-strong);
@@ -309,8 +313,10 @@ body {
   cursor: default;
 }
 .edit-prompt svg { width: 14px; height: 14px; }
-.edit-prompt:hover { background: var(--matte); }
+.copy-prompt { padding-left: 12px; }
+.edit-prompt:hover, .copy-prompt:hover { background: var(--matte); }
 .compact .edit-prompt { padding: 2px 10px 2px 8px; }
+.compact .copy-prompt { padding: 2px 10px; }
 
 /* The editor: the prompt to resend, a chip per provider, Cancel and Resend, and what a resend does. */
 .head:has(+ .editor) { margin-bottom: 0; }
