@@ -64,6 +64,8 @@ const LOUPE_MS = 200;
 const RESEND_NOTE_MS = 10000;
 // How long the note that says whether Copy prompt copied stays under its run's line.
 const COPY_NOTE_MS = 4000;
+// The lines the editor's prompt grows to with its text before it scrolls.
+const EDITOR_ROWS = 16;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const dayAndClock = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -615,7 +617,10 @@ function openEditor(entry) {
       readyToSend(editor);
     });
   }
-  prompt.addEventListener('input', () => readyToSend(editor));
+  prompt.addEventListener('input', () => {
+    fitPrompt(prompt);
+    readyToSend(editor);
+  });
   node.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !editor.busy) {
       event.preventDefault();
@@ -630,8 +635,24 @@ function openEditor(entry) {
   entry.editor = editor;
   readyToSend(editor);
   showEditing(entry);
+  // Sized once it is on the page, which gives it a scroll height; it opens at the prompt's start.
+  fitPrompt(prompt);
   prompt.focus();
-  prompt.setSelectionRange(prompt.value.length, prompt.value.length);
+  prompt.setSelectionRange(0, 0);
+  prompt.scrollTop = 0;
+}
+
+// Fits the editor's prompt to its text, from the stylesheet's least height up to EDITOR_ROWS lines,
+// past which it scrolls. Its box is border-box, so its height counts its padding and border, and its
+// scroll height its padding alone.
+function fitPrompt(prompt) {
+  const style = getComputedStyle(prompt);
+  const border = parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
+  const most = EDITOR_ROWS * parseFloat(style.lineHeight) + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + border;
+  prompt.style.height = 'auto';
+  const wanted = prompt.scrollHeight + border;
+  prompt.style.height = Math.min(wanted, most) + 'px';
+  prompt.style.overflowY = wanted > most ? 'auto' : 'hidden';
 }
 
 // A select of values, the first option the providers' own default, with chosen selected: null
