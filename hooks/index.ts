@@ -14,10 +14,10 @@ const DESCRIPTION = `Generate or edit images with Gemini, OpenAI, xAI and OpenRo
 Each provider saves <outputBase>-<provider>.png; the result lists the files that exist. \
 Nothing is overwritten: the call is refused when any of those files already exists. \
 Omit providers and outputBase to use the person's /config defaults. \
-Providers: gemini (gemini-3-pro-image, professional assets, many reference images), \
+Providers: gemini (gemini-nano-banana-3, Google's flagship, many reference images), \
 openai (gpt-image-2.6-sunburst, text rendering, transparent backgrounds), \
 xai (grok-imagine-image-2.0, prompt revision, flat per-image pricing), \
-openrouter (google/gemini-nano-banana-2.1 by default, opt-in). \
+openrouter (google/gemini-nano-banana-3 by default, opt-in). \
 Pass inputImages to edit instead of generate. aspectRatio (W:H) and size (1K, 2K or 4K) apply to every provider. \
 gemini, openai and xai fail before they are paid when their model does not draw the ratio or takes no size; \
 openrouter checks google/ and x-ai/ models the same way and sends any other model's ratio and size unchecked, \

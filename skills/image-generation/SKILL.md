@@ -11,10 +11,10 @@ Generate and edit images using Google Gemini, OpenAI GPT Image 2, xAI Grok Image
 ## Available Providers
 
 ### Google Gemini
-- **Model**: `gemini-3-pro-image` (default, "Nano Banana Pro"). Alt: `gemini-3.1-flash-image` (Flash, 14 ratios), `gemini-nano-banana-2.1` (Flash, "Nano Banana 2.1", Google's replacement for `gemini-3.1-flash-image` and the plugin's fallback), `gemini-3.1-flash-lite-image` (cheapest). The `-preview` IDs are past their shutdown date.
+- **Model**: `gemini-nano-banana-3` (default, "Nano Banana 3", GA 2026-12-08). Alt: `gemini-3-pro-image` ("Nano Banana Pro"), `gemini-3.1-flash-image` (Flash, 14 ratios), `gemini-nano-banana-2.1` (Flash, "Nano Banana 2.1", Google's replacement for `gemini-3.1-flash-image` and the plugin's fallback), `gemini-3.1-flash-lite-image` (cheapest). The `-preview` IDs are past their shutdown date.
 - **Strengths**: Premium quality, up to 4K output, thinking mode, Google Search grounding, multi-turn editing with up to 14 reference images
-- **Aspect ratios**: 10 on Pro (1:1, 16:9, 9:16, 4:3, 3:4, 3:2, 2:3, 4:5, 5:4, 21:9); Flash adds 4 extreme ratios (1:4, 4:1, 1:8, 8:1)
-- **Resolution**: `--image-size` takes `1K`, `2K`, `4K` on both Pro and Flash; Flash additionally supports `512` (UPPERCASE required)
+- **Aspect ratios**: 10 on Pro (1:1, 16:9, 9:16, 4:3, 3:4, 3:2, 2:3, 4:5, 5:4, 21:9); Nano Banana 3 and the Nano Banana 2 models add 4 extreme ratios (1:4, 4:1, 1:8, 8:1)
+- **Resolution**: `--image-size` takes `1K`, `2K`, `4K` on Nano Banana 3, Pro and Flash; Flash additionally supports `512` (UPPERCASE required)
 - **Env var**: `GEMINI_API_KEY`
 
 ### OpenAI GPT Image 2
@@ -34,7 +34,7 @@ Generate and edit images using Google Gemini, OpenAI GPT Image 2, xAI Grok Image
 - **Env var**: `XAI_API_KEY` or `GROK_API_KEY`
 
 ### OpenRouter (gateway)
-- **Model**: any OpenRouter model slug that supports image output; default `google/gemini-nano-banana-2.1`. Others: `google/gemini-3.1-flash-image`, `google/gemini-3-pro-image`, `x-ai/grok-imagine-image-2.0`, `openai/gpt-image-2`, and more at [openrouter.ai/models](https://openrouter.ai/models?fmt=cards&output_modalities=image)
+- **Model**: any OpenRouter model slug that supports image output; default `google/gemini-nano-banana-3`. Others: `google/gemini-nano-banana-2.1`, `google/gemini-3.1-flash-image`, `google/gemini-3-pro-image`, `x-ai/grok-imagine-image-2.0`, `openai/gpt-image-2`, and more at [openrouter.ai/models](https://openrouter.ai/models?fmt=cards&output_modalities=image)
 - **Strengths**: One key reaches many providers' image models; useful for access, fallback, and comparison without separate accounts
 - **API shape**: Every request goes to chat completions (`/api/v1/chat/completions`) with `modalities: ["image","text"]`, and the image comes back as a base64 data URL in `message.images[]`. When chat completions answers HTTP 404 because OpenRouter serves the model only on its images endpoint (`openai/gpt-image-2`, `x-ai/grok-imagine-image-2.0`), the script sends the same request once to `/api/v1/images`, and the image comes back as base64 in `data[].b64_json`
 - **Editing**: Input images are `image_url` parts holding base64 data URLs: content parts of the user message on chat completions, `input_references` on the images endpoint
@@ -87,7 +87,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/xai.sh" \
   --prompt "a serene mountain landscape at sunset" \
   --output ./generated.png
 
-# OpenRouter (any image model via --model; default google/gemini-nano-banana-2.1)
+# OpenRouter (any image model via --model; default google/gemini-nano-banana-3)
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/openrouter.sh" \
   --mode generate \
   --prompt "a serene mountain landscape at sunset" \
@@ -237,7 +237,7 @@ with none open, a failed run returns at once.
 | `--thinking-level` | minimal, High | unset (API `minimal`) |
 | `--image-only` | (flag) | off |
 | `--search-grounding` | (flag) | off |
-| `--model` | gemini model name | gemini-3-pro-image |
+| `--model` | gemini model name | gemini-nano-banana-3 |
 
 ### openai.sh
 | Flag | Values | Default |
@@ -277,7 +277,7 @@ with none open, a failed run returns at once.
 | `--prompt` | text | (required) |
 | `--output` | file path | (required) |
 | `--input-image` | file path, repeatable | (required for edit; also sent in generate) |
-| `--model` | any OpenRouter image model slug | google/gemini-nano-banana-2.1 |
+| `--model` | any OpenRouter image model slug | google/gemini-nano-banana-3 |
 | `--aspect-ratio` | W:H; checked for `google/` and `x-ai/` models, unchecked for others | (none) |
 | `--size-tier` | 1K, 2K, 4K; `2K` for `4K` on `x-ai/` models; refused for `google/gemini-2.5-flash-image` | (none) |
 | `--site-url` | URL (sent as `HTTP-Referer`) | (from `OPENROUTER_SITE_URL`) |

@@ -206,7 +206,7 @@ xAI (`xai.sh`):
 - `--model grok-imagine-image` — standard tier, 300 RPM
 
 OpenRouter (`openrouter.sh`):
-- `--model <slug>` — any OpenRouter model that supports image output (e.g. `google/gemini-3-pro-image`, `x-ai/grok-imagine-image-2.0`, `openai/gpt-image-2`). Default `google/gemini-nano-banana-2.1`. When chat completions turns a model away with HTTP 404 because OpenRouter serves it only on its images endpoint, such as `openai/gpt-image-2` or `x-ai/grok-imagine-image-2.0`, the script sends the request there itself.
+- `--model <slug>` — any OpenRouter model that supports image output (e.g. `google/gemini-3-pro-image`, `x-ai/grok-imagine-image-2.0`, `openai/gpt-image-2`). Default `google/gemini-nano-banana-3`. When chat completions turns a model away with HTTP 404 because OpenRouter serves it only on its images endpoint, such as `openai/gpt-image-2` or `x-ai/grok-imagine-image-2.0`, the script sends the request there itself.
 - `--site-url` / `--site-name` — optional OpenRouter attribution headers.
 - `--aspect-ratio 16:9` and `--size-tier 2K` — sent as `image_config` on chat completions and as `aspect_ratio` / `resolution` on the images endpoint. Quality stays model-dependent.
 

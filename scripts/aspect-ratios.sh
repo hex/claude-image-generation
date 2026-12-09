@@ -3,12 +3,12 @@
 # ABOUTME: for at each, and the checks that refuse another ratio, or a size, before a request is paid for.
 
 # gemini_aspect_ratios <model> — prints the ratios a Gemini image model draws, space-separated, or
-# nothing for a model this table does not know. The Nano Banana 2 models (3.1 Flash, 3.1 Flash Lite
-# and 2.1) add four extreme ratios to the ten every Gemini image model draws.
+# nothing for a model this table does not know. Nano Banana 3 and the Nano Banana 2 models (3.1 Flash,
+# 3.1 Flash Lite and 2.1) add four extreme ratios to the ten every Gemini image model draws.
 gemini_aspect_ratios() {
   local common="1:1 2:3 3:2 3:4 4:3 4:5 5:4 9:16 16:9 21:9"
   case "$1" in
-    gemini-3.1-flash-image*|gemini-3.1-flash-lite-image*|gemini-nano-banana-2*) echo "$common 1:4 4:1 1:8 8:1" ;;
+    gemini-3.1-flash-image*|gemini-3.1-flash-lite-image*|gemini-nano-banana-2*|gemini-nano-banana-3*) echo "$common 1:4 4:1 1:8 8:1" ;;
     gemini-3-pro-image*|gemini-2.5-flash-image*) echo "$common" ;;
   esac
 }

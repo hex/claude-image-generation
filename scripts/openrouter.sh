@@ -29,7 +29,7 @@ Options:
   --prompt            Text prompt describing the image (required)
   --output            Output file path (required)
   --input-image       Input image path (required for edit, repeatable; also sent in generate)
-  --model             OpenRouter model slug (default: google/gemini-nano-banana-2.1)
+  --model             OpenRouter model slug (default: google/gemini-nano-banana-3)
   --aspect-ratio      Aspect ratio, sent as image_config.aspect_ratio on chat completions and
                       aspect_ratio on the images endpoint. For google/ and x-ai/ models one the
                       model does not draw is refused before the request; any other model gets it
@@ -53,7 +53,7 @@ MODE=""
 PROMPT=""
 OUTPUT=""
 INPUT_IMAGES=()
-MODEL="${OPENROUTER_IMAGE_MODEL:-google/gemini-nano-banana-2.1}"
+MODEL="${OPENROUTER_IMAGE_MODEL:-google/gemini-nano-banana-3}"
 ASPECT_RATIO=""
 SIZE_TIER=""
 FALLBACK_MODEL=$(model_fallback_for_default "$PROVIDER_NAME")

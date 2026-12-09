@@ -172,7 +172,7 @@ run_all_gemini() {
   [[ "$(jq -r '[.prompt, .status, (.providers | length)] | @tsv' <<< "$run")" == $'a lighthouse at dusk\tdone\t1' ]] || {
     echo "run: $run"; return 1; }
   [[ "$(jq -r '.providers[0] | [.name, .state, .model, .image.n] | @tsv' <<< "$run")" == \
-    "gemini	complete	gemini-3-pro-image	0" ]] || { echo "run: $run"; return 1; }
+    "gemini	complete	gemini-nano-banana-3	0" ]] || { echo "run: $run"; return 1; }
   [[ "$(jq -r '.providers[0].image.path' <<< "$run")" == "${OUT_BASE}-gemini.png" ]] || { echo "run: $run"; return 1; }
   [[ "$(jq -r .cwd <<< "$run")" == "$PWD" ]] || { echo "run: $run"; return 1; }
   local id type
@@ -186,7 +186,7 @@ run_all_gemini() {
   answer_provider_with "$GEMINI_IMAGE"
   run_all_gemini
   assert_status 0
-  assert_output_contains "Calling Gemini API (model: gemini-3-pro-image, mode: generate)..."
+  assert_output_contains "Calling Gemini API (model: gemini-nano-banana-3, mode: generate)..."
   assert_output_contains "Image saved to: ${OUT_BASE}-gemini.png"
   [[ ! -e "$(ls -d "$IMAGE_GALLERY_DIR"/runs/*)/logs" ]]
 }

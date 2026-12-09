@@ -69,12 +69,12 @@ setup() {
   assert_output_contains "Usage:"
 }
 
-@test "openrouter: default model is google/gemini-nano-banana-2.1" {
+@test "openrouter: default model is google/gemini-nano-banana-3" {
   export OPENROUTER_API_KEY="$DUMMY_OPENROUTER_KEY"
   export XDG_CACHE_HOME="${BATS_TEST_TMPDIR}/cache"
   # The script prints "Calling OpenRouter API (model: ...)" before the curl call
   run "$OPENROUTER_SH" --mode generate --prompt "a cat" --output "$OUT"
-  assert_output_contains "Calling OpenRouter API (model: google/gemini-nano-banana-2.1, mode: generate)"
+  assert_output_contains "Calling OpenRouter API (model: google/gemini-nano-banana-3, mode: generate)"
 }
 
 @test "openrouter: OPENROUTER_IMAGE_MODEL env var overrides default model" {
@@ -232,7 +232,7 @@ NO_ENDPOINTS_404='{"error":{"message":"No endpoints found that support the reque
   run "$OPENROUTER_SH" --mode generate --prompt "a cat" --output "$OUT"
   assert_status 1
   assert_urls "$CHAT_URL" "$CHAT_URL" "$IMAGES_URL"
-  [[ "$(jq -r .model "$STUB_DIR/body.1" "$STUB_DIR/body.2" "$STUB_DIR/body.3")" == $'google/gemini-nano-banana-2.1\ngoogle/gemini-3.1-flash-image\ngoogle/gemini-3.1-flash-image' ]] || {
+  [[ "$(jq -r .model "$STUB_DIR/body.1" "$STUB_DIR/body.2" "$STUB_DIR/body.3")" == $'google/gemini-nano-banana-3\ngoogle/gemini-3.1-flash-image\ngoogle/gemini-3.1-flash-image' ]] || {
     echo "Expected the default, then the fallback twice:"; jq -r .model "$STUB_DIR"/body.*; return 1; }
   assert_output_contains "OpenRouter API returned HTTP 400: Invalid request parameters"
   [[ ! -e "$OUT" ]] || { echo "A failed run left $OUT"; return 1; }
@@ -298,7 +298,7 @@ NO_ENDPOINTS_404='{"error":{"message":"No endpoints found that support the reque
   run "$OPENROUTER_SH" --mode generate --prompt "a cat" --output "$OUT"
   assert_status 0
   assert_urls "$CHAT_URL"
-  [[ "$(jq -cS . "$STUB_DIR/body.1")" == '{"messages":[{"content":"a cat","role":"user"}],"modalities":["image","text"],"model":"google/gemini-nano-banana-2.1"}' ]] || {
+  [[ "$(jq -cS . "$STUB_DIR/body.1")" == '{"messages":[{"content":"a cat","role":"user"}],"modalities":["image","text"],"model":"google/gemini-nano-banana-3"}' ]] || {
     echo "Unexpected body:"; cat "$STUB_DIR/body.1"; return 1; }
   [[ "$(cat "$OUT")" == "fake" ]] || { echo "Expected the decoded image 'fake' in $OUT"; return 1; }
 }
@@ -343,7 +343,7 @@ CHAT_IMAGE_200='{"choices":[{"message":{"images":[{"image_url":{"url":"data:imag
   stub_openrouter 200 "$CHAT_IMAGE_200"
   run "$OPENROUTER_SH" --mode generate --prompt "a cat" --output "$OUT" --aspect-ratio 2:1
   assert_status 1
-  [[ "$output" == "Error: google/gemini-nano-banana-2.1 does not take aspect ratio 2:1; it takes 1:1, 2:3, 3:2, 3:4, 4:3, 4:5, 5:4, 9:16, 16:9, 21:9, 1:4, 4:1, 1:8, 8:1" ]] || { echo "$output"; return 1; }
+  [[ "$output" == "Error: google/gemini-nano-banana-3 does not take aspect ratio 2:1; it takes 1:1, 2:3, 3:2, 3:4, 4:3, 4:5, 5:4, 9:16, 16:9, 21:9, 1:4, 4:1, 1:8, 8:1" ]] || { echo "$output"; return 1; }
   [[ ! -e "$STUB_DIR/url" ]] || { echo "a request went to $(cat "$STUB_DIR/url")"; return 1; }
   run "$OPENROUTER_SH" --mode generate --prompt "a cat" --output "$OUT" --aspect-ratio 2:1 --model openai/gpt-image-2
   assert_output_contains "openai/gpt-image-2 is not in this plugin's aspect ratio table; sending 2:1 unchecked"

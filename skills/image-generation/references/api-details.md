@@ -96,7 +96,8 @@ Pricing: 5,000 grounding prompts/month free across Gemini 3 models, then $14 per
 ```
 
 ### Models
-- `gemini-3-pro-image` (default): "Nano Banana Pro", GA 2026-05-28. Premium tier, professional asset production, 10 aspect ratios, up to 14 reference images.
+- `gemini-nano-banana-3` (default): "Nano Banana 3", GA 2026-12-08, which Google's model page calls its flagship image generation and editing model. 14 aspect ratios (incl. extreme 1:4, 4:1, 1:8, 8:1; `1:8` drew 352x2816 on 2026-12-09), `1K`, `2K` and `4K` through `--image-size` (the page also lists 8K, which the plugin does not send), 14 reference images recommended. The page gives no per-image price.
+- `gemini-3-pro-image`: "Nano Banana Pro", GA 2026-05-28. Premium tier, professional asset production, 10 aspect ratios, up to 14 reference images.
 - `gemini-3.1-flash-image`: "Nano Banana 2", GA 2026-05-28. 4K output, 14 aspect ratios (incl. extreme 1:4, 4:1, 1:8, 8:1), thinking, search grounding. Also supports `512` resolution.
 - `gemini-3.1-flash-lite-image`: "Nano Banana 2 Lite". Cheapest tier, about $0.034 per 1K image.
 - `gemini-3-pro-image-preview` and `gemini-3.1-flash-image-preview`: the pre-GA IDs. Still answer as of 2026-09-02 but passed their earliest shutdown date (2026-06-25) and are gone from the model tables.
@@ -477,7 +478,7 @@ The response holds the images in `data[]`:
 The plugin decodes `.data[0].b64_json`, and reports the whole body when that field is absent. Errors take the same `{"error": {"code": <status>, "message": "..."}}` shape as chat completions, with the statuses 400, 401, 402, 403, 404, 413, 429, 500, 502, 524 and 529 in the spec; the plugin reports them as `OpenRouter API returned HTTP <status>: <message>`. The guide adds that a generation that does not finish returns 502 rather than a partial image.
 
 ### Models
-`--model` (or `OPENROUTER_IMAGE_MODEL`) accepts any OpenRouter slug that supports image output. Default: `google/gemini-nano-banana-2.1`. Others include `google/gemini-3.1-flash-image`, `google/gemini-3-pro-image` (drawn through chat completions), `x-ai/grok-imagine-image-2.0` and `openai/gpt-image-2` (answered HTTP 404 on chat completions, drawn through the images endpoint). See [openrouter.ai/models](https://openrouter.ai/models?fmt=cards&output_modalities=image).
+`--model` (or `OPENROUTER_IMAGE_MODEL`) accepts any OpenRouter slug that supports image output. Default: `google/gemini-nano-banana-3`. Others include `google/gemini-nano-banana-2.1`, `google/gemini-3.1-flash-image`, `google/gemini-3-pro-image` (drawn through chat completions), `x-ai/grok-imagine-image-2.0` and `openai/gpt-image-2` (answered HTTP 404 on chat completions, drawn through the images endpoint). See [openrouter.ai/models](https://openrouter.ai/models?fmt=cards&output_modalities=image).
 
 When the default is unavailable to the key, the plugin falls back to `google/gemini-3.1-flash-image`. An unknown slug answers HTTP 400 with `{"error": {"message": "<slug> is not a valid model ID", "code": 400}}`; a deprecated model, or one with no endpoint for the requested modalities, answers HTTP 404 (`"Claude 3 Haiku was deprecated on Sep 10, 2026. ..."`, `"No endpoints found that support the requested output modalities: image, text"`). All three captured 2026-11-05.
 

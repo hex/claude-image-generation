@@ -62,14 +62,14 @@ setup() {
   assert_output_contains "Usage:"
 }
 
-@test "gemini: default model is gemini-3-pro-image" {
+@test "gemini: default model is gemini-nano-banana-3" {
   export GEMINI_API_KEY="$DUMMY_GEMINI_KEY"
   # The script will fail at the curl call, but we can check stderr for the model name
   run "$GEMINI_SH" --mode generate --prompt "a cat" --output "$OUT"
   # The script either prints the model in its API call message or fails at curl.
   # Since we have a dummy key, curl will fail, but the "Calling Gemini API" message
   # is printed before the curl call.
-  assert_output_contains "model: gemini-3-pro-image,"
+  assert_output_contains "model: gemini-nano-banana-3,"
 }
 
 @test "gemini: GEMINI_IMAGE_MODEL env var overrides default model" {
@@ -113,7 +113,7 @@ setup() {
 
 @test "gemini: a ratio the model does not draw is refused before any request, naming the ones it does" {
   export GEMINI_API_KEY="$DUMMY_GEMINI_KEY"
-  run "$GEMINI_SH" --mode generate --prompt "a cat" --output "$OUT" --aspect-ratio 4:1
+  run "$GEMINI_SH" --mode generate --prompt "a cat" --output "$OUT" --aspect-ratio 4:1 --model gemini-3-pro-image
   assert_status 1
   [[ "$output" == "Error: gemini-3-pro-image does not take aspect ratio 4:1; it takes 1:1, 2:3, 3:2, 3:4, 4:3, 4:5, 5:4, 9:16, 16:9, 21:9" ]] || { echo "$output"; return 1; }
   [[ ! -e "$PROVIDER_API_STUB_DIR/url" ]] || { echo "a request went to $(cat "$PROVIDER_API_STUB_DIR/url")"; return 1; }

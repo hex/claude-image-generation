@@ -137,7 +137,7 @@ run_provider() {
 
   assert_status 0
   assert_calls 2
-  assert_sent 1 gemini-3-pro-image
+  assert_sent 1 gemini-nano-banana-3
   assert_sent 2 gemini-nano-banana-2.1
   [[ "$(cat "$OUT")" == "fake" ]] || { echo "fallback image not saved: $(cat "$OUT")"; return 1; }
 }
@@ -189,7 +189,7 @@ run_provider() {
 
   assert_status 0
   assert_calls 2
-  assert_sent 1 google/gemini-nano-banana-2.1
+  assert_sent 1 google/gemini-nano-banana-3
   assert_sent 2 google/gemini-3.1-flash-image
   [[ "$(jq -r '.messages[0].content' "$MOCK_DIR/body.2")" == "a red dot" ]] || { echo "fallback lost the prompt"; return 1; }
   [[ "$(cat "$OUT")" == "fake" ]] || { echo "fallback image not saved: $(cat "$OUT")"; return 1; }
@@ -376,10 +376,10 @@ reset_stub() {
   local provider default unavailable env_var
   for provider in gemini openai xai openrouter; do
     case "$provider" in
-      gemini) default=gemini-3-pro-image ;;
+      gemini) default=gemini-nano-banana-3 ;;
       openai) default=gpt-image-2.6-sunburst ;;
       xai) default=grok-imagine-image-2.0 ;;
-      openrouter) default=google/gemini-nano-banana-2.1 ;;
+      openrouter) default=google/gemini-nano-banana-3 ;;
     esac
     unavailable=$(ls "$FIXTURES"/unavailable/"$provider"-*.json | head -1)
     env_var="$(printf '%s' "$provider" | tr '[:lower:]' '[:upper:]')_IMAGE_MODEL"
@@ -467,8 +467,8 @@ reset_stub() {
 
   assert_status 0
   assert_calls 3
-  assert_sent 1 gemini-3-pro-image
-  assert_sent 2 gemini-3-pro-image
+  assert_sent 1 gemini-nano-banana-3
+  assert_sent 2 gemini-nano-banana-3
   assert_sent 3 gemini-nano-banana-2.1
 }
 

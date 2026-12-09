@@ -203,10 +203,10 @@ bash scripts/run-all.sh --mode edit --prompt "combine these" \
 ```bash
 work=$(mktemp -d "${TMPDIR:-/tmp}/fallback.XXXXXX")
 cp -R scripts "$work/"
-sed -i '' 's/:-gemini-3-pro-image}/:-no-such-image-model-x9}/' "$work/scripts/gemini.sh"
+sed -i '' 's/:-gemini-nano-banana-3}/:-no-such-image-model-x9}/' "$work/scripts/gemini.sh"
 sed -i '' 's/:-gpt-image-2.6-sunburst}/:-no-such-image-model-x9}/' "$work/scripts/openai.sh"
 sed -i '' 's/:-grok-imagine-image-2.0}/:-no-such-image-model-x9}/' "$work/scripts/xai.sh"
-sed -i '' 's#:-google/gemini-nano-banana-2.1}#:-google/no-such-image-model-x9}#' "$work/scripts/openrouter.sh"
+sed -i '' 's#:-google/gemini-nano-banana-3}#:-google/no-such-image-model-x9}#' "$work/scripts/openrouter.sh"
 export XDG_CACHE_HOME="$work/cache"
 unset GEMINI_IMAGE_MODEL OPENAI_IMAGE_MODEL XAI_IMAGE_MODEL OPENROUTER_IMAGE_MODEL
 for p in gemini openai xai openrouter; do

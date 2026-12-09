@@ -65,10 +65,10 @@ Override the default model per provider via environment variables:
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `GEMINI_IMAGE_MODEL` | `gemini-3-pro-image` | Gemini model used for generation and editing |
+| `GEMINI_IMAGE_MODEL` | `gemini-nano-banana-3` | Gemini model used for generation and editing |
 | `OPENAI_IMAGE_MODEL` | `gpt-image-2.6-sunburst` | OpenAI model used for generation and editing |
 | `XAI_IMAGE_MODEL` | `grok-imagine-image-2.0` | xAI model used for generation and editing |
-| `OPENROUTER_IMAGE_MODEL` | `google/gemini-nano-banana-2.1` | OpenRouter model slug used for generation and editing |
+| `OPENROUTER_IMAGE_MODEL` | `google/gemini-nano-banana-3` | OpenRouter model slug used for generation and editing |
 
 Command-line `--model` flag on the scripts takes precedence over environment variables.
 
@@ -129,7 +129,8 @@ The first two apply to inline display (iTerm2, Sixel), to the tmux panes a direc
 
 | Model | Characteristics |
 |-------|-----------------|
-| `gemini-3-pro-image` | Pro tier, premium quality, 10 aspect ratios, up to 14 reference images (default, "Nano Banana Pro", GA since 2026-05-28) |
+| `gemini-nano-banana-3` | Google's flagship image model, 14 aspect ratios (incl. extreme 1:4, 8:1), 1K-4K resolution, up to 14 reference images (default, "Nano Banana 3", GA since 2026-12-08) |
+| `gemini-3-pro-image` | Pro tier, premium quality, 10 aspect ratios, up to 14 reference images ("Nano Banana Pro", GA since 2026-05-28) |
 | `gemini-3.1-flash-image` | 14 aspect ratios (incl. extreme 1:4, 8:1), 512-4K resolution, thinking, Google Search grounding ("Nano Banana 2", GA since 2026-05-28) |
 | `gemini-nano-banana-2.1` | Flash tier ("Nano Banana 2.1", released 2026-10-06), Google's replacement for `gemini-3.1-flash-image`; the model the plugin falls back to when the default is unavailable to the key |
 | `gemini-3.1-flash-lite-image` | Cheapest tier ("Nano Banana 2 Lite") |
@@ -165,7 +166,8 @@ OpenRouter is a gateway, so `--model` (or `OPENROUTER_IMAGE_MODEL`) accepts any 
 
 | Model | Characteristics |
 |-------|-----------------|
-| `google/gemini-nano-banana-2.1` | Flash-tier Gemini image model ("Nano Banana 2.1"), generation + editing (default) |
+| `google/gemini-nano-banana-3` | Gemini's "Nano Banana 3", which OpenRouter lists as the successor to Nano Banana 2.1, generation + editing (default) |
+| `google/gemini-nano-banana-2.1` | Flash-tier Gemini image model ("Nano Banana 2.1"), generation + editing |
 | `google/gemini-3.1-flash-image` | Fast Gemini image model, generation + editing |
 | `google/gemini-3-pro-image` | Pro-tier Gemini image model, premium quality |
 | `x-ai/grok-imagine-image-2.0` | xAI's flagship image model via OpenRouter |
@@ -197,7 +199,7 @@ provider    key                           model listed  model
 gemini      accepted                      yes           gemini-3.1-flash-image (GEMINI_IMAGE_MODEL)
 openai      rejected (HTTP 401)           not checked   gpt-image-2.6-sunburst
 xai         accepted                      yes           grok-imagine-image-2.0
-openrouter  not set (OPENROUTER_API_KEY)  not checked   google/gemini-nano-banana-2.1
+openrouter  not set (OPENROUTER_API_KEY)  not checked   google/gemini-nano-banana-3
 ```
 
 Claude Code has a `/status` command of its own, so type the full name. The command runs `scripts/check-status.sh`, which you can also run yourself with `bash scripts/check-status.sh`. It sends GET requests only, which bill nothing, and passes each key to curl on stdin, never in its arguments.
@@ -349,13 +351,13 @@ bash scripts/gemini.sh \
 | `--prompt` | text | -- | Yes |
 | `--output` | file path | -- | Yes |
 | `--input-image` | file path, repeatable (max 14) | -- | Edit mode; optional in generate mode as references |
-| `--aspect-ratio` | `1:1`, `16:9`, `9:16`, `4:3`, `3:4`, `3:2`, `2:3`, `4:5`, `5:4`, `21:9` on Pro (default); add `1:4`, `4:1`, `1:8`, `8:1` on the Nano Banana 2 models (`gemini-3.1-flash-image`, `gemini-3.1-flash-lite-image`, `gemini-nano-banana-2.1`). The script refuses any other before the request | `1:1` | No |
+| `--aspect-ratio` | `1:1`, `16:9`, `9:16`, `4:3`, `3:4`, `3:2`, `2:3`, `4:5`, `5:4`, `21:9` on Pro; add `1:4`, `4:1`, `1:8`, `8:1` on Nano Banana 3 (default) and the Nano Banana 2 models (`gemini-3.1-flash-image`, `gemini-3.1-flash-lite-image`, `gemini-nano-banana-2.1`). The script refuses any other before the request | `1:1` | No |
 | `--image-size` | `512`, `1K`, `2K`, `4K` (UPPERCASE); `512` requires `gemini-3.1-flash-image` | (API default `1K`) | No |
 | `--size-tier` | `1K`, `2K`, `4K`; sent as `--image-size`; an `--image-size` given beside it wins | (none) | No |
 | `--thinking-level` | `minimal`, `High` | unset (API default `minimal`) | No |
 | `--image-only` | (flag, no value) | off | No |
 | `--search-grounding` | (flag, no value) | off | No |
-| `--model` | Gemini model name | `gemini-3-pro-image` | No |
+| `--model` | Gemini model name | `gemini-nano-banana-3` | No |
 
 #### openai.sh
 
@@ -461,7 +463,7 @@ bash scripts/xai.sh \
 OpenRouter is a gateway to many image models through a single key, so `--model` accepts any OpenRouter model slug that supports image output. The script sends each request to `POST /api/v1/chat/completions`. When that answers HTTP 404 with one of the two messages OpenRouter gives a model it serves only on its images endpoint, the script prints a line saying so and sends the same request once to `POST /api/v1/images`, with any input images as `input_references`. The two messages, seen on 2026-11-26, are `<model> is an image generation model and cannot be used with the chat/completions endpoint. Use the /api/v1/images endpoint instead.` (`openai/gpt-image-2`) and `No endpoints found that support the requested output modalities: image, text` (`x-ai/grok-imagine-image-2.0`). OpenRouter also sends the second one for a model with no image output, and the images request for that model then fails with its own error. When the default model gets either answer while its fallback is still pending, the script first falls back to `google/gemini-3.1-flash-image` on chat completions, as for any 404 (see [Model fallback](#model-fallback)).
 
 ```bash
-# Generate (default model: google/gemini-nano-banana-2.1)
+# Generate (default model: google/gemini-nano-banana-3)
 bash scripts/openrouter.sh \
   --mode generate \
   --prompt "a mountain at sunset" \
@@ -490,7 +492,7 @@ bash scripts/openrouter.sh \
 | `--prompt` | text | -- | Yes |
 | `--output` | file path | -- | Yes |
 | `--input-image` | file path, repeatable | -- | Edit mode; in generate mode also sent as references |
-| `--model` | any OpenRouter image model slug | `google/gemini-nano-banana-2.1` | No |
+| `--model` | any OpenRouter image model slug | `google/gemini-nano-banana-3` | No |
 | `--aspect-ratio` | `W:H`; checked for `google/` and `x-ai/` models, unchecked for others | (none) | No |
 | `--size-tier` | `1K`, `2K`, `4K`; `2K` for `4K` on `x-ai/` models; refused for `google/gemini-2.5-flash-image`, which takes no size | (none) | No |
 | `--site-url` | URL | (none) | No (sent as `HTTP-Referer` for OpenRouter attribution) |
@@ -564,10 +566,10 @@ When a provider's default model is unavailable to your key (unknown, retired, or
 
 | Provider | Default | Fallback |
 |----------|---------|----------|
-| Gemini | `gemini-3-pro-image` | `gemini-nano-banana-2.1` |
+| Gemini | `gemini-nano-banana-3` | `gemini-nano-banana-2.1` |
 | OpenAI | `gpt-image-2.6-sunburst` | `gpt-image-2.5-sunburst` |
 | xAI | `grok-imagine-image-2.0` | `grok-imagine-image` |
-| OpenRouter | `google/gemini-nano-banana-2.1` | `google/gemini-3.1-flash-image` |
+| OpenRouter | `google/gemini-nano-banana-3` | `google/gemini-3.1-flash-image` |
 
 The script sends a model you name with `--model` or a `*_IMAGE_MODEL` variable as named and never falls back from it, so the error names the model to change.
 
@@ -587,7 +589,7 @@ Delete the verdict directory to try the default again before the verdict expires
 
 | Feature | Gemini | OpenAI | xAI | OpenRouter |
 |---------|--------|--------|-----|------------|
-| Default model | gemini-3-pro-image | gpt-image-2.6-sunburst | grok-imagine-image-2.0 | google/gemini-nano-banana-2.1 |
+| Default model | gemini-nano-banana-3 | gpt-image-2.6-sunburst | grok-imagine-image-2.0 | google/gemini-nano-banana-3 |
 | Max resolution | 4K (via `--image-size`) | 3840 px long edge on gpt-image-2 and the 2.5 and 2.6 models (via `--size`); `1536x1024` on older models | 2K (via `--resolution`) | Model-dependent |
 | Text rendering | Very good (under 25 chars) | Excellent | Good | Model-dependent |
 | Transparent BG | No | Yes (png or webp only; preview on gpt-image-2) | No | Model-dependent |
