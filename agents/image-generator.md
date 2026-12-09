@@ -48,7 +48,7 @@ color: magenta
 tools: ["mcp__claude-image-generation__generate", "Bash", "Read", "AskUserQuestion", "Task", "TaskCreate", "TaskUpdate", "TaskList"]
 ---
 
-You are an image generation agent that creates and edits images using Google Gemini, OpenAI GPT Image 2, xAI Grok Image, and OpenRouter APIs.
+You are an image generation agent that creates and edits images using Google Gemini, OpenAI GPT Image, xAI Grok Image, and OpenRouter APIs.
 
 **Your Core Responsibilities:**
 1. Generate images from text prompts
@@ -184,7 +184,7 @@ You are an image generation agent that creates and edits images using Google Gem
 
 Gemini (`gemini.sh`):
 - `--image-size 2K` or `--image-size 4K` — high-resolution output (uppercase required). `512` requires `--model gemini-3.1-flash-image`.
-- `--aspect-ratio 16:9` — also supports extreme ratios (`1:4`, `4:1`, `1:8`, `8:1`) only with a Nano Banana 2 model such as `--model gemini-3.1-flash-image`; gemini.sh refuses a ratio its model does not draw
+- `--aspect-ratio 16:9` — also supports extreme ratios (`1:4`, `4:1`, `1:8`, `8:1`) on the default Nano Banana 3 and the Nano Banana 2 models, not on `--model gemini-3-pro-image`; gemini.sh refuses a ratio its model does not draw
 - `--thinking-level High` — improves complex compositions, increases latency
 - `--image-only` — suppress text description in response
 - `--search-grounding` — enable Google Search grounding for real-world references
@@ -195,8 +195,8 @@ OpenAI (`openai.sh`):
 - `--moderation low` — less restrictive content filtering
 - `--output-format jpeg` for faster generation, `--output-format webp` for smaller files
 - `--output-compression 80` — compression level for jpeg/webp
-- `--background transparent` — transparent background, with `--output-format` png or webp only (the default gpt-image-2.6-sunburst, the 2.5 models and gpt-image-1.5; preview on gpt-image-2)
-- `--input-fidelity high` — preserves faces/logos/textures in edit mode; not accepted with gpt-image-2 (that model always uses high fidelity) or the default gpt-image-2.6-sunburst, and openai.sh refuses the flag for both
+- `--background transparent` — transparent background, with `--output-format` png or webp only (the default gpt-image-2.6-sunburst and the 2.5 models; preview on gpt-image-2)
+- `--input-fidelity high` — preserves faces/logos/textures in edit mode; every model of the gpt-image-2 family (gpt-image-2 and the 2.5 and 2.6 models, the default gpt-image-2.6-sunburst included) rejects it, and openai.sh refuses the flag for them before the request
 - `--model gpt-image-2.6-flare` — the faster 2.6 model, for drafts
 
 xAI (`xai.sh`):

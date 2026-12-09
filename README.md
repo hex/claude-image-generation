@@ -4,7 +4,7 @@ Claude Code plugin for generating and editing images using Google Gemini, OpenAI
 
 ## Features
 
-- **Text-to-image generation** with Google Gemini, OpenAI GPT Image 2, xAI Grok Image, or any image model on OpenRouter
+- **Text-to-image generation** with Google Gemini, OpenAI GPT Image, xAI Grok Image, or any image model on OpenRouter
 - **OpenRouter gateway** — reach any OpenRouter image model (Gemini, GPT Image, Grok Imagine and more) through one key: chat completions, or OpenRouter's images endpoint for a model that chat completions turns away
 - **Image editing** with text instructions (all providers)
 - **Multi-image input** — repeatable `--input-image` for multi-image edits (all providers) and Gemini reference-based generation
@@ -136,7 +136,7 @@ The first two apply to inline display (iTerm2, Sixel), to the tmux panes a direc
 | `gemini-3.1-flash-lite-image` | Cheapest tier ("Nano Banana 2 Lite") |
 | `gemini-2.5-flash-image` | Previous generation, 1K only (earliest shutdown 2027-03-15; Google's replacement is `gemini-3.1-flash-lite-image`) |
 
-The `-preview` IDs of the two GA models still answer but passed Google's earliest shutdown date (2026-06-25) and are gone from its model tables; pass the GA IDs.
+The `-preview` IDs of the two GA models still answer as of 2026-09-02 but passed Google's earliest shutdown date (2026-06-25) and are gone from its model tables; pass the GA IDs.
 
 ### Available OpenAI Models
 
@@ -146,10 +146,8 @@ The `-preview` IDs of the two GA models still answer but passed Google's earlies
 | `gpt-image-2.6-flare` | The faster 2.6 model |
 | `gpt-image-2.5-sunburst` | The model the plugin falls back to when the default is unavailable to the key |
 | `gpt-image-2` | Snapshot `gpt-image-2-2026-04-21` |
-| `gpt-image-1.5` | Previous flagship, superior text rendering, transparent backgrounds, quality tiers (shutdown 2026-12-01) |
-| `gpt-image-1-mini` | 3-4x cheaper, cost-efficient for drafts and previews (shutdown 2026-12-01) |
 
-OpenAI names `gpt-image-2.5-sunburst` or `gpt-image-2.5-flare` as the replacement for the two models shutting down. `gpt-image-1` shut down on 2026-10-23.
+`gpt-image-1.5` and `gpt-image-1-mini` shut down on 2026-12-01 and are gone from `/v1/models` (checked 2026-12-09); OpenAI names `gpt-image-2.5-sunburst` or `gpt-image-2.5-flare` as their replacement. `gpt-image-1` shut down on 2026-10-23.
 
 ### Available xAI Models
 
@@ -269,7 +267,7 @@ Each provider script checks the ratio against the model it sends the request to,
 
 A provider's own flag in its `--<provider>-extra` arguments wins over the shared values for that provider: `--image-size` for gemini, `--resolution` for xai, `--size` for openai. With neither value given, every provider sends what it sent before: gemini `1:1` at the API's default size, openai `1024x1024`, xai and openrouter no ratio or size.
 
-OpenAI takes no ratio parameter, so `openai.sh` asks for the size this table gives. Each size is the ratio at about `1024x1024` pixels (1K), about `2048x2048` (2K), or the largest OpenAI allows (4K), with both edges multiples of 16, no edge over 3840 and at most 8,294,400 pixels. A ratio with no tier uses 1K, and a tier with no ratio uses `1:1`. Every 2K and 4K size holds more pixels than `2560x1440`, which OpenAI calls experimental on the 2.5 models, so a run that falls back to `gpt-image-2.5-sunburst` draws them as experimental sizes. `openai.sh` refuses ratios past 3:1, such as `4:1`. `gpt-image-1.5`, `gpt-image-1-mini` and the other models that draw only three sizes refuse a ratio or tier; pass `--size` to them instead.
+OpenAI takes no ratio parameter, so `openai.sh` asks for the size this table gives. Each size is the ratio at about `1024x1024` pixels (1K), about `2048x2048` (2K), or the largest OpenAI allows (4K), with both edges multiples of 16, no edge over 3840 and at most 8,294,400 pixels. A ratio with no tier uses 1K, and a tier with no ratio uses `1:1`. Every 2K and 4K size holds more pixels than `2560x1440`, which OpenAI calls experimental on the 2.5 models, so a run that falls back to `gpt-image-2.5-sunburst` draws them as experimental sizes. `openai.sh` refuses ratios past 3:1, such as `4:1`.
 
 | Ratio | 1K | 2K | 4K |
 |-------|----|----|----|
@@ -392,8 +390,8 @@ bash scripts/openai.sh \
 | `--mode` | `generate`, `edit` | -- | Yes |
 | `--prompt` | text | -- | Yes |
 | `--output` | file path | -- | Yes |
-| `--input-image` | file path, repeatable (max 16; `dall-e-2` allows 1) | -- | Edit mode only |
-| `--size` | `auto` or `WxH`. On `gpt-image-2` and the `gpt-image-2.5` models, any size with both edges multiples of 16, longest edge up to 3840, ratio at most 3:1 and 655,360 to 8,294,400 total pixels (such as `2048x1152`, `3840x2160`). OpenAI's guide gives the 2.6 models (Sunburst and Flare) the same rules, and calls sizes above `2560x1440` experimental on the 2.5 models. Older models take `1024x1024`, `1536x1024`, `1024x1536` | `1024x1024` | No |
+| `--input-image` | file path, repeatable (max 16) | -- | Edit mode only |
+| `--size` | `auto` or `WxH`. On `gpt-image-2` and the `gpt-image-2.5` models, any size with both edges multiples of 16, longest edge up to 3840, ratio at most 3:1 and 655,360 to 8,294,400 total pixels (such as `2048x1152`, `3840x2160`). OpenAI's guide gives the 2.6 models (Sunburst and Flare) the same rules, and calls sizes above `2560x1440` experimental on the 2.5 models | `1024x1024` | No |
 | `--aspect-ratio` | a ratio from the table in [Aspect Ratio and Size](#aspect-ratio-and-size), drawn as its `WxH`; `--size` wins | (none) | No |
 | `--size-tier` | `1K`, `2K`, `4K`, drawn as the table's `WxH`; `--size` wins | (none) | No |
 | `--quality` | `auto`, `low`, `medium`, `high`; also `xhigh` and `max` on the `gpt-image-2.5` and `2.6` models | `high` | No |
@@ -401,7 +399,7 @@ bash scripts/openai.sh \
 | `--output-format` | `png`, `jpeg`, `webp` | `png` | No |
 | `--output-compression` | integer 0-100 (jpeg/webp only) | -- | No |
 | `--moderation` | `auto`, `low` | `auto` | No |
-| `--input-fidelity` | `low`, `high` (edit only); not accepted with `gpt-image-2` (that model always uses high fidelity) or `gpt-image-2.6-sunburst`, and `openai.sh` refuses the flag for both | unset (API default `low`) | No |
+| `--input-fidelity` | `low`, `high` (edit only); every model of the `gpt-image-2` family (`gpt-image-2` and the 2.5 and 2.6 models, the default included) rejects it, and `openai.sh` refuses the flag for them before the request | unset (API default `low`) | No |
 | `--model` | OpenAI model name | `gpt-image-2.6-sunburst` | No |
 
 #### xai.sh
@@ -552,7 +550,6 @@ Gemini's flat 14-image budget is best composed as up to 6 object + 5 character-c
 **Notes:**
 
 - `run-all.sh` forwards every `--input-image` to each selected provider, but only in `--mode edit`. Gemini's generate-mode reference images are not forwarded through run-all — call `scripts/gemini.sh` directly for generate-with-references.
-- `dall-e-2` edits are a known limitation: the script rejects multiple images for `dall-e-2`, but single-image `dall-e-2` edits also do not work — the script sends form fields only the gpt-image models accept.
 
 ### Retries
 
@@ -590,10 +587,10 @@ Delete the verdict directory to try the default again before the verdict expires
 | Feature | Gemini | OpenAI | xAI | OpenRouter |
 |---------|--------|--------|-----|------------|
 | Default model | gemini-nano-banana-3 | gpt-image-2.6-sunburst | grok-imagine-image-2.0 | google/gemini-nano-banana-3 |
-| Max resolution | 4K (via `--image-size`) | 3840 px long edge on gpt-image-2 and the 2.5 and 2.6 models (via `--size`); `1536x1024` on older models | 2K (via `--resolution`) | Model-dependent |
+| Max resolution | 4K (via `--image-size`) | 3840 px long edge on gpt-image-2 and the 2.5 and 2.6 models (via `--size`) | 2K (via `--resolution`) | Model-dependent |
 | Text rendering | Very good (under 25 chars) | Excellent | Good | Model-dependent |
 | Transparent BG | No | Yes (png or webp only; preview on gpt-image-2) | No | Model-dependent |
-| Aspect ratios | 10 on Pro / 14 on 3.1 Flash | Any `WxH` up to 3:1 on gpt-image-2 and the 2.5 and 2.6 models; 3 fixed sizes on older models | 16 options (incl. 21:9, 5:2, auto) | Model-dependent (`--aspect-ratio`) |
+| Aspect ratios | 14 on Nano Banana 3 (default) and the Nano Banana 2 models / 10 on Pro | Any `WxH` up to 3:1 on gpt-image-2 and the 2.5 and 2.6 models | 16 options (incl. 21:9, 5:2, auto) | Model-dependent (`--aspect-ratio`) |
 | Image editing | Multi-turn, up to 14 refs (generate + edit) | Up to 16 input images | `/v1/images/edits`, up to 5 images | Chat image parts or images-endpoint `input_references` (generate + edit) |
 | Quality tiers | N/A | auto / low / medium / high, plus xhigh / max on the 2.5 and 2.6 models | low / medium / auto (2.0 only) | Model-dependent |
 | Thinking mode | Yes (`--thinking-level`) | No | No | Model-dependent |

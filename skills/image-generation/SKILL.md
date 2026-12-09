@@ -6,7 +6,7 @@ version: 2026.11.3
 
 # Image Generation with Gemini, OpenAI, xAI, and OpenRouter
 
-Generate and edit images using Google Gemini, OpenAI GPT Image 2, xAI Grok Image, and OpenRouter APIs via shell scripts.
+Generate and edit images using Google Gemini, OpenAI GPT Image, xAI Grok Image, and OpenRouter APIs via shell scripts.
 
 ## Available Providers
 
@@ -17,10 +17,10 @@ Generate and edit images using Google Gemini, OpenAI GPT Image 2, xAI Grok Image
 - **Resolution**: `--image-size` takes `1K`, `2K`, `4K` on Nano Banana 3, Pro and Flash; Flash additionally supports `512` (UPPERCASE required)
 - **Env var**: `GEMINI_API_KEY`
 
-### OpenAI GPT Image 2
-- **Model**: `gpt-image-2.6-sunburst` (default); `gpt-image-2.6-flare` (faster), `gpt-image-2.5-sunburst`, `gpt-image-2` (snapshot `gpt-image-2-2026-04-21`) and `gpt-image-1.5` (previous flagship, shuts down 2026-12-01) available via `--model`
+### OpenAI GPT Image
+- **Model**: `gpt-image-2.6-sunburst` (default); `gpt-image-2.6-flare` (faster), `gpt-image-2.5-sunburst` and `gpt-image-2` (snapshot `gpt-image-2-2026-04-21`) available via `--model`
 - **Strengths**: Superior text rendering, transparent backgrounds, up to 16 input images for editing, quality tiers
-- **Sizes**: on `gpt-image-2` and the `gpt-image-2.5` models, any `WxH` with both edges multiples of 16, longest edge up to 3840 and ratio at most 3:1 (such as `2048x1152`, `3840x2160`). OpenAI's guide gives the 2.6 models (Sunburst and Flare) the same rules. Older models take `1024x1024`, `1536x1024` (landscape), `1024x1536` (portrait)
+- **Sizes**: on `gpt-image-2` and the `gpt-image-2.5` models, any `WxH` with both edges multiples of 16, longest edge up to 3840 and ratio at most 3:1 (such as `2048x1152`, `3840x2160`). OpenAI's guide gives the 2.6 models (Sunburst and Flare) the same rules
 - **Quality**: low (fast/cheap), medium, high; xhigh and max on the `gpt-image-2.5` and `2.6` models
 - **Env var**: `OPENAI_API_KEY`
 
@@ -191,7 +191,7 @@ with none open, a failed run returns at once.
 - Include composition details: "close-up", "aerial view", "centered", "rule of thirds"
 
 ### Text in Images
-- OpenAI GPT Image 2 is significantly better at rendering text
+- OpenAI GPT Image is significantly better at rendering text
 - Put text in quotes or ALL CAPS in the prompt: `a sign that reads "OPEN 24 HOURS"`
 - Specify typography details: font style, size, color, placement
 
@@ -246,15 +246,15 @@ with none open, a failed run returns at once.
 | `--prompt` | text | (required) |
 | `--output` | file path | (required) |
 | `--input-image` | file path, repeatable (max 16) | (edit only) |
-| `--size` | auto or WxH (gpt-image-2, the 2.5 and the 2.6 models: edges multiples of 16, max edge 3840, ratio up to 3:1, 655,360 to 8,294,400 pixels; above `2560x1440` is experimental on the 2.5 models); older models: `1024x1024`, `1536x1024`, `1024x1536` | `1024x1024` |
-| `--aspect-ratio` | a ratio from the README's table, drawn as its `WxH`; `--size` wins; refused on models that take only three sizes | (none) |
+| `--size` | auto or WxH (gpt-image-2, the 2.5 and the 2.6 models: edges multiples of 16, max edge 3840, ratio up to 3:1, 655,360 to 8,294,400 pixels; above `2560x1440` is experimental on the 2.5 models) | `1024x1024` |
+| `--aspect-ratio` | a ratio from the README's table, drawn as its `WxH`; `--size` wins | (none) |
 | `--size-tier` | 1K, 2K, 4K, drawn as the table's `WxH` (1:1 when no ratio); `--size` wins | (none) |
 | `--quality` | auto, low, medium, high; xhigh and max on the 2.5 and 2.6 models | high |
 | `--background` | auto, transparent, opaque; transparent needs png or webp output | auto |
 | `--output-format` | png, jpeg, webp | png |
 | `--output-compression` | 0-100 (jpeg/webp only) | -- |
 | `--moderation` | auto, low | auto |
-| `--input-fidelity` | low, high (edit only); not accepted with gpt-image-2 (that model always uses high fidelity) or gpt-image-2.6-sunburst, and openai.sh refuses the flag for both | unset (API `low`) |
+| `--input-fidelity` | low, high (edit only); every model of the gpt-image-2 family (gpt-image-2 and the 2.5 and 2.6 models, the default included) rejects it, and openai.sh refuses the flag for them before the request | unset (API `low`) |
 | `--model` | OpenAI model name | gpt-image-2.6-sunburst |
 
 ### xai.sh

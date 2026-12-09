@@ -53,7 +53,7 @@ The Gemini API uses a unified `generateContent` endpoint. Images are passed as `
 | `thinkingConfig.thinkingLevel` | `minimal` (default) or `High` | Capital H. Higher levels improve complex compositions, increase latency. |
 | `thinkingConfig.includeThoughts` | boolean | Controls whether thought images/text appear in response |
 
-**14 aspect ratios** (3.1 Flash): `1:1`, `16:9`, `9:16`, `4:3`, `3:4`, `3:2`, `2:3`, `4:5`, `5:4`, `21:9`, `1:4`, `4:1`, `1:8`, `8:1`. The 4 extreme ratios are on the Nano Banana 2 models only (3.1 Flash, 3.1 Flash Lite and 2.1; OpenRouter's `/api/v1/images/models` lists all 14 for each, read 2026-11-27); the Pro image model supports only 10 ratios. `gemini.sh` refuses a ratio its model does not draw before the request.
+**14 aspect ratios** (Nano Banana 3 and 3.1 Flash): `1:1`, `16:9`, `9:16`, `4:3`, `3:4`, `3:2`, `2:3`, `4:5`, `5:4`, `21:9`, `1:4`, `4:1`, `1:8`, `8:1`. The 4 extreme ratios are on Nano Banana 3 (Google's model page lists all 14, and `1:8` drew 352x2816 on 2026-12-09) and the Nano Banana 2 models (3.1 Flash, 3.1 Flash Lite and 2.1; OpenRouter's `/api/v1/images/models` lists all 14 for each, read 2026-11-27); the Pro image model supports only 10 ratios. `gemini.sh` refuses a ratio its model does not draw before the request.
 
 ### Google Search Grounding (Gemini 3 image models; Image Search on 3.1 Flash only)
 Top-level `tools` field (REST uses `google_search`, SDKs use `googleSearch`):
@@ -146,7 +146,7 @@ Token rates: input text/image $2.00/MTok (about $0.0011 per input image), output
 
 ---
 
-## OpenAI GPT Image 2
+## OpenAI GPT Image
 
 ### Endpoints
 - Generation: `POST https://api.openai.com/v1/images/generations`
@@ -203,13 +203,13 @@ Accepts either `image_url` (URL or base64 data URL, max 20MB) or `file_id` (File
 
 | Parameter | Values | Notes |
 |-----------|--------|-------|
-| `size` | `auto` or `WxH` | Plugin default `1024x1024`. gpt-image-2 and the two gpt-image-2.5 models take any size with both edges multiples of 16, max edge 3840, long-to-short ratio at most 3:1 and 655,360 to 8,294,400 total pixels (such as `2048x1152`, `3840x2160`); OpenAI calls sizes above `2560x1440` experimental on the 2.5 models. OpenAI's guide (read 2026-11-27) gives Sunburst and Flare in GPT-Image-2.6 and 2.5 the same rules: edges multiples of 16, ratio between 1:3 and 3:1, no edge over 3840, 655,360 to 8,294,400 pixels. `openai.sh` turns `--aspect-ratio` and `--size-tier` into one of these sizes from a table in `scripts/aspect-ratios.sh` (16:9 at 2K is `2736x1536`), and refuses both on models that take only the three fixed sizes. Older models take `1024x1024`, `1536x1024`, `1024x1536` |
+| `size` | `auto` or `WxH` | Plugin default `1024x1024`. gpt-image-2 and the two gpt-image-2.5 models take any size with both edges multiples of 16, max edge 3840, long-to-short ratio at most 3:1 and 655,360 to 8,294,400 total pixels (such as `2048x1152`, `3840x2160`); OpenAI calls sizes above `2560x1440` experimental on the 2.5 models. OpenAI's guide (read 2026-11-27) gives Sunburst and Flare in GPT-Image-2.6 and 2.5 the same rules: edges multiples of 16, ratio between 1:3 and 3:1, no edge over 3840, 655,360 to 8,294,400 pixels. `openai.sh` turns `--aspect-ratio` and `--size-tier` into one of these sizes from a table in `scripts/aspect-ratios.sh` (16:9 at 2K is `2736x1536`) |
 | `quality` | `auto`, `low`, `medium`, `high`, `xhigh`, `max` | Plugin default `high`. `xhigh` and `max` exist only on the gpt-image-2.5 and 2.6 models; older models stop at `high` |
-| `background` | `auto`, `transparent`, `opaque` | `transparent` supported on gpt-image-1.5, on the two gpt-image-2.5 models and, in preview, on gpt-image-2 (`png` or `webp` output only; `jpeg` is not supported with it). OpenAI's guide does not state it for the 2.6 models; `gpt-image-2.6-sunburst` returned a PNG with transparent pixels on 2026-11-05 |
+| `background` | `auto`, `transparent`, `opaque` | `transparent` supported on the two gpt-image-2.5 models and, in preview, on gpt-image-2 (`png` or `webp` output only; `jpeg` is not supported with it). OpenAI's guide does not state it for the 2.6 models; `gpt-image-2.6-sunburst` returned a PNG with transparent pixels on 2026-11-05 |
 | `output_format` | `png`, `jpeg`, `webp` | `jpeg` is faster than `png` |
 | `output_compression` | integer 0-100 | Only applies to `jpeg`/`webp` |
 | `moderation` | `auto` (default), `low` | Less restrictive filtering; gpt-image models only |
-| `input_fidelity` | `low` (default), `high` | Edit only; not accepted with gpt-image-2, which always uses high fidelity, or gpt-image-2.6-sunburst (`openai.sh` refuses the flag for both). `high` preserves faces/logos/textures. On 1.5 the first 5 images get high fidelity; on gpt-image-1-mini only the first. |
+| `input_fidelity` | `low` (default), `high` | Edit only; every model of the gpt-image-2 family rejects it with HTTP 400 `does not support the 'input_fidelity' parameter`: gpt-image-2, which always uses high fidelity, the two gpt-image-2.5 models and both 2.6 models, the default included (the 2.5 models and gpt-image-2.6-flare checked 2026-12-09). `openai.sh` refuses the flag for them before the request. `high` preserves faces/logos/textures. |
 | `partial_images` | integer 0-3 | SSE streaming, +100 output tokens per partial |
 
 ### Response Format
@@ -231,33 +231,15 @@ Accepts either `image_url` (URL or base64 data URL, max 20MB) or `file_id` (File
 ### Models
 - `gpt-image-2.6-sunburst` (default): The 2.6 model for detailed work and precise edits; `gpt-image-2.6-flare` is the faster one. Generation and edit endpoints only, no dated snapshot, same per-token price as `gpt-image-2`. Sent `input_fidelity`, it answers HTTP 400 `"The model 'gpt-image-2.6-sunburst' does not support the 'input_fidelity' parameter."` (captured 2026-11-05)
 - `gpt-image-2`: Snapshot: `gpt-image-2-2026-04-21`
-- `gpt-image-1.5`: Previous flagship. Snapshot: `gpt-image-1.5-2025-12-16`. **Shutdown 2026-12-01**
-- `gpt-image-1-mini`: 3-4x cheaper, same API surface, only first image gets high fidelity on edits. **Shutdown 2026-12-01**
-- `gpt-image-1`: Retired 2026-10-23, and gone from `/v1/models` (checked 2026-11-05)
-- `chatgpt-image-latest`: GA alias. **Shutdown 2026-12-01**. OpenAI names `gpt-image-2.5-sunburst` or `gpt-image-2.5-flare` as the replacement for these four models
+- `gpt-image-1.5` (snapshot `gpt-image-1.5-2025-12-16`), `gpt-image-1-mini` and `chatgpt-image-latest`: shut down 2026-12-01, and gone from `/v1/models` (checked 2026-12-09)
+- `gpt-image-1`: Retired 2026-10-23, and gone from `/v1/models` (checked 2026-11-05). OpenAI named `gpt-image-2.5-sunburst` or `gpt-image-2.5-flare` as the replacement for `gpt-image-1` and the three above
+- `dall-e-2` and `dall-e-3`: gone from `/v1/models` (checked 2026-12-09)
 - `gpt-image-2.5-sunburst`: "most capable model for image generation and editing", same per-token price as `gpt-image-2`, no announced shutdown. The plugin's fallback when the default is unavailable to the key. Every 2K and 4K size in the `openai.sh` table holds more pixels than `2560x1440`, so on this fallback they are sizes OpenAI calls experimental.
 - An unknown or retired model answers HTTP 400 with `{"error": {"message": "The model '<id>' does not exist.", "type": "image_generation_user_error", "param": "model", "code": "invalid_value"}}` on both endpoints (captured 2026-11-05 for an unknown id and for `dall-e-3`).
 
 ### Pricing
 
 **gpt-image-2** token pricing (standard): input image $8/MTok, input text $5/MTok, output image $30/MTok (cached input $2 image, $1.25 text; Batch halves each). OpenAI publishes no flat per-image price for it; see the cost calculator in its image generation guide.
-
-**gpt-image-1.5** output per image (excludes input tokens):
-| Quality | 1024x1024 | 1024x1536 | 1536x1024 |
-|---------|-----------|-----------|-----------|
-| low     | $0.009    | $0.013    | $0.013    |
-| medium  | $0.034    | $0.050    | $0.050    |
-| high    | $0.133    | $0.200    | $0.200    |
-
-**gpt-image-1-mini** output per image:
-| Quality | 1024x1024 | 1024x1536 | 1536x1024 |
-|---------|-----------|-----------|-----------|
-| low     | $0.005    | $0.006    | $0.006    |
-| medium  | $0.011    | $0.015    | $0.015    |
-| high    | $0.036    | $0.052    | $0.052    |
-
-Token pricing (1.5): input text $5/MTok, input image $8/MTok, output text $10/MTok, output image $32/MTok.
-Token pricing (mini): input text $2/MTok, input image $2.50/MTok, output image $8/MTok.
 
 ### Rate Limits (IPM/TPM, applies to all gpt-image models)
 | Tier | Qualification | IPM | TPM |
@@ -369,7 +351,7 @@ When `response_format` is `"url"`, the response contains `url` instead of `b64_j
 - `grok-imagine-image-2.0` (default): Flagship since 2026-08-07. Adds `quality` (`low`, `medium`, `auto`; omitted means `auto`, served as `low` for generation and `medium` for edits, billed as served), up to 5 reference images on edits (was 3), and the `21:9` and `5:2` ratios (2026-08-28 release notes).
 - `grok-imagine-image-quality`: retired; the API answered HTTP 404 for it on 2026-11-26. xAI launched it 2026-05-06 as the quality mode, with aliases `grok-imagine-image-quality-20260403`, `grok-imagine-image-quality-latest` and `grok-imagine-image-pro` (xAI retired the pro slug 2026-05-15 and redirected it here).
 - `grok-imagine-image`: Standard tier. Versioned as `grok-imagine-image-2026-03-02`. 1K/2K resolution, 300 RPM.
-- `grok-2-image-1212` (aka `grok-2-image`): **Deprecated 2026-02-28**. Migration target is `grok-imagine-image`.
+- `grok-2-image-1212` (aka `grok-2-image`): retired (deprecated 2026-02-28); the API answered HTTP 404 for it on 2026-11-05. Migration target is `grok-imagine-image`.
 - The plugin falls back to `grok-imagine-image` when the default is unavailable to the key.
 - An unknown or retired model answers HTTP 404 with `{"code": "not-found", "error": "The model <id> does not exist or your team <team id> does not have access to it. ..."}` on both endpoints (captured 2026-11-05 for an unknown id and for `grok-2-image`).
 

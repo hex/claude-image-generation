@@ -24,8 +24,8 @@ Options:
   --output            Output file path (required)
   --input-image       Input image path for edit mode (required for edit, repeatable)
   --size              Image size: auto, 1024x1024, 1536x1024, 1024x1536 (default: 1024x1024);
-                      gpt-image-2, gpt-image-2.5-* and gpt-image-2.6-sunburst also take a
-                      custom WxH with edges multiples of 16
+                      gpt-image-2, gpt-image-2.5-* and gpt-image-2.6-* also take a custom
+                      WxH with edges multiples of 16
   --aspect-ratio      Aspect ratio, drawn as the WxH that --size-tier names for it (1K when no
                       tier is given); gpt-image-2, 2.5 and 2.6 models only. --size wins over both
   --size-tier         Size tier run-all.sh hands every provider: 1K, 2K or 4K (1:1 when no
@@ -36,13 +36,11 @@ Options:
   --output-format     Format: png, jpeg, webp (default: png; jpeg is faster)
   --output-compression  Compression 0-100 (for jpeg/webp only)
   --moderation        Moderation: auto, low (default: auto)
-  --input-fidelity    Edit mode only: low, high (default: low); refused with gpt-image-2 and
-                      gpt-image-2.6-sunburst. 'high' preserves faces/logos/textures on the first
-                      5 images on gpt-image-1.5, the first image only on gpt-image-1-mini
+  --input-fidelity    Edit mode only: low, high (default: low); refused with every gpt-image-2
+                      model, the 2.5 and 2.6 models included, whose API rejects it
   --model             OpenAI model (default: gpt-image-2.6-sunburst)
                       Alternatives: gpt-image-2.6-flare (faster), gpt-image-2.5-sunburst,
-                      gpt-image-2, gpt-image-1.5, gpt-image-1-mini (3-4x cheaper);
-                      gpt-image-1.5 and gpt-image-1-mini shut down 2026-12-01
+                      gpt-image-2.5-flare, gpt-image-2
 
 Environment:
   OPENAI_API_KEY      OpenAI API key (required)
@@ -109,12 +107,11 @@ if [[ -n "$INPUT_FIDELITY" ]]; then
     low|high) ;;
     *) echo "Error: --input-fidelity must be 'low' or 'high'" >&2; exit 1 ;;
   esac
-  # The API answers HTTP 400 when either model is sent the parameter. gpt-image-2 edits every
-  # input image at high fidelity, and its dated snapshots behave the same; gpt-image-2.6-sunburst
-  # has no dated snapshot.
+  # The API answers HTTP 400 when any gpt-image-2 model is sent the parameter, the 2.5 and 2.6
+  # models and the dated snapshots included. gpt-image-2 edits every input image at high fidelity.
   case "$MODEL" in
-    gpt-image-2|gpt-image-2-*|gpt-image-2.6-sunburst)
-      echo "Error: --input-fidelity is not accepted by ${MODEL}; drop the flag or pass --model gpt-image-1.5 (shuts down 2026-12-01)" >&2
+    gpt-image-2*)
+      echo "Error: --input-fidelity is not accepted by ${MODEL}; drop the flag" >&2
       exit 1 ;;
   esac
 fi
@@ -139,11 +136,6 @@ if [[ ${#INPUT_IMAGES[@]} -gt 16 ]]; then
   exit 1
 fi
 
-if [[ "$MODEL" == dall-e-2* && ${#INPUT_IMAGES[@]} -gt 1 ]]; then
-  echo "Error: at most 1 input image for dall-e-2" >&2
-  exit 1
-fi
-
 if [[ -z "${OPENAI_API_KEY:-}" ]]; then
   echo "Error: OPENAI_API_KEY environment variable is not set" >&2
   exit 1
@@ -163,16 +155,11 @@ if [[ -z "$SIZE" && ( -n "$ASPECT_RATIO" || -n "$SIZE_TIER" ) ]]; then
   SIZE_FROM_TABLE=1
 fi
 
-# check_request_fits <model> — exits 1 when the size is to come from the table and <model> takes
-# none of its sizes, or not the asked ratio's. Run for the model the request goes to first, and
-# for a fallback before it is sent.
+# check_request_fits <model> — exits 1 when the size is to come from the table and the table has
+# no size for the asked ratio. Run for the model the request goes to first, and for a fallback
+# before it is sent.
 check_request_fits() {
   [[ -n "$SIZE_FROM_TABLE" ]] || return 0
-  case "$1" in
-    gpt-image-1*|chatgpt-image-*|dall-e-*)
-      echo "Error: ${1} draws only 1024x1024, 1536x1024 or 1024x1536, so it takes no aspect ratio or size tier; pass --size, or a gpt-image-2 model" >&2
-      exit 1 ;;
-  esac
   check_aspect_ratio "$1" "${ASPECT_RATIO:-1:1}" "$(openai_aspect_ratios)"
 }
 

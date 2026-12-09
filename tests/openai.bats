@@ -118,37 +118,34 @@ EOF
   assert_output_contains "at most 16"
 }
 
-@test "openai: --input-fidelity is refused on the default gpt-image-2.6-sunburst and on gpt-image-2, whose API rejects it" {
+@test "openai: --input-fidelity is refused on every gpt-image-2 model, whose API rejects it" {
   export OPENAI_API_KEY="$DUMMY_OPENAI_KEY"
   run "$OPENAI_SH" --mode edit --prompt "keep the face" --output "$OUT" \
     --input-image "/tmp/x.png" --input-fidelity high
   assert_status 1
-  assert_output_contains "Error: --input-fidelity is not accepted by gpt-image-2.6-sunburst; drop the flag or pass --model gpt-image-1.5"
+  [[ "$output" == "Error: --input-fidelity is not accepted by gpt-image-2.6-sunburst; drop the flag" ]] || { echo "$output"; return 1; }
 
   run "$OPENAI_SH" --mode edit --prompt "keep the face" --output "$OUT" \
     --input-image "/tmp/x.png" --input-fidelity high --model gpt-image-2
   assert_status 1
-  assert_output_contains "Error: --input-fidelity is not accepted by gpt-image-2; drop the flag or pass --model gpt-image-1.5"
+  [[ "$output" == "Error: --input-fidelity is not accepted by gpt-image-2; drop the flag" ]] || { echo "$output"; return 1; }
+
+  run "$OPENAI_SH" --mode edit --prompt "keep the face" --output "$OUT" \
+    --input-image "/tmp/x.png" --input-fidelity high --model gpt-image-2.5-flare
+  assert_status 1
+  [[ "$output" == "Error: --input-fidelity is not accepted by gpt-image-2.5-flare; drop the flag" ]] || { echo "$output"; return 1; }
 }
 
-@test "openai: --input-fidelity still reaches the API on gpt-image-1.5" {
+@test "openai: --input-fidelity still reaches the API on a model outside the gpt-image-2 family" {
   export OPENAI_API_KEY="$DUMMY_OPENAI_KEY"
   MOCK_DIR="${BATS_TMPDIR}/openai_curl_mock_$$"
   mkdir -p "$MOCK_DIR"
   printf '#!/bin/bash\nprintf "{}\\n401\\n"\n' > "$MOCK_DIR/curl"
   chmod +x "$MOCK_DIR/curl"
   PATH="$MOCK_DIR:$PATH" run "$OPENAI_SH" --mode edit --prompt "keep the face" --output "$OUT" \
-    --input-image "$PNG_FIXTURE" --input-fidelity high --model gpt-image-1.5
-  assert_output_contains "Calling OpenAI API (model: gpt-image-1.5, mode: edit)"
+    --input-image "$PNG_FIXTURE" --input-fidelity high --model image-model-x9
+  assert_output_contains "Calling OpenAI API (model: image-model-x9, mode: edit)"
   [[ "$output" != *"is not accepted by"* ]] || { echo "refused a model that takes the flag: $output"; return 1; }
-}
-
-@test "openai: dall-e-2 with multiple images rejected" {
-  export OPENAI_API_KEY="$DUMMY_OPENAI_KEY"
-  run "$OPENAI_SH" --mode edit --prompt "combine these" --output "$OUT" \
-    --model dall-e-2 --input-image "/tmp/x.png" --input-image "/tmp/y.png"
-  assert_status 1
-  assert_output_contains "at most 1 input image for dall-e-2"
 }
 
 @test "openai: edit mode sends prompt via --form-string, not -F" {
@@ -224,15 +221,6 @@ EOF
   capture_request_body
   run "$OPENAI_SH" --mode generate --prompt "a cat" --output "$OUT" --size 1536x1024 --aspect-ratio 16:9 --size-tier 2K
   [[ "$(jq -r '.size' "$MOCK_DIR/body")" == 1536x1024 ]] || { echo "$output"; return 1; }
-}
-
-@test "openai: a ratio or tier on a model that takes only three sizes is refused before any request" {
-  export OPENAI_API_KEY="$DUMMY_OPENAI_KEY"
-  capture_request_body
-  run "$OPENAI_SH" --mode generate --prompt "a cat" --output "$OUT" --size-tier 2K --model gpt-image-1.5
-  assert_status 1
-  [[ "$output" == "Error: gpt-image-1.5 draws only 1024x1024, 1536x1024 or 1024x1536, so it takes no aspect ratio or size tier; pass --size, or a gpt-image-2 model" ]] || { echo "$output"; return 1; }
-  [[ ! -e "$MOCK_DIR/body" ]]
 }
 
 @test "openai: with no ratio or size tier the request asks for 1024x1024" {

@@ -50,7 +50,7 @@ bats tests/openai.bats
 | Test file | Script under test | What it covers |
 |-----------|-------------------|----------------|
 | `tests/gemini.bats` | `scripts/gemini.sh` | Argument validation, missing API key, required flags, model override, edit mode requires `--input-image`, more than 14 input images rejected; an aspect ratio and size tier reaching imageConfig, --image-size winning over a tier, a ratio the model does not draw and a size for gemini-2.5-flash-image refused before any request, 1:1 with no size without either flag |
-| `tests/openai.bats` | `scripts/openai.sh` | Argument validation, missing API key, required flags, model override, edit mode requires `--input-image`, more than 16 input images rejected, multiple images with `dall-e-2` rejected, a prompt starting with `@` passed to curl with `--form-string`; a ratio and tier drawn as the table's WxH, every table size valid at its ratio, a ratio past 3:1 and a ratio or tier on a three-size model refused before any request, --size winning, `1024x1024` without either flag |
+| `tests/openai.bats` | `scripts/openai.sh` | Argument validation, missing API key, required flags, model override, edit mode requires `--input-image`, more than 16 input images rejected, a prompt starting with `@` passed to curl with `--form-string`; a ratio and tier drawn as the table's WxH, every table size valid at its ratio, a ratio past 3:1 refused before any request, --size winning, `1024x1024` without either flag |
 | `tests/xai.bats` | `scripts/xai.sh` | Argument validation, missing API key (XAI_API_KEY + GROK_API_KEY fallback), model override, edit mode, more than 5 input images rejected and five sent in one edit request, `--quality` validation; ratio and tier sent as aspect_ratio and resolution, 4K drawn as 2k with a notice, a ratio the model does not draw refused, --resolution winning, the single-image edit notice |
 | `tests/openrouter.bats` | `scripts/openrouter.sh` | Argument validation including an invalid `--mode`, missing API key, model override, usage text, a choice-level error on an HTTP 200 response reported by message; a chat completions 404 with either message OpenRouter gives a model it serves only on its images endpoint (`openai/gpt-image-2`'s and `x-ai/grok-imagine-image-2.0`'s) resent once to `/api/v1/images` with `model`, `prompt` and `response_format` and its decoded image saved, an edit sending the input image's own bytes there as an `input_references` data URL, a 404 with any other message, or the images-endpoint message under HTTP 400, reported with no second request, the default model's 404 falling back on chat completions instead of going to the images endpoint, the fallback's own such 404 sending a third request, to the images endpoint with the fallback model, and reporting its answer, an images answer without `b64_json` and an images HTTP error each reported with the answer or as `OpenRouter API returned HTTP NNN: message`, and the default model's single chat completions request; ratio and tier as image_config on chat completions and as aspect_ratio/resolution on the images endpoint (2K for 4K on x-ai/), a google/ model's undrawn ratio or a tier for gemini-2.5-flash-image refused, another vendor's ratio sent unchecked, the x-ai/ single-image edit notice. These tests use a curl stub of their own that answers each request in turn and records every address |
 | `tests/check_status.bats` | `scripts/check-status.sh` | A stub curl that answers per URL: a missing key sends no request; each provider's rejected-key answer (Gemini and xAI 400, OpenAI and OpenRouter 401) reads rejected, and a Gemini or xAI 400 that does not name the key does not; a model in the list reads `yes`, through an xAI alias too, and a missing one `no`, as does an OpenRouter model without image output; a Gemini list with more pages reads `unknown`; a request with no answer names curl's exit code, and a non-JSON list, or a 200 with an empty body from any provider, reads unreadable; keys reach curl as a header on stdin, never in its arguments; xAI falls back to `GROK_API_KEY`; each row's model matches the model its provider script sends; a provider script without its `MODEL="${VAR:-default}"` line, or a missing jq, stops the check with exit 1; the check leaves no response body in `$TMPDIR`. Runs under `/bin/bash` (3.2) |
@@ -150,11 +150,6 @@ args=(); for i in $(seq 1 17); do args+=(--input-image /tmp/x.png); done
 bash scripts/openai.sh --mode edit --prompt "test" --output /tmp/test.png "${args[@]}"
 # Expected: exits 1, "Error: at most 16 input images supported for openai"
 
-# OpenAI: dall-e-2 rejects multiple images
-bash scripts/openai.sh --mode edit --prompt "test" --output /tmp/test.png \
-  --model dall-e-2 --input-image /tmp/x.png --input-image /tmp/y.png
-# Expected: exits 1, "Error: at most 1 input image for dall-e-2"
-
 # xAI: 6 images (cap 5)
 bash scripts/xai.sh --mode edit --prompt "test" --output /tmp/test.png \
   --input-image /tmp/x.png --input-image /tmp/x.png --input-image /tmp/x.png \
@@ -194,7 +189,6 @@ bash scripts/run-all.sh --mode edit --prompt "combine these" \
 - The Gemini generate-mode run produces a fresh composition, not an edit of either input
 - run-all.sh forwards both `--input-image` flags to every provider and produces three output files. Forwarding happens in edit mode only — a run-all `--mode generate` run does not pass input images to Gemini (call `scripts/gemini.sh` directly for generate-with-references)
 - xAI edit output is commonly JPEG data even when saved with a `.png` extension (verify with `file /tmp/multi-xai.png`)
-- Known limitation: `dall-e-2` edits remain non-functional even with a single image — the script sends form fields only the gpt-image models accept
 
 ### Model Fallback Smoke Test (Real API Calls)
 
@@ -555,7 +549,7 @@ wait
 | Single-provider editing | Feature | Edited image created, original untouched |
 | Multi-image edit payloads | Automated | gemini inlineData count, openai `image[]` fields, xai `images` array length |
 | Gemini generate with references | Automated / Manual | inlineData parts present in generate-mode payload |
-| Input-image caps | Automated / Manual | Exit 1 over cap: 14 gemini / 16 openai / 5 xai / 1 dall-e-2 |
+| Input-image caps | Automated / Manual | Exit 1 over cap: 14 gemini / 16 openai / 5 xai |
 | run-all `--input-image` forwarding | Automated | Every repeated flag reaches each provider (edit mode) |
 | All-providers parallel | Feature | One task tracking the parallel run, three output files, all completed |
 | Output directory creation | Feature | Nonexistent directory is created |

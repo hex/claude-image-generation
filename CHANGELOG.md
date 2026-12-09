@@ -17,10 +17,14 @@ cover the versions up to 2026.9.1.
 
 ### Changed
 - Default Gemini model is now `gemini-nano-banana-3` (was `gemini-3-pro-image`), and default OpenRouter model is now `google/gemini-nano-banana-3` (was `google/gemini-nano-banana-2.1`). Nano Banana 3 draws the extreme ratios `1:4`, `4:1`, `1:8` and `8:1`, so a Gemini run with no `--model` now takes them; `gemini-3-pro-image` still refuses them. The fallbacks stay `gemini-nano-banana-2.1` and `google/gemini-3.1-flash-image`.
+- `openai.sh` refuses `--input-fidelity` on every `gpt-image-2` model, the 2.5 and 2.6 models included, since the API answers HTTP 400 for each, and no longer points to `gpt-image-1.5`.
 - A gallery run shows only its own providers' frames, packed from the left in the order Gemini, OpenAI, xAI, OpenRouter, in place of a fixed column per provider that left a run of xAI or OpenRouter alone across an empty row. Frames keep their size, and a full-size run under 980 pixels wide still shows them two by two.
 - A frame whose image is gone draws as a short bar saying `moved or deleted`, with its trash button, in place of a full-size square, straight from the snapshot, without asking the server for the image first. A frame whose image the server cannot tell is there draws as the same bar saying `can’t be shown`, and its delete dialog lists the file as kept with the reason, or a symlink as the link it removes.
 - The delete dialogs of a run, a frame and a project count only the files still on disk in "deletes N images from disk", list the files already gone apart as already gone (never a file the server cannot look at, which they list as kept with the reason), and say the delete only removes the gallery entry when no file is on disk. The page sends only the files on disk, so a file that comes back after the dialog opened stays. The server still answers a listed file that is already gone as missing.
 - The prompt editor grows with its text up to 16 lines, then scrolls, and opens at the prompt's start, not scrolled to its end.
+
+### Removed
+- OpenAI's retired image models, `gpt-image-1.5`, `gpt-image-1-mini`, `chatgpt-image-latest`, `dall-e-2` and `dall-e-3`, shut down on 2026-12-01, and the docs no longer offer them. `openai.sh` drops the rules it kept for them: the one-image cap for `dall-e-2` and the refusal of an aspect ratio or size tier on the fixed-size models.
 
 ### Fixed
 - A finished run with a deleted image frame and a failed frame read Failed; a deleted frame did save an image, so the run reads Done.
