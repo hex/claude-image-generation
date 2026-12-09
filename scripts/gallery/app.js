@@ -29,6 +29,7 @@ const PROVIDER_MARKS = new Map([
 const stripList = document.getElementById('strip-list');
 const empty = document.getElementById('empty');
 const sessionList = document.getElementById('sessions');
+const providerToggles = document.getElementById('provider-toggles');
 const connection = document.getElementById('connection');
 const here = document.getElementById('here');
 const runCount = document.getElementById('run-count');
@@ -58,6 +59,7 @@ const ASPECT_RATIOS = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', 
   '9:19.5', '19.5:9', '9:20', '20:9', '5:2', '1:4', '4:1', '1:8', '8:1'];
 const SIZE_TIERS = ['1K', '2K', '4K'];
 const THEME_KEY = 'gallery-theme';
+const PROVIDERS_OFF_KEY = 'gallery-providers-off';
 // A run started within this long ago shows full size; an older one is a compact strip.
 const FULL_SIZE_MS = 24 * 60 * 60 * 1000;
 
@@ -154,6 +156,48 @@ function rememberTheme(choice) {
 }
 
 applyTheme(savedTheme());
+
+// The providers turned off under Providers in the rail. Their frames hide, and so does a run left
+// with no frame to show; deletes still act on whole runs. A provider outside the four has no toggle
+// and always shows.
+const providersOff = savedProvidersOff();
+
+// A browser that blocks site data throws on any use of localStorage. The page then starts with every
+// provider on, and a choice made on it lasts until the page reloads.
+function savedProvidersOff() {
+  try {
+    const saved = localStorage.getItem(PROVIDERS_OFF_KEY) || '';
+    return new Set(saved.split(',').filter(name => PROVIDER_NAMES.has(name)));
+  } catch (error) {
+    if (!(error instanceof DOMException)) throw error;
+    return new Set();
+  }
+}
+
+function rememberProvidersOff() {
+  try {
+    if (providersOff.size) localStorage.setItem(PROVIDERS_OFF_KEY, [...providersOff].join(','));
+    else localStorage.removeItem(PROVIDERS_OFF_KEY);
+  } catch (error) {
+    if (!(error instanceof DOMException)) throw error;
+  }
+}
+
+function providerShown(name) {
+  return !providersOff.has(name);
+}
+
+// A run the provider filter leaves a frame of; one with no frames, which it has nothing to hide of,
+// counts as shown.
+function runHasShownFrame(run) {
+  return !run.providers.length || run.providers.some(card => providerShown(card.name));
+}
+
+// A run in view: one of the project the rail picked (selected, or null for All projects) with a frame
+// the provider filter shows.
+function runShown(run, selected) {
+  return (selected === null || run.cwd === selected) && runHasShownFrame(run);
+}
 
 function setText(node, text) {
   if (node.textContent !== text) node.textContent = text;
@@ -793,24 +837,26 @@ function railRow(label, href, count, live, current, key, title) {
 }
 
 // One row per session, the one with the newest run first, after "All projects". A session is a working
-// directory: two that share a last folder are two rows, told apart by the path in their title.
+// directory: two that share a last folder are two rows, told apart by the path in their title. Each
+// counts the runs the provider filter shows, as the page does, and keeps its row at none.
 function renderRail() {
   const sessions = new Map();
   for (const run of runs) {
     if (!run.session) continue;
     const session = sessions.get(run.cwd) || { name: run.session, runs: 0, live: false, finished: 0 };
-    session.runs += 1;
+    if (runHasShownFrame(run)) session.runs += 1;
     session.live = session.live || run.status === 'live';
     if (run.status !== 'live') session.finished += 1;
     sessions.set(run.cwd, session);
   }
   const selected = selectedSession();
   const anyLive = runs.some(run => run.status === 'live');
-  const key = JSON.stringify([selected, runs.length, anyLive, [...sessions]]);
+  const shown = runs.filter(runHasShownFrame).length;
+  const key = JSON.stringify([selected, shown, anyLive, [...sessions]]);
   if (key === railKey) return;
   railKey = key;
   const focused = sessionList.contains(document.activeElement) && document.activeElement.dataset.key;
-  const rows = [railRow('All projects', '#', runs.length, anyLive, selected === null, 'all')];
+  const rows = [railRow('All projects', '#', shown, anyLive, selected === null, 'all')];
   for (const [cwd, session] of sessions) {
     const row = railRow(session.name, '#s=' + encodeURIComponent(cwd), session.runs, session.live, selected === cwd, 'session:' + cwd, cwd);
     if (session.finished) {
@@ -831,10 +877,11 @@ function applyFilter() {
   const selected = selectedSession();
   let shown = 0;
   for (const entry of strips.values()) {
-    entry.node.hidden = selected !== null && entry.run.cwd !== selected;
+    entry.node.hidden = !runShown(entry.run, selected);
     if (!entry.node.hidden) shown += 1;
+    for (const [name, frame] of entry.frames) frame.node.hidden = !providerShown(name);
   }
-  empty.textContent = runs.length ? 'No runs from ' + selected + '.' : NO_RUNS;
+  empty.textContent = emptyLine(selected);
   empty.hidden = shown > 0;
   const session = selected !== null && runs.find(run => run.cwd === selected);
   here.textContent = selected === null ? 'All projects' : session ? session.session : selected;
@@ -845,6 +892,30 @@ function applyFilter() {
   runCount.textContent = shown + (shown === 1 ? ' run' : ' runs');
   sizeStrips();
 }
+
+// What the page says when no run is in view: there are none yet, every provider is off, the project
+// picked has none, or none of its runs has a frame from a provider turned on.
+function emptyLine(selected) {
+  if (!runs.length) return NO_RUNS;
+  if (PROVIDERS.every(([key]) => providersOff.has(key))) return 'Every provider is turned off. Turn one on under Providers to see its runs.';
+  if (selected !== null && !runs.some(run => run.cwd === selected)) return 'No runs from ' + selected + '.';
+  return 'No runs ' + (selected === null ? '' : 'from ' + selected + ' ') + 'have a frame from the providers turned on.';
+}
+
+// The toggles under Providers in the rail, one per provider, pressed while its frames show.
+providerToggles.append(...PROVIDERS.map(([key, name]) => {
+  const toggle = el('button', { type: 'button', class: 'provider-toggle', 'aria-pressed': String(providerShown(key)) },
+    el('span', { class: 'toggle-mark' }, providerMark(key)), el('span', { class: 'toggle-name', text: name }));
+  toggle.addEventListener('click', () => {
+    if (providersOff.has(key)) providersOff.delete(key);
+    else providersOff.add(key);
+    toggle.setAttribute('aria-pressed', String(providerShown(key)));
+    rememberProvidersOff();
+    applyFilter();
+    renderRail();
+  });
+  return el('li', null, toggle);
+}));
 
 // The newest run in view, and every run started within FULL_SIZE_MS, show full size; the rest are
 // compact strips.
@@ -896,7 +967,8 @@ function askToDelete(chosen, project, generating) {
     : gone.size ? '. ' + (project ? 'Their' : 'Its') + ' images are already gone, so it only removes the gallery ' + (project ? 'entries.' : 'entry.')
     : '. ' + (project ? 'They have' : 'It has') + ' no saved images.';
   const stays = generating ? ' ' + counted(generating, 'run') + ' still generating ' + (generating === 1 ? 'stays' : 'stay') + '.' : '';
-  showConfirm(project ? 'Delete ' + project.name + ' from the gallery?' : 'Delete this run?', removes + files + staysOnDisk(staying) + stays,
+  const hidden = project ? hiddenProvidersNote('images') : '';
+  showConfirm(project ? 'Delete ' + project.name + ' from the gallery?' : 'Delete this run?', removes + files + staysOnDisk(staying) + stays + hidden,
     fileItems(going, gone, staying), 'Delete');
 }
 
@@ -957,8 +1029,17 @@ function askToClearGone() {
   deleting = { frame: null, listed: Object.fromEntries(ids.map(id => [id, []])), empties, busy: false };
   const one = chosen.length === 1;
   showConfirm('Clear ' + counted(chosen.length, 'gone run') + '?',
-    'Removes ' + (one ? 'it' : 'them') + ' from the gallery and deletes no image file.',
+    'Removes ' + (one ? 'it' : 'them') + ' from the gallery and deletes no image file.' + hiddenProvidersNote('frames'),
     chosen.map(run => el('li', { class: 'listed-prompt', text: run.prompt || run.id, title: run.prompt })), 'Clear');
+}
+
+// The sentence a project's delete and Clear add while the provider filter hides any provider: both act
+// on whole runs, so they take the hidden providers' images or frames too.
+function hiddenProvidersNote(what) {
+  const off = PROVIDERS.filter(([key]) => providersOff.has(key)).map(([, name]) => name);
+  if (!off.length) return '';
+  const names = off.length === 1 ? off[0] : off.slice(0, -1).join(', ') + ' and ' + off[off.length - 1];
+  return ' It includes the ' + what + ' of ' + names + ', which the provider filter hides.';
 }
 
 // Opens the delete dialog: what it does, the items it lists under that, and the button that does it.
@@ -1088,7 +1169,7 @@ function render(snapshot) {
     } else {
       entry = newStrip(run);
       strips.set(run.id, entry);
-      if (!firstSnapshot && (selected === null || run.cwd === selected)) landed += 1;
+      if (!firstSnapshot && runShown(run, selected)) landed += 1;
     }
     const slot = previous ? previous.nextSibling : stripList.firstChild;
     if (slot !== entry.node) stripList.insertBefore(entry.node, slot);
@@ -1119,7 +1200,7 @@ loupeClose.addEventListener('click', closeLoupe);
 document.getElementById('loupe-actions').append(loupeReveal, loupeFull, loupeClose);
 
 function framesWithImages(entry) {
-  return inProviderOrder(entry.run.providers).filter(card => hasImage(entry, card));
+  return inProviderOrder(entry.run.providers).filter(card => providerShown(card.name) && hasImage(entry, card));
 }
 
 function showInLoupe() {
