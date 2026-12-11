@@ -154,6 +154,9 @@ let selectionIndex = 0;
 // What the inspector last drew, so a snapshot that changes nothing it shows leaves it, and the focus
 // in it, alone. The inspector's two parts are replaced whole when it changes.
 let inspectorKey = null;
+// The frame the inspector shows, its run's id and provider, which decides whether the focus in it
+// stays on the same control when it is redrawn.
+let inspectorSubject = null;
 let inspectorTop = document.getElementById('inspector-top');
 let inspectorBottom = document.getElementById('inspector-bottom');
 // Each image's size in pixels, by its address, once the inspector's preview of it has loaded.
@@ -1302,6 +1305,12 @@ function showSelection() {
   }
 }
 
+// Puts the focus on the selected frame's plate, or on the runs while no frame is selected.
+function focusSelected() {
+  const node = selectedNode();
+  (node ? node.querySelector('.plate') : document.getElementById('strips')).focus({ preventScroll: true });
+}
+
 // Selects a frame and shows it in the inspector. focus 'cell' puts the focus on the frame, 'film' on
 // its run's filmstrip button. scroll 'nearest' brings the frame just into view, as a key that moves
 // the selection does; 'run' brings a frame that is off screen to the top of the window, as a step to
@@ -1417,8 +1426,8 @@ stripList.addEventListener('keydown', event => {
 
 // Draws the selected frame in the inspector: its preview, its actions, any error in full and the
 // prompt above the editor slot; its facts and the run's actions under it. A frameless run's slot
-// shows the run alone. Redrawn whole when what it shows changes; swap keeps the focus on the control
-// of the same data-key.
+// shows the run alone. Redrawn whole when what it shows changes; refill keeps the focus on the
+// control of the same data-key while the inspector shows the same frame.
 function renderInspector() {
   const entry = selection && strips.get(selection.runId);
   const card = entry && selection.name !== null ? entry.run.providers.find(candidate => candidate.name === selection.name) : null;
@@ -1428,16 +1437,26 @@ function renderInspector() {
     : JSON.stringify(['none', runs.length > 0]);
   if (key !== inspectorKey) {
     inspectorKey = key;
-    inspectorTop = refill(inspectorTop, entry ? inspectorHead(entry, card) : [emptyInspector()]);
-    inspectorBottom = refill(inspectorBottom, entry ? inspectorFacts(entry, card, file) : []);
+    const subject = selection ? JSON.stringify([selection.runId, selection.name]) : null;
+    const same = subject === inspectorSubject;
+    inspectorSubject = subject;
+    inspectorTop = refill(inspectorTop, entry ? inspectorHead(entry, card) : [emptyInspector()], same);
+    inspectorBottom = refill(inspectorBottom, entry ? inspectorFacts(entry, card, file) : [], same);
   }
   showRecency();
   placeEditor();
 }
 
-function refill(container, parts) {
+// Replaces a part of the inspector. A control that had the focus hands it to its successor of the
+// same data-key while the inspector shows the same frame. When it shows another frame, or the control
+// is gone, the focus goes to the selected frame on the wall: the next Enter or Space must never press
+// a control of another run or frame, such as its Retry.
+function refill(container, parts, sameFrame) {
   const next = el('div', { id: container.id, class: container.className }, ...parts);
-  swap(container, next);
+  const focused = container.contains(document.activeElement);
+  if (sameFrame) swap(container, next);
+  else container.replaceWith(next);
+  if (focused && !next.contains(document.activeElement)) focusSelected();
   return next;
 }
 
