@@ -706,9 +706,10 @@ function updateFilmItem(entry) {
   entry.film.pick.title = run.prompt || run.session || run.id;
   entry.film.thumbs.replaceChildren(...cards.map(card => filmThumb(run, card)));
   const when = relative(run.started_at);
-  entry.film.line.replaceChildren(
+  entry.film.line.replaceChildren(...[
     el('span', { class: 'film-state ' + state, text: state === 'done' ? '' : RUN_STATES[state].word }),
-    when ? el('time', { class: 'when', datetime: run.started_at, text: when }) : null);
+    when ? el('time', { class: 'when', datetime: run.started_at, text: when }) : null,
+  ].filter(Boolean));
 }
 
 // A frame in the filmstrip: its image, cropped to the square, or a mark for a frame without one: a
@@ -872,12 +873,13 @@ function drawSpine(entry, run, state) {
   const when = relative(run.started_at);
   entry.spine.className = 'spine ' + state + (offered ? ' offer' : '');
   entry.spine.setAttribute('aria-label', RUN_STATES[state].word + ' run ' + runLabel(run) + (offered ? ', retry offered' : ''));
-  entry.spine.replaceChildren(
+  entry.spine.replaceChildren(...[
     el('span', { class: 'dot', 'aria-hidden': 'true' }),
     offered ? el('span', { class: 'spine-offer' }, 'Retry ',
       run.retry_seconds && run.retry_ends_ms ? el('span', { class: 'left', 'data-ends': String(run.retry_ends_ms), text: timeLeft(run.retry_ends_ms) }) : null) : null,
     when ? el('time', { class: 'when', datetime: run.started_at, text: when }) : null,
-    el('span', { class: 'words', text: run.prompt ? run.prompt.replace(/\s+/g, ' ').trim() : run.session || run.id }));
+    el('span', { class: 'words', text: run.prompt ? run.prompt.replace(/\s+/g, ' ').trim() : run.session || run.id }),
+  ].filter(Boolean));
 }
 
 // ── Resending ────────────────────────────────────────────────────
