@@ -10,6 +10,7 @@ setup() {
 # cost_of <provider> <model> <usage json> — what the gallery makes of a cost record holding this
 # model and usage, priced with the repo's table, as JSON with sorted keys.
 cost_of() {
+  command -v python3 >/dev/null 2>&1 || skip "needs python3"
   python3 -c 'import importlib.util, json, sys
 spec = importlib.util.spec_from_file_location("gallery", sys.argv[1])
 gallery = importlib.util.module_from_spec(spec)
@@ -148,6 +149,7 @@ gemini_image() {
 
 # read_costs <run dir> — each card's provider and cost as the gallery reads the run, as JSON.
 read_costs() {
+  command -v python3 >/dev/null 2>&1 || skip "needs python3"
   python3 -c 'import importlib.util, json, sys
 from pathlib import Path
 spec = importlib.util.spec_from_file_location("gallery", sys.argv[1])
