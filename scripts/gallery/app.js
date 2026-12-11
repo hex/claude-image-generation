@@ -42,7 +42,6 @@ const stripList = document.getElementById('strip-list');
 const empty = document.getElementById('empty');
 const sessionList = document.getElementById('sessions');
 const providerToggles = document.getElementById('provider-toggles');
-const connection = document.getElementById('connection');
 const here = document.getElementById('here');
 const runCount = document.getElementById('run-count');
 const fresh = document.getElementById('fresh');
@@ -50,7 +49,6 @@ const loupe = document.getElementById('loupe');
 const loupeStage = document.getElementById('loupe-stage');
 const loupeImage = document.getElementById('loupe-image');
 const loupePrint = document.getElementById('loupe-print');
-const loupeNote = document.getElementById('loupe-note');
 const loupePrompt = document.getElementById('loupe-prompt');
 const themeInputs = [...document.querySelectorAll('.theme input')];
 const deleteProject = document.getElementById('delete-project');
@@ -62,6 +60,9 @@ const confirmFiles = document.getElementById('confirm-files');
 const confirmCancel = document.getElementById('confirm-cancel');
 const confirmDelete = document.getElementById('confirm-delete');
 const frameSizeInput = document.getElementById('frame-size');
+const toastRegion = document.getElementById('toasts');
+const toastErrors = document.getElementById('toast-errors');
+const toastNews = document.getElementById('toast-news');
 
 // The four providers run-all.sh can run, in the order a run's frames show in, with the names the
 // page shows. A frame of any other provider comes after them.
@@ -109,10 +110,16 @@ const LOUPE_MS = 200;
 const LOUPE_ZOOM_MOST = 8;
 // How far Shift and an arrow key move an image larger than the loupe: a tenth of the room it has.
 const LOUPE_PAN_STEP = 0.1;
-// How long the note that a resend started stays under its run's line.
-const RESEND_NOTE_MS = 10000;
-// How long the note that says whether Copy prompt copied stays under its run's line.
-const COPY_NOTE_MS = 4000;
+// How long a toast that reports no error stays: that a resend started, that a copy went to the
+// clipboard, that the page is live again.
+const RESEND_TOAST_MS = 10000;
+const COPY_TOAST_MS = 4000;
+const LIVE_TOAST_MS = 3000;
+// How long a toast takes to come in or go, and how many show at once: past that the oldest goes.
+const TOAST_MS = 160;
+const TOASTS_MOST = 4;
+// How much of a prompt a toast quotes to name its run.
+const RUN_LABEL_CHARS = 40;
 // The lines the editor's prompt grows to with its text before it scrolls.
 const EDITOR_ROWS = 16;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -307,27 +314,28 @@ function imageUrl(run, card) {
   return 'img/' + [run.id, card.name, String(card.image.n)].map(encodeURIComponent).join('/');
 }
 
-// unanswered is the note when no answer comes back: a request cut off with the server it reached may
-// still have done its work.
-async function post(url, button, note, unanswered = 'Could not reach the gallery server.') {
+// A refusal shows as an error toast from source, a run's or a frame's { key, about }, and a new
+// request takes back the one it showed before. unanswered is the error when no answer comes back: a
+// request cut off with the server it reached may still have done its work.
+async function post(url, button, source, unanswered = 'Could not reach the gallery server.') {
   button.disabled = true;
   button.setAttribute('aria-busy', 'true');
-  note.textContent = '';
+  dismissToast(source.key);
   try {
     const response = await fetch(url, { method: 'POST' });
     const answer = await response.json().catch(() => ({}));
-    if (!response.ok) note.textContent = answer.error || 'The server answered ' + response.status + '.';
+    if (!response.ok) toast(source.key, answer.error || 'The server answered ' + response.status + '.', { about: source.about, error: true });
   } catch (error) {
-    note.textContent = unanswered;
+    toast(source.key, unanswered, { about: source.about, error: true });
   } finally {
     button.disabled = false;
     button.removeAttribute('aria-busy');
   }
 }
 
-function revealButton(urlOf, note) {
+function revealButton(urlOf, sourceOf) {
   const button = el('button', { type: 'button', class: 'act', 'aria-label': REVEAL_LABEL, 'data-key': 'reveal' }, icon('folder-open'));
-  button.addEventListener('click', () => post(urlOf().replace(/^img\//, 'reveal/'), button, note));
+  button.addEventListener('click', () => post(urlOf().replace(/^img\//, 'reveal/'), button, sourceOf()));
   return button;
 }
 
@@ -388,7 +396,7 @@ function imagePlate(run, card, frame) {
   image.src = url;
   const view = el('button', { type: 'button', class: 'view', 'data-key': 'view' }, image);
   view.addEventListener('click', () => openLoupe(run.id, card.name));
-  return [view, el('div', { class: 'actions slab' }, revealButton(() => url, frame.note), fullSizeLink(url), frameTrash(run, card))];
+  return [view, el('div', { class: 'actions slab' }, revealButton(() => url, () => frameSource(run, card.name)), fullSizeLink(url), frameTrash(run, card))];
 }
 
 // A frame whose image is no longer on disk: a short bar that says so.
@@ -455,8 +463,8 @@ function errorPlate(run, card, frame) {
   const foot = el('div', { class: 'error-foot' });
   if (card.retryable) {
     const retry = el('button', { type: 'button', class: 'retry', 'data-key': 'retry-frame', 'aria-label': 'Retry ' + providerName(card.name) }, el('span', { text: 'Retry' }));
-    retry.addEventListener('click', () => post('retry/' + [run.id, card.name].map(encodeURIComponent).join('/'), retry, frame.note,
-      'The gallery server did not answer. The retry may have started; if it did, this frame shows it.'));
+    retry.addEventListener('click', () => post('retry/' + [run.id, card.name].map(encodeURIComponent).join('/'), retry, frameSource(run, card.name),
+      'The gallery server did not answer. The retry may have started; if it did, its frame shows it.'));
     foot.append(retry);
   }
   if (error.full) {
@@ -516,16 +524,15 @@ function printParts(run, card) {
 
 function frameNode(run, card, entry) {
   const plate = el('div', { class: 'plate' });
-  const note = el('p', { class: 'note', 'aria-live': 'polite' });
   const node = el('li', { class: 'frame', 'data-state': card.state });
-  const frame = { node, plate, note, entry };
+  const frame = { node, plate, entry };
   const state = frameState(run, card);
   plate.append(...state.plate(run, card, frame));
   const caption = el('p', { class: 'caption' },
     el('span', { class: 'provider' }, providerMark(card.name), providerName(card.name)),
     state.secs(run, card, entry),
     card.model ? el('span', { class: 'model', text: card.model }) : null);
-  node.append(plate, caption, note);
+  node.append(plate, caption);
   return node;
 }
 
@@ -584,14 +591,13 @@ function headNode(run) {
     line.append(copy);
   }
   if (run.retry && run.retry.length) {
-    const note = el('span', { class: 'note', 'aria-live': 'polite' });
     const left = run.retry_seconds && run.retry_ends_ms
       ? el('span', { class: 'left', 'data-ends': String(run.retry_ends_ms), text: timeLeft(run.retry_ends_ms) })
       : null;
     const button = el('button', { type: 'button', class: 'retry', 'data-key': 'retry', 'aria-label': 'Retry failed: ' + run.retry.map(providerName).join(', ') },
       el('span', { text: 'Retry failed' }), left);
-    button.addEventListener('click', () => post('retry/' + encodeURIComponent(run.id), button, note));
-    line.append(el('span', { class: 'offer' }, button, note));
+    button.addEventListener('click', () => post('retry/' + encodeURIComponent(run.id), button, { key: 'run:' + run.id, about: runLabel(run) }));
+    line.append(el('span', { class: 'offer' }, button));
   }
   if (run.status !== 'live') {
     const trash = el('button', { type: 'button', class: 'trash', 'data-key': 'delete', 'aria-label': 'Delete this run and its images', title: 'Delete run' }, icon('trash'));
@@ -631,12 +637,15 @@ function showPrompt(entry) {
   if (prompt) prompt.setAttribute('aria-expanded', String(entry.promptOpen));
 }
 
+// Every copy, of a prompt or of an image, reports in the one copy toast, so the newest says what the
+// clipboard holds.
 async function copyPrompt(entry) {
+  const about = runLabel(entry.run);
   try {
     await navigator.clipboard.writeText(entry.run.prompt);
-    noteUnderLine(entry, 'Copied the prompt.', COPY_NOTE_MS);
+    toast('copy', 'Copied the prompt.', { about, lasts: COPY_TOAST_MS });
   } catch (error) {
-    noteUnderLine(entry, 'Could not copy the prompt: ' + error.message, COPY_NOTE_MS);
+    toast('copy', 'Could not copy the prompt: ' + error.message, { about, error: true });
   }
 }
 
@@ -717,7 +726,6 @@ function openEditor(entry) {
   const chips = PROVIDERS.map(([key, name]) => el('button', { type: 'button', class: 'chip', 'data-provider': key, 'aria-pressed': String(own.has(key)), text: name }));
   const cancel = el('button', { type: 'button', class: 'cancel', text: 'Cancel' });
   const send = el('button', { type: 'button', class: 'send' }, el('span', { text: 'Resend' }), el('kbd', { 'aria-hidden': 'true', text: RESEND_KEYS }));
-  const error = el('p', { class: 'editor-error', 'aria-live': 'polite' });
   const ratios = run.aspect_ratio && !ASPECT_RATIOS.includes(run.aspect_ratio) ? [run.aspect_ratio, ...ASPECT_RATIOS] : ASPECT_RATIOS;
   const aspectRatio = shapeSelect('editor-ratio-' + run.id, ratios, run.aspect_ratio);
   const size = shapeSelect('editor-size-' + run.id, SIZE_TIERS, run.size);
@@ -727,9 +735,8 @@ function openEditor(entry) {
       el('label', { for: aspectRatio.id, text: 'Aspect ratio' }), aspectRatio,
       el('label', { for: size.id, text: 'Size' }), size),
     el('div', { class: 'editor-bar' }, el('span', { class: 'chips', role: 'group', 'aria-label': 'Providers' }, ...chips), cancel, send),
-    el('p', { class: 'editor-note', text: 'Starts a new run in ' + (run.session || run.cwd) + '. Claude won\u2019t see its results.' }),
-    error);
-  const editor = { node, prompt, aspectRatio, size, chips, cancel, send, error, busy: false };
+    el('p', { class: 'editor-note', text: 'Starts a new run in ' + (run.session || run.cwd) + '. Claude won\u2019t see its results.' }));
+  const editor = { node, prompt, aspectRatio, size, chips, cancel, send, busy: false };
   for (const chip of chips) {
     chip.addEventListener('click', () => {
       chip.setAttribute('aria-pressed', String(chip.getAttribute('aria-pressed') !== 'true'));
@@ -794,6 +801,7 @@ function showEditing(entry) {
 }
 
 function closeEditor(entry) {
+  dismissToast('editor:' + entry.run.id);
   entry.editor.node.remove();
   entry.editor = null;
   showEditing(entry);
@@ -810,15 +818,15 @@ function readyToSend(editor) {
 
 // Sends the edited prompt, the chosen aspect ratio and size tier, and the chosen providers. The server answers once the new run has started,
 // which the next snapshot shows at the top; the editor closes then. When run-all.sh is still starting
-// as the server stops waiting, the editor closes too and a note under the run's line says the resend
-// started. Otherwise it stays open with the server's reason, so nothing is resent without the page
-// saying what became of it.
+// as the server stops waiting, the editor closes too and a toast says the resend started. Otherwise it
+// stays open, with the server's reason in an error toast until it closes, so nothing is resent without
+// the page saying what became of it.
 async function resend(entry) {
   const editor = entry.editor;
   const providers = editor.chips.filter(chip => chip.getAttribute('aria-pressed') === 'true').map(chip => chip.dataset.provider);
   editor.busy = true;
   editor.send.setAttribute('aria-busy', 'true');
-  editor.error.textContent = '';
+  dismissToast('editor:' + entry.run.id);
   readyToSend(editor);
   let failure = null;
   let pending = false;
@@ -839,27 +847,106 @@ async function resend(entry) {
   if (entry.editor !== editor) return;
   if (failure === null) {
     closeEditor(entry);
-    if (pending) noteResendStarted(entry);
+    if (pending) toast('resend:' + entry.run.id, 'The resend started and will appear in the gallery.', { about: runLabel(entry.run), lasts: RESEND_TOAST_MS });
     return;
   }
-  editor.error.textContent = failure;
+  toast('editor:' + entry.run.id, failure, { about: runLabel(entry.run), error: true });
   readyToSend(editor);
   // Resend was disabled while the request was out, which drops the focus it had; it goes back to the
   // prompt, so Escape and another try work from the keyboard.
   if (document.activeElement === document.body) editor.prompt.focus();
 }
 
-function noteResendStarted(entry) {
-  noteUnderLine(entry, 'The resend started and will appear in the gallery.', RESEND_NOTE_MS);
+// ── Toasts ───────────────────────────────────────────────────────
+
+// key -> { node, text, about, error, lasts, timer }, oldest first. A source shows one toast under its
+// own key: the connection, the server's version, a copy, a run ('run:', 'resend:' and 'editor:' and
+// its id) or a frame ('frame:' and its run's id and provider).
+const toasts = new Map();
+
+// A run as a toast names it: its prompt cut short, or its project when it has none.
+function runLabel(run) {
+  if (!run.prompt) return run.session || run.id;
+  const chars = [...run.prompt.replace(/\s+/g, ' ').trim()];
+  return '\u201c' + (chars.length > RUN_LABEL_CHARS ? chars.slice(0, RUN_LABEL_CHARS).join('').trimEnd() + '\u2026' : chars.join('')) + '\u201d';
 }
 
-// A note under the run's line for ms, beside its head rather than in it, so a snapshot that redraws the
-// head keeps it. The text goes in once the empty status node is in place, so a screen reader announces it.
-function noteUnderLine(entry, text, ms) {
-  const note = el('p', { class: 'editor-note', role: 'status' });
-  entry.head.after(note);
-  setTimeout(() => { note.textContent = text; }, 100);
-  setTimeout(() => note.remove(), ms);
+// A frame as the source of a toast: its key, and its provider and run to name it by.
+function frameSource(run, name) {
+  return { key: 'frame:' + run.id + '/' + name, about: providerName(name) + ' \u00b7 ' + runLabel(run) };
+}
+
+// Shows text in a toast, in place of the one key showed before. about names the run or frame it
+// concerns, if any. An error goes in the alert list, anything else in the status list, which a screen
+// reader reads politely. lasts is how long it shows: a number of ms, after which it fades;
+// 'until closed', with a button that closes it; or 'until replaced', with no button, for a state
+// only its source can end. The same text again shows nothing new; a timed toast starts its time over.
+function toast(key, text, { about = '', error = false, lasts = 'until closed' } = {}) {
+  const old = toasts.get(key);
+  if (old && old.text === text && old.about === about && old.error === error && old.lasts === lasts) {
+    restartToastTimer(key, old);
+    return;
+  }
+  const node = el('div', { class: error ? 'toast slab error' : 'toast slab' },
+    el('div', { class: 'toast-words' },
+      about ? el('span', { class: 'toast-about', text: about }) : null,
+      el('span', { class: 'toast-text', text })));
+  if (lasts === 'until closed') {
+    const close = el('button', { type: 'button', class: 'act toast-close', 'aria-label': 'Dismiss' }, icon('x'));
+    close.addEventListener('click', () => dismissToast(key));
+    node.append(close);
+  }
+  const shown = { node, text, about, error, lasts, timer: 0 };
+  if (old && old.error === error) {
+    // In place, without coming in again; the focus stays on its button, when it had it.
+    clearTimeout(old.timer);
+    const focused = old.node.contains(document.activeElement);
+    old.node.replaceWith(node);
+    node.classList.add('shown');
+    if (focused) focusAfterToast(node);
+  } else {
+    const focused = old && old.node.contains(document.activeElement);
+    if (old) dismissToast(key);
+    (error ? toastErrors : toastNews).append(node);
+    requestAnimationFrame(() => requestAnimationFrame(() => node.classList.add('shown')));
+    if (focused) focusAfterToast(node);
+  }
+  toasts.delete(key);
+  toasts.set(key, shown);
+  restartToastTimer(key, shown);
+  for (const oldest of toasts.keys()) {
+    if (toasts.size <= TOASTS_MOST) break;
+    dismissToast(oldest);
+  }
+}
+
+function restartToastTimer(key, shown) {
+  if (typeof shown.lasts !== 'number') return;
+  clearTimeout(shown.timer);
+  shown.timer = setTimeout(() => dismissToast(key), shown.lasts);
+}
+
+// Fades out the toast key shows, if any. The focus, when it was on the toast's button, goes back to
+// what the toast shows over.
+function dismissToast(key) {
+  const shown = toasts.get(key);
+  if (!shown) return;
+  toasts.delete(key);
+  clearTimeout(shown.timer);
+  const focused = shown.node.contains(document.activeElement);
+  shown.node.classList.remove('shown');
+  setTimeout(() => shown.node.remove(), reducedMotion.matches ? 0 : TOAST_MS);
+  if (focused) focusAfterToast(null);
+}
+
+// Where the focus goes when the toast it was on is replaced or closed: to the new toast's button,
+// else to the open dialog, the open loupe or the runs.
+function focusAfterToast(node) {
+  const close = node && node.querySelector('button');
+  if (close) close.focus();
+  else if (confirmDialog.open) confirmCancel.focus();
+  else if (!loupe.hidden) loupe.focus();
+  else document.getElementById('strips').focus({ preventScroll: true });
 }
 
 // ── Sessions ─────────────────────────────────────────────────────
@@ -1224,6 +1311,7 @@ function showConfirm(title, body, items, verb) {
   confirmDelete.disabled = false;
   confirmCancel.disabled = false;
   confirmCancel.textContent = 'Cancel';
+  confirmDialog.append(toastRegion);
   confirmDialog.showModal();
   confirmCancel.focus();
 }
@@ -1363,7 +1451,7 @@ function render(snapshot) {
 
 // ── Loupe ────────────────────────────────────────────────────────
 
-const loupeReveal = revealButton(() => loupeImage.getAttribute('src'), loupeNote);
+const loupeReveal = revealButton(() => loupeImage.getAttribute('src'), () => frameSource(strips.get(loupeAt.runId).run, loupeAt.name));
 const loupeFull = fullSizeLink('');
 const loupeClose = el('button', { type: 'button', class: 'act', 'aria-label': 'Close', 'data-key': 'close' }, icon('x'));
 loupeClose.addEventListener('click', closeLoupe);
@@ -1373,8 +1461,6 @@ const loupeGray = el('button', { type: 'button', class: 'act', 'aria-label': 'Gr
 loupeGray.addEventListener('click', toggleGray);
 const loupeFlip = el('button', { type: 'button', class: 'act', 'aria-label': 'Flip horizontally', 'aria-pressed': 'false', title: 'Flip horizontally (H)', 'data-key': 'flip' }, icon('flip-horizontal'));
 loupeFlip.addEventListener('click', toggleFlip);
-// The note in the colour of an error again once the reveal button may write one into it.
-loupeReveal.addEventListener('click', () => loupeNote.classList.remove('said'));
 document.getElementById('loupe-actions').append(loupeCopy, loupeGray, loupeFlip, loupeReveal, loupeFull, loupeClose);
 
 function framesWithImages(entry) {
@@ -1390,8 +1476,6 @@ function showInLoupe() {
   loupeImage.alt = providerName(card.name) + ' image for: ' + run.prompt;
   loupeFull.href = url;
   loupePrint.replaceChildren(...printParts(run, card));
-  loupeNote.textContent = '';
-  loupeNote.classList.remove('said');
   loupePrompt.textContent = run.prompt;
   loupeZoom = { scale: 1, x: 0, y: 0 };
   showLoupeView();
@@ -1451,15 +1535,17 @@ function stepStrips(direction) {
 // browser may refuse a write that starts after the gesture.
 function copyLoupeImage() {
   const url = loupeImage.getAttribute('src');
+  const about = frameSource(strips.get(loupeAt.runId).run, loupeAt.name).about;
+  const failed = text => toast('copy', text, { about, error: true });
   if (!navigator.clipboard || !navigator.clipboard.write || typeof ClipboardItem === 'undefined') {
-    noteInLoupe(url, 'This browser cannot copy images.', false);
+    failed('This browser cannot copy images.');
     return;
   }
   navigator.clipboard.write([new ClipboardItem({ 'image/png': pngOf(url) })]).then(
-    () => noteInLoupe(url, 'Copied', true),
-    error => noteInLoupe(url, error.name === 'NotAllowedError'
+    () => toast('copy', 'Copied the image.', { about, lasts: COPY_TOAST_MS }),
+    error => failed(error.name === 'NotAllowedError'
       ? 'The browser did not allow copying the image.'
-      : 'Could not copy the image: ' + error.message, false));
+      : 'Could not copy the image: ' + error.message));
 }
 
 async function pngOf(url) {
@@ -1473,17 +1559,6 @@ async function pngOf(url) {
   bitmap.close();
   return new Promise((resolve, reject) => canvas.toBlob(
     png => (png ? resolve(png) : reject(new Error('the browser could not encode it as PNG'))), 'image/png'));
-}
-
-// A note under the loupe's image about the image at url, for COPY_NOTE_MS, unless the loupe has
-// moved on from that image by the time it comes; said marks one that reports no error.
-function noteInLoupe(url, text, said) {
-  if (loupe.hidden || loupeImage.getAttribute('src') !== url) return;
-  loupeNote.textContent = text;
-  loupeNote.classList.toggle('said', said);
-  setTimeout(() => {
-    if (loupeNote.textContent === text) loupeNote.textContent = '';
-  }, COPY_NOTE_MS);
 }
 
 // ── Loupe view: zoom, pan, grayscale, flip ──
@@ -1630,14 +1705,15 @@ document.addEventListener('dragstart', event => {
 }, { capture: true });
 
 // The image is laid out again when it loads, and when the stage changes size: with the window, and
-// with the caption under it, which a note under the image makes a line taller.
+// with the caption under it, whose prompt takes up to a few lines.
 loupeImage.addEventListener('load', showLoupeView);
 new ResizeObserver(() => {
   if (!loupe.hidden) showLoupeView();
 }).observe(loupeStage);
 
+// The toasts' buttons are stops too, since a toast shows over the loupe.
 function trapFocus(event) {
-  const stops = [...loupe.querySelectorAll('button, a[href]')];
+  const stops = [...loupe.querySelectorAll('button, a[href]'), ...toastRegion.querySelectorAll('button')];
   const at = stops.indexOf(document.activeElement);
   const next = event.shiftKey ? (at <= 0 ? stops.length - 1 : at - 1) : (at + 1) % stops.length;
   stops[next].focus();
@@ -1670,11 +1746,12 @@ const LOUPE_PAN_KEYS = {
   ArrowDown: () => panLoupe(0, 1),
 };
 
-loupe.addEventListener('keydown', event => {
-  // Cmd+C (Ctrl+C off macOS) copies the image, or the text selected in the loupe when there is some.
+// The loupe's keys work from a toast's button too, while a toast shows over the loupe.
+function loupeKey(event) {
+  // Cmd+C (Ctrl+C off macOS) copies the image, or the text selected in the loupe or a toast when there is some.
   if (event.key.toLowerCase() === 'c' && (ON_MAC ? event.metaKey : event.ctrlKey) && !event.altKey && !event.shiftKey) {
     const selection = getSelection();
-    if (!selection.isCollapsed && loupe.contains(selection.anchorNode)) return;
+    if (!selection.isCollapsed && (loupe.contains(selection.anchorNode) || toastRegion.contains(selection.anchorNode))) return;
     event.preventDefault();
     copyLoupeImage();
     return;
@@ -1684,6 +1761,11 @@ loupe.addEventListener('keydown', event => {
   if (!action) return;
   event.preventDefault();
   action(event);
+}
+
+loupe.addEventListener('keydown', loupeKey);
+toastRegion.addEventListener('keydown', event => {
+  if (!loupe.hidden) loupeKey(event);
 });
 
 loupe.addEventListener('click', event => {
@@ -1700,7 +1782,12 @@ confirmCancel.addEventListener('click', () => confirmDialog.close());
 confirmDialog.addEventListener('cancel', event => {
   if (deleting && deleting.busy) event.preventDefault();
 });
-confirmDialog.addEventListener('close', () => { deleting = null; });
+// The toasts move into the dialog while it is open: the rest of the page is inert then, under the
+// dialog's backdrop.
+confirmDialog.addEventListener('close', () => {
+  deleting = null;
+  document.body.append(toastRegion);
+});
 
 fresh.addEventListener('click', () => {
   window.scrollTo(0, 0);
@@ -1745,10 +1832,11 @@ function outlivedServer(snapshot) {
   if (snapshot.version === undefined) return false;
   if (snapshot.version === PAGE_VERSION) {
     forgetReload();
+    dismissToast('version');
     return false;
   }
   if (reloadOnce(snapshot.version)) location.reload();
-  else connection.textContent = 'The gallery server is now version ' + snapshot.version + ': reload the page';
+  else toast('version', 'The gallery server is now version ' + snapshot.version + ': reload the page', { error: true, lasts: 'until replaced' });
   return true;
 }
 
@@ -1773,19 +1861,33 @@ function forgetReload() {
   }
 }
 
+// What the connection toast last said, null until the first open or drop. The first open says
+// nothing; a drop shows until the next open, which says Live and fades. Each state shows once, so a
+// toast closed while reconnecting stays closed until the state changes.
+let connectionSaid = null;
+
+function sayConnection(text, options) {
+  if (text === connectionSaid) return;
+  connectionSaid = text;
+  toast('connection', text, options);
+}
+
 function connect() {
   const source = new EventSource('events');
-  source.onopen = () => { connection.textContent = 'Live'; };
+  source.onopen = () => {
+    if (connectionSaid === null) connectionSaid = 'Live';
+    else sayConnection('Live', { lasts: LIVE_TOAST_MS });
+  };
   source.onmessage = event => {
     const snapshot = JSON.parse(event.data);
     if (!outlivedServer(snapshot)) render(snapshot);
   };
   source.onerror = () => {
     if (source.readyState === EventSource.CLOSED) {
-      connection.textContent = 'Turned away: open the address the image tool printed';
+      sayConnection('Turned away: open the address the image tool printed', { error: true });
       setTimeout(connect, 5000);
     } else {
-      connection.textContent = 'Reconnecting';
+      sayConnection('Reconnecting\u2026');
     }
   };
 }

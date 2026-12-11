@@ -206,7 +206,7 @@ body {
 .canvas { min-width: 0; padding: 26px 40px 80px; }
 .canvas:focus { outline: none; }
 
-/* Where you are, how many runs it holds, and whether the page is live. */
+/* Where you are, how many runs it holds, the buttons that act on them and the Image size slider. */
 .top {
   display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
   min-height: 28px; margin: 0 0 22px;
@@ -305,15 +305,6 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-.note {
-  margin: 4px 0 0;
-  font: 11px/1.4 var(--mono);
-  color: var(--fail);
-  overflow-wrap: anywhere;
-}
-.note:empty { display: none; }
-.offer .note { margin: 0; }
-
 /* The run's delete button, last on its line; a run at work has none. */
 .trash {
   display: grid; place-items: center;
@@ -392,8 +383,6 @@ body {
 .send kbd { font: inherit; font-weight: 500; opacity: .75; }
 .send:disabled, .editor-bar .cancel:disabled { opacity: .5; }
 .editor-note { margin: 8px 0 0; font-size: 12px; color: var(--ink-3); }
-.editor-error { margin: 6px 0 0; font: 12px/1.4 var(--mono); color: var(--fail); overflow-wrap: anywhere; white-space: pre-wrap; }
-.editor-error:empty { display: none; }
 
 /* What a delete will remove, every image file by its path, asked before anything goes; then, when
    not everything went, what stayed and why. */
@@ -713,8 +702,6 @@ body {
 }
 .print .provider { color: var(--ink); }
 .print > :not(.sr) ~ :not(.sr)::before { content: "\00b7"; margin-right: 6px; color: var(--ink-3); }
-/* A note that reports no error, as Copied does. */
-.loupe .note.said { color: var(--ink-2); }
 .loupe-prompt {
   margin: 8px 0 0;
   max-height: 72px;
@@ -733,7 +720,53 @@ body {
   gap: 2px;
 }
 
-/* ── Motion: the image developing, the loupe, the wait rule ── */
+/* ── Toasts ────────────────────────────────────────────────────── */
+
+/* What the page reports, stacked in the window's bottom right corner, which the loupe's caption
+   leaves free in a wide window. They show above the loupe, and app.js moves them into the delete
+   dialog while it is open, so they show over its backdrop too. Errors stack over the rest. The stack
+   takes no clicks; its toasts do. */
+.toasts {
+  position: fixed;
+  right: calc(16px + env(safe-area-inset-right));
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  z-index: 60;
+  width: min(380px, calc(100vw - 32px));
+  pointer-events: none;
+  font-size: 13px; line-height: 1.4;
+  color: var(--ink);
+}
+.toast-list { display: flex; flex-direction: column; gap: 8px; }
+.toast-list:not(:empty) + .toast-list:not(:empty) { margin-top: 8px; }
+.toast {
+  display: flex; align-items: flex-start; gap: 8px;
+  padding: 10px 8px 10px 14px;
+  border-radius: 10px;
+  pointer-events: auto;
+  opacity: 0;
+  transform: translateY(8px);
+}
+.toast.shown { opacity: 1; transform: none; }
+.toast-words { flex: 1; min-width: 0; padding: 2px 0; }
+/* The run or frame a toast concerns, on one line. */
+.toast-about {
+  display: block; margin-bottom: 2px;
+  font-size: 12px; color: var(--ink-2);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+/* An error can hold a script's last lines of output: kept as written, scrolling past a few lines, and
+   selectable to copy. */
+.toast-text { display: block; overflow-wrap: anywhere; }
+.toast.error .toast-text {
+  max-height: 160px; overflow-y: auto;
+  font: 12px/1.4 var(--mono); color: var(--fail);
+  white-space: pre-wrap;
+  -webkit-user-select: text; user-select: text;
+  cursor: text;
+}
+.toast-close { flex: none; }
+
+/* ── Motion: the image developing, the loupe, the wait rule, the toasts ── */
 
 @media (prefers-reduced-motion: no-preference) {
   .view img { transition: opacity 140ms linear; }
@@ -744,6 +777,7 @@ body {
   }
   .loupe { transition: opacity 200ms var(--ease-power2); }
   .loupe-frame { transition: transform 200ms var(--ease-power2); }
+  .toast { transition: opacity 160ms var(--ease-power2), transform 160ms var(--ease-power2); }
 }
 @media (prefers-reduced-motion: reduce) {
   .actions { transition: none; }

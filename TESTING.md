@@ -385,7 +385,7 @@ wait
 **Expected:**
 
 - Step 2 opens the whole prompt in place and cuts it back to two lines, by mouse and by keyboard; a screen reader reads the prompt as a button, expanded or collapsed
-- After step 3 a note under the run's line reads `Copied the prompt.` for a few seconds, and the paste is the whole prompt
+- After step 3 a toast at the window's bottom right names the run by the start of its prompt, reads `Copied the prompt.` and fades after 4 seconds, and the paste is the whole prompt
 - After step 4 the editor shows the prompt from its first line, grown to fit it up to 16 lines, scrolling past that, and grows or shrinks as you type
 
 **Edit prompt and Resend:**
@@ -398,8 +398,8 @@ wait
 **Expected:**
 
 - After step 3 the editor closes and a new run of the same project shows at the top with the edited prompt and only the chosen provider. Its image is in the first run's image folder as `image-<YYYYMMDD-HHMMSS>-<provider>.png`, and `stat -f %Lp <file>` (`stat -c %a <file>` on Linux) prints `600`. Claude gets no result from the resend. The new run's `meta.json` holds `"aspect_ratio": "16:9"` and `"size": "2K"` under `arguments`
-- When the resent run has not started within 15 seconds, the editor closes and a note under the run's line reads `The resend started and will appear in the gallery.` for 10 seconds; the run shows once it starts
-- Step 4 starts nothing: the editor stays open and shows `run <id>'s image folder <path> is gone`
+- When the resent run has not started within 15 seconds, the editor closes and a toast naming the run reads `The resend started and will appear in the gallery.` and fades after 10 seconds; the run shows once it starts
+- Step 4 starts nothing: the editor stays open, and an error toast naming the run reads `run <id>'s image folder <path> is gone`. It stays until you close it, click **Resend** again or close the editor
 
 **Retry a failed frame:**
 
@@ -411,8 +411,8 @@ wait
 
 **Expected:**
 
-- Step 3 starts nothing: a note under the frame reads `<output base>-xai.png already exists, and nothing is overwritten`
-- After step 4 the frame shows Generating, then the image, in the same run, and `<output base>-xai.png` exists with mode `600`. The second click either finds no button or shows a note under the frame that the run is still generating, and `resend-logs/` gains one log, not two
+- Step 3 starts nothing: an error toast reads `xAI · “a paper boat”` over `<output base>-xai.png already exists, and nothing is overwritten`, and stays until you close it or click **Retry** again
+- After step 4 the frame shows Generating, then the image, in the same run, and `<output base>-xai.png` exists with mode `600`. The second click either finds no button or shows an error toast, naming the frame, that the run is still generating and that stays until you close it, and `resend-logs/` gains one log, not two
 - Step 5's dialog lists `<output base>-xai.png` with the run's other images, and **Delete** deletes it
 - A run whose process died while a provider was generating, a run still working, and a run from a single provider script show no **Retry** on their failed frames
 
@@ -426,8 +426,28 @@ wait
 **Expected:**
 
 - After step 1 the page reloads once, by itself, and shows the runs as before
-- After step 3 the page does not reload: its top line reads `The gallery server is now version 9999.1.2: reload the page`, and the runs stay as they were
+- After step 3 the page does not reload: a toast with no close button reads `The gallery server is now version 9999.1.2: reload the page` and stays until you reload, and the runs stay as they were
 - After step 4 the run starts a server of the plugin's own version, and the page reloads once and shows the run
+
+**Toasts:**
+
+1. Open the page while the gallery server runs, with runs on it, and reload it
+2. Stop the server (`LC_ALL=C pkill -f 'gallery-server.py serve'`) and wait 10 seconds. Close the toast at the bottom right, wait 10 seconds more, then start a run from Claude Code
+3. Stop the server again. Click one frame's reveal button twice, then the reveal buttons of three other frames. Then click a finished run's trash button
+4. Cancel the dialog, open the loupe, press Tab until the focus reaches a toast's close button, press Enter, then press Esc
+5. Click **Light**, then **Dark**, and look at the toasts each time
+6. Turn on System Settings > Accessibility > Display > Reduce motion, start the server with a run, and click **Copy prompt**
+7. With VoiceOver on, click **Copy prompt**, then stop the server and click a reveal button
+
+**Expected:**
+
+- After step 1 no toast shows, and the top line has no word for the connection
+- In step 2 a toast reads `Reconnecting…` and stays; once closed it does not come back while the page keeps trying. When the run starts the server again, a toast reads `Live` and fades after 3 seconds, and the run shows
+- In step 3 each frame's toast names its provider and the start of its run's prompt over `Could not reach the gallery server.` in red. The second click on the first frame leaves one toast for that frame, not two. At most four toasts show, the oldest going first, and each stays until closed. With the delete dialog open, the toasts show above its dimmed backdrop, not dimmed themselves, and their close buttons work
+- In step 4 Tab reaches the toasts' close buttons and cycles back into the loupe; Enter closes that toast and the focus goes back to the loupe, and Esc closes the loupe
+- In step 5 the toasts follow the theme, their text readable in both
+- In step 6 the toast shows and goes at once, without sliding or fading
+- In step 7 VoiceOver reads `Copied the prompt.` once it finishes what it is reading, and the error at once
 
 **Layout:**
 
@@ -499,12 +519,12 @@ wait
 - Left and Right move across the run's providers that have an image; Up and Down move to the nearest run above or below with an image, the same provider's when it has one
 - R reveals the file in Finder (its folder on Linux), and Tab keeps the focus inside the loupe
 - Esc and a click outside the image each close it
-- After step 4, each time a note under the image reads `Copied` in grey for a few seconds, and Preview opens a new document with the image at its own pixel size. Nothing else goes on the clipboard: pasting into a text editor pastes nothing
+- After step 4, each time a toast names the image's provider and run, reads `Copied the image.` and fades after 4 seconds, and Preview opens a new document with the image at its own pixel size. Nothing else goes on the clipboard: pasting into a text editor pastes nothing
 - After step 5 Preview shows the JPEG or WebP image too
 - After step 6 the paste is the selected words, and the clipboard holds no image
-- In a browser that refuses the clipboard (Safari with the page in the background, or a denied clipboard permission), the note reads `The browser did not allow copying the image.` in red
+- In a browser that refuses the clipboard (Safari with the page in the background, or a denied clipboard permission), an error toast reads `The browser did not allow copying the image.` in red and stays until you close it or copy again
 - In step 7 the image grows and shrinks around the detail under the pointer, which stays under it; the page behind neither scrolls nor zooms. Zooming out stops at the fitted size, or at the actual size when that is smaller, and zooming in stops at 8 times the actual size. The caption and the loupe's buttons stay in view, and the zoomed image never covers them
-- In step 8, in the screenshot the image is as many pixels wide as the file (`sips -g pixelWidth <file>`). 0 and F fit the whole image again. While zoomed in, the pointer is a hand, a drag moves the image without leaving a gap at an edge the image overflows, and the loupe stays open when you let go; no ghost copy of the image follows the pointer. When the `Copied` note shows, the image's bottom edge stays on the room above the caption, with no gap and not under the caption
+- In step 8, in the screenshot the image is as many pixels wide as the file (`sips -g pixelWidth <file>`). 0 and F fit the whole image again. While zoomed in, the pointer is a hand, a drag moves the image without leaving a gap at an edge the image overflows, and the loupe stays open when you let go; no ghost copy of the image follows the pointer. The `Copied the image.` toast leaves the image and the caption where they were
 - In step 9 each Shift and arrow key moves the view a tenth of the loupe that way, Shift+Right showing more of the image's right side, and stops at the image's edge with no gap. Right alone moves to the next provider's image, opened fitted. Fitted, Shift and Left do nothing
 - In step 10, G turns the image gray and H mirrors it, and the **Grayscale** and **Flip horizontally** buttons show filled while on; a screen reader reads each as a toggle button, selected or not. Right and Left keep both on, and each image opens fitted. After Esc and reopening, both are off
 - In step 11 the zoom changes at once, as it does with Reduce motion off
