@@ -1,8 +1,8 @@
 /* The image gallery as a reference board: the rail of projects on the left; in the middle a wall,
    where every frame of every run flows in one set of justified rows, each image at its own shape and
    every row filled edge to edge, newest first, a run marked only by a slim spine at the left of its
-   first frame (its state, time and first words); on the right the inspector, with the selected frame
-   large, its prompt, facts and actions. Light and dark come from one set of tokens: light-dark() picks
+   first frame (its state, time and first words), and a filmstrip of every run along its foot; on the
+   right the inspector, with the selected frame large, its prompt, facts and actions. Light and dark come from one set of tokens: light-dark() picks
    a value by the color-scheme, which follows the system under Auto and is fixed by the rail's Light
    and Dark. */
 :root {
@@ -210,7 +210,9 @@ body {
 
 /* ── Runs ──────────────────────────────────────────────────────── */
 
-.canvas { min-width: 0; padding: 14px 16px 64px; }
+/* The wall's column. Its foot keeps the room a docked inspector covers, so the filmstrip, standing
+   over that inspector, ends level with the last row. */
+.canvas { min-width: 0; padding: 14px 16px var(--dock); }
 .canvas:focus { outline: none; }
 
 /* Where you are, how many runs it holds, the buttons that act on them and the Image size slider. */
@@ -264,6 +266,7 @@ body {
   align-items: flex-start;
   gap: var(--gap);
 }
+.strips { margin-bottom: 24px; }
 .strips.small-frames { --gap: 4px; }
 .strips::after { content: ""; flex: 100000 1 0px; }
 .strip, .strip > article, .frames { display: contents; }
@@ -628,6 +631,70 @@ body {
   cursor: default;
 }
 
+/* ── Filmstrip ─────────────────────────────────────────────────── */
+
+/* Every run in view, newest first, along the foot of the wall and standing there as the wall scrolls:
+   a button per run holding a small thumbnail per frame over the run's state and when it started. The
+   current run's button is outlined in the text's color; the focus draws the usual ring, which the
+   list's padding keeps inside the strip. It stands over a docked inspector in a narrower window. */
+.film {
+  --thumb: 40px;
+  position: sticky;
+  bottom: var(--dock);
+  z-index: 5;
+  margin: 0 -16px;
+  padding: 6px 12px calc(8px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--rule);
+  background: var(--canvas);
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+}
+.film-list { list-style: none; margin: 0; padding: 4px; display: flex; gap: 6px; width: max-content; }
+.film-pick {
+  display: flex; flex-direction: column; gap: 5px;
+  padding: 5px;
+  border: 2px solid transparent; border-radius: 9px;
+  background: none; color: var(--ink-3);
+  font: inherit; font-size: 11.5px; line-height: 16px; text-align: left;
+  cursor: default;
+  touch-action: manipulation;
+}
+.film-pick:hover { background: color-mix(in srgb, var(--matte) 55%, transparent); color: var(--ink-2); }
+.film-pick[aria-current="true"] { border-color: var(--ink); background: var(--raise); color: var(--ink); }
+.film-thumbs { display: flex; gap: 3px; }
+.thumb {
+  width: var(--thumb);
+  height: var(--thumb);
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  background: var(--matte);
+  color: var(--ink-3);
+  overflow: hidden;
+}
+.thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* A frame without an image: a dot while it works (a ring while it retries), a cross when it failed,
+   hatching when it stopped, a dash when its image is gone or cannot be shown, the matte alone when
+   it was deleted. The run's state word under them says the same in words. */
+.thumb[data-state="waiting"]::after,
+.thumb[data-state="querying"]::after,
+.thumb[data-state="retrying"]::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--signal); }
+.thumb[data-state="retrying"]::after { background: none; box-shadow: inset 0 0 0 2px var(--signal); }
+.thumb[data-state="error"] { color: var(--fail); }
+.thumb svg { width: 40%; height: 40%; max-width: 18px; max-height: 18px; }
+.thumb[data-state="interrupted"] { background: repeating-linear-gradient(135deg, var(--hatch) 0 5px, transparent 5px 10px), var(--matte); }
+.thumb.missing::after { content: ""; width: 30%; height: 2px; border-radius: 1px; background: currentColor; }
+.film-line { display: flex; align-items: center; gap: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.film-state { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
+.film-state:empty { display: none; }
+.film-state::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.film-state.working { color: var(--signal); }
+.film-state.done { color: var(--done); }
+.film-state.failed { color: var(--fail); }
+.film-state.stopped { color: var(--ink-3); }
+.film-state.stopped::before { border-radius: 1px; }
+
 /* ── Inspector ─────────────────────────────────────────────────── */
 
 /* The selected frame, on the right and as tall as the window, scrolling on its own: its preview, its
@@ -924,7 +991,6 @@ body > .toasts {
   .pane-title { min-height: 36px; margin-bottom: 10px; }
   .preview { max-height: 20vh; }
   .hints { display: none; }
-  .canvas { padding-bottom: calc(var(--dock) + 24px); }
 }
 
 @media (max-width: 720px) {
@@ -953,7 +1019,8 @@ body > .toasts {
   .provider-toggles { flex-direction: row; gap: 6px; overflow-x: auto; padding: 4px; margin: -4px; }
   .provider-toggles > li { flex: none; }
   .provider-toggle { width: auto; grid-template-columns: auto auto auto; gap: 6px; padding: 3px 10px; background: var(--matte); }
-  .canvas { padding: 12px 10px calc(var(--dock) + 24px); }
+  .canvas { padding: 12px 10px var(--dock); }
+  .film { display: none; }
   .inspector { left: 0; }
   .fresh { left: 50%; }
   .loupe { padding: 44px 12px 12px; }

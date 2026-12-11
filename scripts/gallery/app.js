@@ -1,8 +1,9 @@
 'use strict';
 
 // The gallery as a wall: every frame of every run, newest run first, in justified rows, each run
-// marked by a spine. A click selects a frame, which the inspector on the right shows large with its
-// prompt, facts and actions; a double-click, Enter or Space opens it in the loupe. Every value from a
+// marked by a spine, and every run again in a filmstrip along the foot. A click selects a frame,
+// which the inspector on the right shows large with its prompt, facts and actions; a double-click,
+// Enter or Space opens it in the loupe. Every value from a
 // run goes into the page as text (textContent) or as an attribute set through the DOM, never as
 // HTML. Strips are kept by run id and frames by provider name, so a snapshot rebuilds only the parts
 // that changed and an image already shown never reloads.
@@ -66,6 +67,9 @@ const toastRegion = document.getElementById('toasts');
 const toastErrors = document.getElementById('toast-errors');
 const toastNews = document.getElementById('toast-news');
 const inspectorEditor = document.getElementById('inspector-editor');
+const inspector = document.querySelector('.inspector');
+const film = document.getElementById('film');
+const filmList = document.getElementById('film-list');
 
 // The four providers run-all.sh can run, in the order a run's frames show in, with the names the
 // page shows. A frame of any other provider comes after them.
@@ -131,13 +135,15 @@ const TOASTS_MOST = 4;
 const RUN_LABEL_CHARS = 40;
 // The lines the editor's prompt grows to with its text before it scrolls.
 const EDITOR_ROWS = 16;
+// The room the filmstrip leaves beside the current run's item when it scrolls it into view.
+const FILM_MARGIN = 12;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const dayAndClock = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 // When a run started, in full, as the inspector gives it.
 const fullStamp = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
-// run id -> { run, node, headKey, spine, spineAt, slot, frameList, frames: Map(provider -> { key, node }), roundSeen, editor }
+// run id -> { run, node, headKey, spine, spineAt, slot, frameList, frames: Map(provider -> { key, node }), roundSeen, editor, film }
 const strips = new Map();
 // The selected frame, { runId, name }, or null when no frame is in view; name is null for a run that
 // has no frames, whose slot stands in for a frame. Kept by identity, never by node, since a snapshot
@@ -152,6 +158,8 @@ let inspectorTop = document.getElementById('inspector-top');
 let inspectorBottom = document.getElementById('inspector-bottom');
 // Each image's size in pixels, by its address, once the inspector's preview of it has loaded.
 const pixelSizes = new Map();
+// The run whose item the filmstrip last scrolled into view.
+let filmShows = null;
 let runs = [];
 let railKey = '';
 let unseen = 0;
@@ -622,9 +630,10 @@ function newStrip(run) {
   const slot = el('div', { class: 'run-slot', hidden: '' },
     el('button', { type: 'button', class: 'plate', 'data-key': 'pick', tabindex: '-1' }, el('span', { class: 'gone', text: 'No frames' })));
   const entry = { run, node, headKey: '', spine, spineAt: { left: 0, top: 0, height: 0 }, slot, frameList,
-    frames: new Map(), roundSeen: new Map(), editor: null };
+    frames: new Map(), roundSeen: new Map(), editor: null, film: newFilmItem(run) };
   node.append(el('article', { 'aria-label': runLabel(run) }, spine, slot, frameList));
-  spine.addEventListener('click', () => select(cellOf(leadOf(entry) || entry.slot)));
+  spine.addEventListener('click', () => selectRun(entry, {}));
+  entry.film.pick.addEventListener('click', () => selectRun(entry, { scroll: 'run', focus: 'film' }));
   updateStrip(entry, run);
   return entry;
 }
@@ -661,7 +670,88 @@ function updateStrip(entry, run) {
       entry.frames.delete(name);
     }
   }
+  updateFilmItem(entry);
 }
+
+// ── Filmstrip ────────────────────────────────────────────────────
+
+// A run's place in the filmstrip: one button that selects the run's first frame, holding a thumbnail
+// per frame over the run's state and when it started. Only the current run's button is a tab stop.
+function newFilmItem(run) {
+  const thumbs = el('span', { class: 'film-thumbs' });
+  const line = el('span', { class: 'film-line' });
+  const pick = el('button', { type: 'button', class: 'film-pick', tabindex: '-1', 'data-key': 'film' }, thumbs, line);
+  return { node: el('li', { class: 'film-run', 'data-id': run.id }, pick), pick, thumbs, line, key: '' };
+}
+
+// Redraws a run's filmstrip button when its state, its prompt or a frame's image changes. The button
+// is named by the run's prompt and state; its thumbnails are decoration.
+function updateFilmItem(entry) {
+  const run = entry.run;
+  const state = runState(run);
+  const cards = inProviderOrder(run.providers);
+  const key = JSON.stringify([state, run.prompt, run.session, run.started_at, cards.map(card => [card.name, card.state, card.image ? card.image.n : null, card.gone])]);
+  if (key === entry.film.key) return;
+  entry.film.key = key;
+  entry.film.pick.setAttribute('aria-label', runLabel(run) + ', ' + RUN_STATES[state].word);
+  entry.film.pick.title = run.prompt || run.session || run.id;
+  entry.film.thumbs.replaceChildren(...cards.map(card => filmThumb(run, card)));
+  const when = relative(run.started_at);
+  entry.film.line.replaceChildren(
+    el('span', { class: 'film-state ' + state, text: state === 'done' ? '' : RUN_STATES[state].word }),
+    when ? el('time', { class: 'when', datetime: run.started_at, text: when }) : null);
+}
+
+// A frame in the filmstrip: its image, cropped to the square, or a mark for a frame without one: a
+// dot while it works, a cross when it failed, hatching when it stopped and a dash when its image is
+// gone or cannot be shown. The image drags out as itself, as the wall's do (the dragstart handler).
+function filmThumb(run, card) {
+  const thumb = el('span', { class: 'thumb', 'data-provider': card.name, 'data-state': card.state });
+  thumb.hidden = !providerShown(card.name);
+  if (card.state === 'error') thumb.append(icon('x'));
+  if (card.state !== 'complete' || !card.image) return thumb;
+  if (card.gone || card.gone === null) {
+    thumb.classList.add('missing');
+    return thumb;
+  }
+  const image = el('img', { alt: '', loading: 'lazy', decoding: 'async' });
+  image.addEventListener('error', () => {
+    image.remove();
+    thumb.classList.add('missing');
+  }, { once: true });
+  image.src = imageUrl(run, card);
+  thumb.append(image);
+  return thumb;
+}
+
+// Scrolls the filmstrip across just far enough to show a run's item.
+function keepInFilm(entry) {
+  const box = entry.film.node.getBoundingClientRect();
+  const strip = film.getBoundingClientRect();
+  if (box.left < strip.left) film.scrollLeft -= strip.left - box.left + FILM_MARGIN;
+  else if (box.right > strip.right) film.scrollLeft += box.right - strip.right + FILM_MARGIN;
+}
+
+// The filmstrip's height, which the frames' scroll margin and the toasts keep clear of; none while it
+// is hidden.
+new ResizeObserver(() => document.documentElement.style.setProperty('--film-height', film.offsetHeight + 'px')).observe(film);
+
+// A mouse wheel turned over the filmstrip scrolls it across, as a trackpad's sideways swipe and
+// Shift+wheel do already, while it has more runs than it shows.
+film.addEventListener('wheel', event => {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.deltaX || !event.deltaY || film.scrollWidth <= film.clientWidth) return;
+  event.preventDefault();
+  film.scrollLeft += event.deltaY * (event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? film.clientWidth : 1);
+}, { passive: false });
+
+// Left and Right in the filmstrip step to the newer and the older run, the focus staying in the strip.
+const FILM_KEYS = { ArrowLeft: -1, ArrowRight: 1 };
+filmList.addEventListener('keydown', event => {
+  const step = FILM_KEYS[event.key];
+  if (!step || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+  event.preventDefault();
+  stepRun(step);
+});
 
 // ── Wall ─────────────────────────────────────────────────────────
 
@@ -1093,11 +1183,14 @@ function applyFilter() {
   let shown = 0;
   for (const entry of strips.values()) {
     entry.node.hidden = !runShown(entry.run, selected);
+    entry.film.node.hidden = entry.node.hidden;
     if (!entry.node.hidden) shown += 1;
     for (const [name, frame] of entry.frames) frame.node.hidden = !providerShown(name);
+    for (const thumb of entry.film.thumbs.children) thumb.hidden = !providerShown(thumb.dataset.provider);
   }
   empty.textContent = emptyLine(selected);
   empty.hidden = shown > 0;
+  film.hidden = shown === 0;
   const session = selected !== null && runs.find(run => run.cwd === selected);
   here.textContent = selected === null ? 'All projects' : session ? session.session : selected;
   deleteProject.hidden = !runs.some(run => run.cwd === selected && run.status !== 'live');
@@ -1187,20 +1280,59 @@ function showSelection() {
   }
   const stop = node || shownCells()[0];
   if (stop) stop.querySelector('.plate').tabIndex = 0;
-  for (const entry of strips.values()) entry.node.classList.toggle('current', selection !== null && entry.run.id === selection.runId);
+  // The current run, the selected frame's, is marked on the wall and in the filmstrip, where its
+  // button is the strip's one tab stop and in view. No run is current only while none is in view.
+  const runId = selection && selection.runId;
+  for (const entry of strips.values()) {
+    const current = entry.run.id === runId;
+    entry.node.classList.toggle('current', current);
+    if (current) entry.film.pick.setAttribute('aria-current', 'true');
+    else entry.film.pick.removeAttribute('aria-current');
+    entry.film.pick.tabIndex = current ? 0 : -1;
+  }
+  if (runId !== filmShows) {
+    filmShows = runId;
+    if (runId !== null) keepInFilm(strips.get(runId));
+  }
 }
 
-// Selects a frame, shows it in the inspector and puts the focus on it. scroll 'nearest' brings it
-// just into view, as a key that moves the selection does.
-function select(cell, { scroll = null } = {}) {
+// Selects a frame and shows it in the inspector. focus 'cell' puts the focus on the frame, 'film' on
+// its run's filmstrip button. scroll 'nearest' brings the frame just into view, as a key that moves
+// the selection does; 'run' brings a frame that is off screen to the top of the window, as a step to
+// another run does.
+function select(cell, { scroll = null, focus = 'cell' } = {}) {
   selection = cell;
   ensureSelection();
   showSelection();
   renderInspector();
   const node = selectedNode();
   if (!node) return;
-  node.querySelector('.plate').focus({ preventScroll: true });
+  if (focus === 'film') strips.get(selection.runId).film.pick.focus({ preventScroll: true });
+  else node.querySelector('.plate').focus({ preventScroll: true });
   if (scroll === 'nearest') node.scrollIntoView({ block: 'nearest' });
+  else if (scroll === 'run' && !onScreen(node)) node.scrollIntoView({ block: 'start' });
+}
+
+// Selects a run's first frame in view, or the slot of a run with none.
+function selectRun(entry, options) {
+  select(cellOf(leadOf(entry) || entry.slot), options);
+}
+
+// One run along, older (1) or newer (-1), from the current run; the first run in view while none
+// is selected. The focus stays in the filmstrip when it is there.
+function stepRun(direction) {
+  const ids = [...stripList.children].filter(node => !node.hidden).map(node => node.dataset.id);
+  const at = selection ? ids.indexOf(selection.runId) : -1;
+  const id = at < 0 ? ids[0] : ids[at + direction];
+  if (id !== undefined) selectRun(strips.get(id), { scroll: 'run', focus: film.contains(document.activeElement) ? 'film' : 'cell' });
+}
+
+// Whether a frame shows whole in the part of the window the wall has: above the filmstrip and the
+// inspector when it is docked along the window's foot.
+function onScreen(node) {
+  const box = node.getBoundingClientRect();
+  const covers = [film, inspector].map(cover => cover.getBoundingClientRect()).filter(cover => cover.height > 0 && cover.top > 0);
+  return box.top >= 0 && box.bottom <= Math.min(innerHeight, ...covers.map(cover => cover.top));
 }
 
 // The frame a row up (direction -1) or down (1) from the one at at: in the nearest row of frames that
@@ -1243,6 +1375,16 @@ function openCell(cell) {
 stripList.addEventListener('click', event => {
   const node = event.target.closest('.frame, .run-slot');
   if (node) select(cellOf(node));
+});
+// j and k select the first frame of the next older and the next newer run, while the focus is in no
+// text field, menu, slider, radio button or prompt editor and neither the loupe nor a dialog is open.
+const RUN_KEYS = { j: 1, J: 1, k: -1, K: -1 };
+document.addEventListener('keydown', event => {
+  const step = RUN_KEYS[event.key];
+  if (!step || event.metaKey || event.ctrlKey || event.altKey || !loupe.hidden || confirmDialog.open) return;
+  if (event.target instanceof Element && event.target.closest('input, textarea, select, .editor')) return;
+  event.preventDefault();
+  stepRun(step);
 });
 stripList.addEventListener('dblclick', event => {
   const node = event.target.closest('.frame');
@@ -1828,6 +1970,7 @@ function render(snapshot) {
   const selected = selectedSession();
   const seen = new Set();
   let previous = null;
+  let previousFilm = null;
   let landed = 0;
   for (const run of runs) {
     seen.add(run.id);
@@ -1842,10 +1985,14 @@ function render(snapshot) {
     const slot = previous ? previous.nextSibling : stripList.firstChild;
     if (slot !== entry.node) stripList.insertBefore(entry.node, slot);
     previous = entry.node;
+    const filmSlot = previousFilm ? previousFilm.nextSibling : filmList.firstChild;
+    if (filmSlot !== entry.film.node) filmList.insertBefore(entry.film.node, filmSlot);
+    previousFilm = entry.film.node;
   }
   for (const [id, entry] of strips) {
     if (!seen.has(id)) {
       entry.node.remove();
+      entry.film.node.remove();
       strips.delete(id);
       // An open editor goes with its run, and its error with it.
       dismissToast('editor:' + id);
