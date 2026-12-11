@@ -514,16 +514,16 @@ wait
 1. In Chrome or Arc, drag a frame's image onto the desktop. Then run `xattr -l` and `mdls -name kMDItemWhereFroms` on the new file
 2. In Chrome or Arc, drag a frame's image into a TextEdit document, then into a Notes note
 3. In Chrome or Arc, hover over a frame, and drag its **Open full size** button into the TextEdit document. Then open the loupe and do the same with the loupe's **Open full size** button
-4. In Chrome or Arc, open the loupe, drag its image onto the desktop, then zoom in with the scroll wheel a little, with the image still inside the loupe, and drag it onto the desktop again. Then zoom in until the image overflows the loupe and drag it
-5. Copy the page's address from Chrome or Arc into Safari, drag a frame's image into a TextEdit document, then drag a frame's **Open full size** button into it. Then do the same in Firefox
+4. In Chrome or Arc, open the loupe on an image smaller than the loupe on both sides (a 512 px image in a full-screen window), drag it onto the desktop, then zoom in with the scroll wheel a little, with the image still inside the loupe, and drag it onto the desktop again. Then zoom in until the image overflows the loupe and drag it
+5. Copy the page's address from Chrome or Arc into Safari, drag a frame's image into a plain-text TextEdit document (**Format > Make Plain Text**), then drag a frame's **Open full size** button into it. Then do the same in Firefox
 
 **Expected:**
 
-- After step 1 a file of the image appears on the desktop, named like `0.jpg`, and `cmp` finds it equal to the file the frame shows (**Reveal in Finder** on the frame shows it). `xattr -l` shows `com.apple.quarantine` with no address in its value, and `mdls` prints `kMDItemWhereFroms = (null)`
+- After step 1 a file of the image appears on the desktop, named like `0.jpg`, and `cmp` finds it equal to the file the frame shows (**Reveal in Finder** on the frame shows it). `xattr -l` shows `com.apple.quarantine` as `0081;<hex time>;Chrome;`, its last field (the id of a quarantine event, under which macOS keeps a download's address) empty, and `mdls` prints `kMDItemWhereFroms = (null)`
 - In step 2 no address and no text goes in; a rich-text document may take the image itself
 - In step 3 nothing goes in, and no copy of the button follows the pointer
 - In step 4 the first two drags each put a file of the image on the desktop, and the loupe stays open. With the image overflowing, the drag moves the image, and no copy of it follows the pointer
-- In step 5, in Safari and in Firefox, no address and no text goes into the TextEdit document. Nobody has checked these two browsers yet: an address there means a drag hands the page's token to other apps in that browser, and the README's drag sentence must say so
+- In step 5, in Safari and in Firefox, no address and no text goes into the plain-text TextEdit document. Nobody has checked these two browsers yet: an address there means a drag hands the page's token to other apps in that browser, and the README's drag sentence must say so
 
 ## 4. Edge Cases
 

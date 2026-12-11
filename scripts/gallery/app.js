@@ -1076,9 +1076,10 @@ runsArea.addEventListener('gesturechange', event => {
   resizeFrames(runsGesture.size * event.scale, event.target.closest('.strip'));
 });
 runsArea.addEventListener('gestureend', () => { runsGesture = null; });
-// A key press ends a pinch, over the runs or the loupe, whose gestureend never came, so the Ctrl or
-// Cmd that a zoom by the wheel starts with lets that zoom through.
-document.addEventListener('keydown', () => {
+// Ctrl or Cmd, which a zoom of the runs by the wheel starts with, ends a pinch whose gestureend never
+// came, so that zoom goes through. Other keys leave a pinch under way alone.
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Control' && event.key !== 'Meta') return;
   runsGesture = null;
   loupeGesture = null;
 }, { capture: true });
