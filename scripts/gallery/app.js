@@ -587,7 +587,13 @@ function runState(run) {
   return failed ? 'failed' : 'done';
 }
 
-// The offer to retry a run's failed providers, with the time left on it, in the inspector.
+// The run's offer to retry its failed providers, at the top of the inspector while it lasts: it ends
+// within seconds, so it shows before anything else of the run.
+function offerNode(run) {
+  return run.retry && run.retry.length ? el('div', { class: 'tools' }, retryOffer(run)) : null;
+}
+
+// The offer to retry a run's failed providers, with the time left on it.
 function retryOffer(run) {
   const left = run.retry_seconds && run.retry_ends_ms
     ? el('span', { class: 'left', 'data-ends': String(run.retry_ends_ms), text: timeLeft(run.retry_ends_ms) })
@@ -1488,11 +1494,11 @@ function previewNode(entry, card, imaged) {
   return preview;
 }
 
-// The inspector's upper part: the preview, the frame's actions, its error in full, then the prompt.
-// A run with no frames shows its prompt alone.
+// The inspector's upper part: the run's retry offer while it lasts, the preview, the frame's actions,
+// its error in full, then the prompt. A run with no frames shows its offer and its prompt alone.
 function inspectorHead(entry, card) {
   const run = entry.run;
-  if (!card) return [el('p', { class: 'inspector-empty', text: 'This run has no frames.' }), promptSection(run)];
+  if (!card) return [offerNode(run), el('p', { class: 'inspector-empty', text: 'This run has no frames.' }), promptSection(run)].filter(Boolean);
   const imaged = hasImage(entry, card);
   const tools = el('div', { class: 'tools', role: 'group', 'aria-label': providerName(card.name) + ' frame' });
   if (imaged) {
@@ -1519,6 +1525,7 @@ function inspectorHead(entry, card) {
     tools.append(trash);
   }
   return [
+    offerNode(run),
     previewNode(entry, card, imaged),
     tools.childElementCount ? tools : null,
     card.state === 'error' ? errorDetail(card) : null,
@@ -1562,7 +1569,7 @@ function promptSection(run) {
 }
 
 // The inspector's lower part: the frame's facts, then the run's state, how long ago a live run last
-// moved, and the run's actions. A run with no frames has only the run's facts.
+// moved, and Delete run. A run with no frames has only the run's facts.
 function inspectorFacts(entry, card, file) {
   const run = entry.run;
   const state = runState(run);
@@ -1583,7 +1590,6 @@ function inspectorFacts(entry, card, file) {
   const facts = el('dl', { class: 'facts' },
     ...rows.filter(([, value]) => value !== null).flatMap(([term, value]) => [el('dt', { text: term }), el('dd', null, value)]));
   const actions = el('div', { class: 'tools' });
-  if (run.retry && run.retry.length) actions.append(retryOffer(run));
   if (run.status !== 'live') {
     const trash = tool('trash', 'Delete run\u2026', 'delete');
     trash.classList.add('danger');

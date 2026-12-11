@@ -210,9 +210,11 @@ body {
 
 /* ── Runs ──────────────────────────────────────────────────────── */
 
-/* The wall's column. Its foot keeps the room a docked inspector covers, so the filmstrip, standing
-   over that inspector, ends level with the last row. */
-.canvas { min-width: 0; padding: 14px 16px var(--dock); }
+/* The wall's column, at least as tall as the window, its parts stacked: the filmstrip at its foot,
+   even under a short wall. Its foot keeps the room a docked inspector covers, so the filmstrip,
+   standing over that inspector, ends level with the last row. */
+.canvas { min-width: 0; display: flex; flex-direction: column; padding: 14px 16px var(--dock); }
+.canvas > * { flex: none; }
 .canvas:focus { outline: none; }
 
 /* Where you are, how many runs it holds, the buttons that act on them and the Image size slider. */
@@ -574,8 +576,8 @@ body {
 .small-frames .caption { padding: 5px 7px; font-size: 11px; }
 .small-frames .caption .model { display: none; }
 
-/* Over an image, on hover or keyboard focus: the caption on a dark scrim along the image's foot. It
-   takes no clicks either. */
+/* Over an image, while the pointer is on it: the caption on a dark scrim along the image's foot. The
+   selected image stays clear; the inspector gives the same facts. It takes no clicks either. */
 .veil {
   position: absolute;
   left: 0;
@@ -588,7 +590,7 @@ body {
   opacity: 0;
   pointer-events: none;
 }
-.tile:hover .veil, .tile:focus-within .veil { opacity: 1; }
+.tile:hover .veil { opacity: 1; }
 .veil .caption { position: static; padding: 0; color: inherit; }
 .veil .secs, .veil .caption .model { color: rgb(255 255 255 / .78); }
 /* An image that fails to load turns its frame into the missing tile: the caption stays, plainly. */
@@ -642,7 +644,7 @@ body {
   position: sticky;
   bottom: var(--dock);
   z-index: 5;
-  margin: 0 -16px;
+  margin: auto -16px 0;
   padding: 6px 12px calc(8px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--rule);
   background: var(--canvas);
