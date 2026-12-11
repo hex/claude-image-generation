@@ -239,6 +239,28 @@ image gallery: run 20261125T100000Z-00000000a1's cost record for openrouter does
   done
 }
 
+@test "cost: a cost record or error text that is not a regular file is never opened, so reading the run cannot block" {
+  command -v python3 >/dev/null 2>&1 || skip "needs python3"
+  local dir="${BATS_TEST_TMPDIR}/runs/20261125T100000Z-00000000a1"
+  write_finished_run "$dir"
+  mkdir -p "$dir/errors"
+  # Opening a FIFO for reading waits for a writer, which never comes.
+  mkfifo "$dir/costs/openai.json" "$dir/errors/xai.txt"
+  # The timeout turns a read that blocks into a failure instead of a hung suite.
+  timeout 20 python3 -c 'import importlib.util, json, sys
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("gallery", sys.argv[1])
+gallery = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(gallery)
+run = gallery.read_run(Path(sys.argv[2]), False)
+print(json.dumps([[card["name"], card["cost"], card["error"]] for card in run["providers"]]))' "$GALLERY_PY" "$dir" \
+    > "${BATS_TEST_TMPDIR}/stdout" 2> "${BATS_TEST_TMPDIR}/stderr" || { echo "exit $?"; cat "${BATS_TEST_TMPDIR}/stderr"; return 1; }
+  [[ "$(cat "${BATS_TEST_TMPDIR}/stdout")" == '[["openai", null, null], ["gemini", null, null], ["xai", null, ""], ["openrouter", null, null]]' ]] || {
+    cat "${BATS_TEST_TMPDIR}/stdout"; return 1; }
+  [[ "$(cat "${BATS_TEST_TMPDIR}/stderr")" == "image gallery: run 20261125T100000Z-00000000a1's cost record for openai does not parse (it is not a regular file); its frame shows no cost" ]] || {
+    cat "${BATS_TEST_TMPDIR}/stderr"; return 1; }
+}
+
 # answer_with <json> — puts a curl first on PATH that answers every request HTTP 200 with this body,
 # and gives the provider script a pane directory of this test's own to record into.
 answer_with() {

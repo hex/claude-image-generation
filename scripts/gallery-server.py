@@ -278,6 +278,13 @@ def hold_run(run_dir, pid):
     write_private(active / ("run-all.%d" % pid), started + "\n")
 
 
+def is_regular_file(path):
+    """True when path names a regular file, a symlink not followed. Anything else in a run is never
+    opened: reading a directory raises, and reading a FIFO would block the scan for good. Raises
+    FileNotFoundError when nothing is there."""
+    return stat.S_ISREG(os.lstat(str(path)).st_mode)
+
+
 def run_is_held(run_dir):
     """True while any process holding a token on the run is still alive. A token is named
     <name>.<pid> and holds its process's start time; a dot name is one still being written."""
@@ -290,10 +297,9 @@ def run_is_held(run_dir):
         pid = token.rsplit(".", 1)[-1]
         if token.startswith(".") or not pid.isdigit():
             continue
-        # Only a regular file is a token. Anything else under the name is skipped before it is
-        # opened: reading a directory raises, and reading a FIFO would block the scan for good.
+        # Only a regular file is a token. Anything else under the name is skipped before it is opened.
         try:
-            if not stat.S_ISREG(os.lstat(str(active / token)).st_mode):
+            if not is_regular_file(active / token):
                 continue
             started = " ".join(read_text(active / token).split())
         except FileNotFoundError:
@@ -695,6 +701,8 @@ def card_cost(run_dir, name, image):
         return None
     path = run_dir / "costs" / ("%s.json" % name)
     try:
+        if not is_regular_file(path):
+            raise ValueError("it is not a regular file")
         record = parse_cost_record(read_text(path, COST_RECORD_LIMIT))
         if record["image"] != image["path"]:
             return None
@@ -752,8 +760,9 @@ def read_run(run_dir, held):
             state = "interrupted"
         error = None
         if state == "error":
+            error_path = run_dir / "errors" / ("%s.txt" % p["name"])
             try:
-                error = read_text(run_dir / "errors" / ("%s.txt" % p["name"]), ERROR_TEXT_LIMIT)
+                error = read_text(error_path, ERROR_TEXT_LIMIT) if is_regular_file(error_path) else ""
             except FileNotFoundError:
                 error = ""
         image = None
