@@ -19,9 +19,12 @@ const ICONS = {
   'x': 'M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z',
 };
 // Icons drawn for this page on the same 256 square, in the line weight of the ones above: two
-// overlapping squares for copy.
+// overlapping squares for copy, a circle half filled for grayscale, and a triangle and its outline
+// either side of a dashed line for flip.
 const DRAWN_ICONS = {
   'copy': 'M40,88H168V216H40ZM56,104V200H152V104ZM88,40H216V168H168V152H200V56H104V88H88Z',
+  'circle-half': 'M128,32A96,96,0,1,1,128,224A96,96,0,1,1,128,32ZM128,48A80,80,0,1,0,128,208A80,80,0,1,0,128,48ZM128,48V208A80,80,0,0,1,128,48Z',
+  'flip-horizontal': 'M112,56V200H24ZM144,56L232,200H144ZM160,112V184H204ZM120,24H136V56H120ZM120,88H136V120H120ZM120,152H136V184H120ZM120,216H136V240H120Z',
 };
 
 // Providers' own marks as path data on a 24 by 24 square. Gemini's and OpenRouter's are read out of
@@ -44,6 +47,7 @@ const here = document.getElementById('here');
 const runCount = document.getElementById('run-count');
 const fresh = document.getElementById('fresh');
 const loupe = document.getElementById('loupe');
+const loupeStage = document.getElementById('loupe-stage');
 const loupeImage = document.getElementById('loupe-image');
 const loupePrint = document.getElementById('loupe-print');
 const loupeNote = document.getElementById('loupe-note');
@@ -94,6 +98,9 @@ const COPY_KEYS = ON_MAC ? '\u2318C' : 'Ctrl+C';
 const NO_RUNS = 'No image runs yet. Images from Claude Code show up here while they generate.';
 const TITLE = 'Gallery \u00b7 Image Generation';
 const LOUPE_MS = 200;
+// How far the loupe zooms in: to this many times the image's actual size, one image pixel to eight
+// pixels of the screen.
+const LOUPE_ZOOM_MOST = 8;
 // How long the note that a resend started stays under its run's line.
 const RESEND_NOTE_MS = 10000;
 // How long the note that says whether Copy prompt copied stays under its run's line.
@@ -112,6 +119,15 @@ let unseen = 0;
 let firstSnapshot = true;
 let loupeAt = null;
 let loupeClosing = 0;
+// The loupe's zoom, 1 at the size that fits, and how far the zoomed image is moved from where it
+// sits fitted, in CSS pixels. Every image opens fitted.
+let loupeZoom = { scale: 1, x: 0, y: 0 };
+// Grayscale and flipped stay on from image to image until the loupe closes.
+const loupeLook = { gray: false, flipped: false };
+// A drag that pans the zoomed image: the pointer's last place and whether it has moved.
+let loupeDrag = null;
+// A pinch in Safari over the loupe: the zoom it started at.
+let loupeGesture = null;
 // What the open delete dialog asks to delete: { ids, listed, empties, busy }, or null. listed maps
 // each run id to the paths of the files the dialog said go with that run. empties is true when the
 // runs are every run of the project in view, so the page goes back to All projects once they go.
@@ -1321,9 +1337,13 @@ const loupeClose = el('button', { type: 'button', class: 'act', 'aria-label': 'C
 loupeClose.addEventListener('click', closeLoupe);
 const loupeCopy = el('button', { type: 'button', class: 'act', 'aria-label': 'Copy image', title: 'Copy image (' + COPY_KEYS + ')', 'data-key': 'copy-image' }, icon('copy'));
 loupeCopy.addEventListener('click', copyLoupeImage);
+const loupeGray = el('button', { type: 'button', class: 'act', 'aria-label': 'Grayscale', 'aria-pressed': 'false', title: 'Grayscale (G)', 'data-key': 'gray' }, icon('circle-half'));
+loupeGray.addEventListener('click', toggleGray);
+const loupeFlip = el('button', { type: 'button', class: 'act', 'aria-label': 'Flip horizontally', 'aria-pressed': 'false', title: 'Flip horizontally (H)', 'data-key': 'flip' }, icon('flip-horizontal'));
+loupeFlip.addEventListener('click', toggleFlip);
 // The note in the colour of an error again once the reveal button may write one into it.
 loupeReveal.addEventListener('click', () => loupeNote.classList.remove('said'));
-document.getElementById('loupe-actions').append(loupeCopy, loupeReveal, loupeFull, loupeClose);
+document.getElementById('loupe-actions').append(loupeCopy, loupeGray, loupeFlip, loupeReveal, loupeFull, loupeClose);
 
 function framesWithImages(entry) {
   return inProviderOrder(entry.run.providers).filter(card => providerShown(card.name) && hasImage(entry, card));
@@ -1341,9 +1361,15 @@ function showInLoupe() {
   loupeNote.textContent = '';
   loupeNote.classList.remove('said');
   loupePrompt.textContent = run.prompt;
+  loupeZoom = { scale: 1, x: 0, y: 0 };
+  showLoupeView();
 }
 
 function openLoupe(runId, name) {
+  if (loupe.hidden || !loupe.classList.contains('open')) {
+    loupeLook.gray = false;
+    loupeLook.flipped = false;
+  }
   loupeAt = { runId, name };
   showInLoupe();
   clearTimeout(loupeClosing);
@@ -1427,6 +1453,131 @@ function noteInLoupe(url, text, said) {
   }, COPY_NOTE_MS);
 }
 
+// ── Loupe view: zoom, pan, grayscale, flip ──
+
+// Along one axis, the offset that keeps the zoomed image in the stage: centred while its extent
+// fits in room, else leaving no gap at either edge. at is where the fitted image's edge sits in the
+// stage, offset how far the zoom has moved it from there.
+function pannedWithin(offset, at, extent, room) {
+  if (extent <= room) return (room - extent) / 2 - at;
+  return Math.min(-at, Math.max(room - extent - at, offset));
+}
+
+// Along one axis, the offset that keeps the image point under pointer (stage pixels) under it as
+// the zoom goes from scale to next.
+function zoomedAround(offset, at, pointer, scale, next) {
+  return pointer - at - (pointer - at - offset) * next / scale;
+}
+
+// The zoom at which one image pixel is one pixel of the screen.
+function actualZoom() {
+  return loupeImage.naturalWidth / devicePixelRatio / loupeImage.offsetWidth;
+}
+
+// Draws the image at loupeZoom, kept in the stage, flipped and gray as loupeLook says. The flip is
+// innermost, so a drag and the point under the pointer move the way the eye expects.
+function showLoupeView() {
+  const width = loupeImage.offsetWidth;
+  const height = loupeImage.offsetHeight;
+  const { scale } = loupeZoom;
+  loupeZoom.x = pannedWithin(loupeZoom.x, loupeImage.offsetLeft, width * scale, loupeStage.clientWidth);
+  loupeZoom.y = pannedWithin(loupeZoom.y, loupeImage.offsetTop, height * scale, loupeStage.clientHeight);
+  loupeImage.style.transform = 'translate(' + loupeZoom.x + 'px, ' + loupeZoom.y + 'px) scale(' + scale + ')'
+    + (loupeLook.flipped ? ' translate(100%, 0) scale(-1, 1)' : '');
+  loupe.classList.toggle('pannable', width * scale > loupeStage.clientWidth || height * scale > loupeStage.clientHeight);
+  loupe.classList.toggle('gray', loupeLook.gray);
+  loupeGray.setAttribute('aria-pressed', String(loupeLook.gray));
+  loupeFlip.setAttribute('aria-pressed', String(loupeLook.flipped));
+}
+
+// Zooms to next around a point of the stage, from the smaller of the fitted and the actual size up
+// to LOUPE_ZOOM_MOST times the actual size. An image not loaded yet has no actual size to go by.
+function zoomLoupe(next, pointerX, pointerY) {
+  if (!loupeImage.naturalWidth || !loupeImage.offsetWidth) return;
+  const actual = actualZoom();
+  const scale = Math.min(Math.max(next, Math.min(1, actual)), Math.max(1, actual) * LOUPE_ZOOM_MOST);
+  loupeZoom.x = zoomedAround(loupeZoom.x, loupeImage.offsetLeft, pointerX, loupeZoom.scale, scale);
+  loupeZoom.y = zoomedAround(loupeZoom.y, loupeImage.offsetTop, pointerY, loupeZoom.scale, scale);
+  loupeZoom.scale = scale;
+  showLoupeView();
+}
+
+function fitLoupe() {
+  loupeZoom = { scale: 1, x: 0, y: 0 };
+  showLoupeView();
+}
+
+function actualSizeLoupe() {
+  zoomLoupe(actualZoom(), loupeStage.clientWidth / 2, loupeStage.clientHeight / 2);
+}
+
+function toggleGray() {
+  loupeLook.gray = !loupeLook.gray;
+  showLoupeView();
+}
+
+function toggleFlip() {
+  loupeLook.flipped = !loupeLook.flipped;
+  showLoupeView();
+}
+
+// The wheel, and a pinch, over the stage zoom around the pointer; Safari sends a pinch as gesture
+// events, scale counting from the gesture's start, and a wheel event during one is its echo.
+loupeStage.addEventListener('wheel', event => {
+  event.preventDefault();
+  if (loupeGesture !== null) return;
+  const stage = loupeStage.getBoundingClientRect();
+  zoomLoupe(loupeZoom.scale * wheelFactor(event), event.clientX - stage.left, event.clientY - stage.top);
+}, { passive: false });
+loupeStage.addEventListener('gesturestart', event => {
+  event.preventDefault();
+  loupeGesture = loupeZoom.scale;
+});
+loupeStage.addEventListener('gesturechange', event => {
+  event.preventDefault();
+  const stage = loupeStage.getBoundingClientRect();
+  zoomLoupe(loupeGesture * event.scale, event.clientX - stage.left, event.clientY - stage.top);
+});
+loupeStage.addEventListener('gestureend', () => { loupeGesture = null; });
+
+// A drag on an image too large for the stage pans it. The browser's own drag of the image stays
+// off while zoomed in, and the click that ends a drag leaves the loupe open.
+loupeImage.addEventListener('pointerdown', event => {
+  if (event.button !== 0 || !loupe.classList.contains('pannable')) return;
+  loupeImage.setPointerCapture(event.pointerId);
+  loupeDrag = { x: event.clientX, y: event.clientY, moved: false };
+  loupe.classList.add('panning');
+});
+loupeImage.addEventListener('pointermove', event => {
+  if (!loupeDrag) return;
+  loupeZoom.x += event.clientX - loupeDrag.x;
+  loupeZoom.y += event.clientY - loupeDrag.y;
+  loupeDrag = { x: event.clientX, y: event.clientY, moved: true };
+  showLoupeView();
+});
+for (const type of ['pointerup', 'pointercancel']) {
+  loupeImage.addEventListener(type, () => {
+    loupe.classList.remove('panning');
+    if (loupeDrag && loupeDrag.moved) swallowClick();
+    loupeDrag = null;
+  });
+}
+// The click a drag ends with, which comes in the same task as the pointerup, never reaches the
+// handler that closes the loupe.
+function swallowClick() {
+  const swallow = event => event.stopImmediatePropagation();
+  loupe.addEventListener('click', swallow, { capture: true, once: true });
+  setTimeout(() => loupe.removeEventListener('click', swallow, { capture: true }), 0);
+}
+
+loupeImage.addEventListener('dragstart', event => {
+  if (loupeZoom.scale > 1) event.preventDefault();
+});
+
+window.addEventListener('resize', () => {
+  if (!loupe.hidden) showLoupeView();
+});
+
 function trapFocus(event) {
   const stops = [...loupe.querySelectorAll('button, a[href]')];
   const at = stops.indexOf(document.activeElement);
@@ -1442,6 +1593,14 @@ const LOUPE_KEYS = {
   ArrowDown: () => stepStrips(1),
   r: () => loupeReveal.click(),
   R: () => loupeReveal.click(),
+  0: fitLoupe,
+  f: fitLoupe,
+  F: fitLoupe,
+  1: actualSizeLoupe,
+  g: toggleGray,
+  G: toggleGray,
+  h: toggleFlip,
+  H: toggleFlip,
   Tab: trapFocus,
 };
 

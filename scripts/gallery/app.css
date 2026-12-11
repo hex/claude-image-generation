@@ -633,6 +633,8 @@ body {
   cursor: default;
 }
 .act:hover { background: var(--rule); }
+/* A toggle that is on, as the loupe's Grayscale and Flip horizontally. */
+.act[aria-pressed="true"] { background: var(--ink); color: var(--canvas); }
 .act:disabled { opacity: .5; }
 .act svg { width: 14px; height: 14px; }
 
@@ -678,13 +680,30 @@ body {
   transform: scale(.98);
 }
 .loupe.open .loupe-frame { transform: none; }
-/* The image at its own size or smaller, never stretched, leaving room for the caption under it. */
+/* What the image is shown in, all the room above the caption: a zoomed image stays inside it. */
+.loupe-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  align-self: stretch;
+  overflow: hidden;
+}
+/* The image fitted in the stage and centred, at its own size or smaller, never stretched. app.js
+   zooms and pans it with a transform from its top left corner, and the zoom is never animated. */
 .loupe-image {
+  position: absolute;
+  inset: 0;
+  margin: auto;
   max-width: 100%;
-  max-height: calc(100vh - 176px);
+  max-height: 100%;
   border-radius: 4px;
   box-shadow: 0 0 0 1px var(--rule);
+  transform-origin: 0 0;
+  touch-action: none;
 }
+.loupe.pannable .loupe-image { cursor: grab; }
+.loupe.panning .loupe-image { cursor: grabbing; }
+.loupe.gray .loupe-image { filter: grayscale(1); }
 .loupe-caption { width: min(640px, 100%); }
 /* The loupe's facts line: provider, model, seconds, parted by middots. */
 .print {

@@ -487,6 +487,10 @@ wait
 4. Open the loupe on a PNG, press ⌘C (Ctrl+C off macOS), and in Preview click File > New from Clipboard. Then click the loupe's **Copy image** button (screen readers read `Copy image`) and do the same
 5. Open the loupe on a JPEG or WebP image (save one with `--output` ending in `.jpg` or `.webp`), press ⌘C, and paste into Preview the same way
 6. Select a few words of the loupe's prompt with the mouse, press ⌘C, and paste into a text editor
+7. Point at a detail of the image, turn the scroll wheel both ways, then pinch on the trackpad both ways
+8. Press 1 and take a screenshot of the loupe (⌘⇧4, then Space and click the window). Press 0, then 1 again, drag the image around and let go, then press F
+9. Press G, then H, then Right and Left. Then press Esc and open the loupe again
+10. Turn on System Settings > Accessibility > Display > Reduce motion, and zoom with the wheel and with 1 and 0
 
 **Expected:**
 
@@ -498,6 +502,10 @@ wait
 - After step 5 Preview shows the JPEG or WebP image too
 - After step 6 the paste is the selected words, and the clipboard holds no image
 - In a browser that refuses the clipboard (Safari with the page in the background, or a denied clipboard permission), the note reads `The browser did not allow copying the image.` in red
+- In step 7 the image grows and shrinks around the detail under the pointer, which stays under it; the page behind neither scrolls nor zooms. Zooming out stops at the fitted size, or at the actual size when that is smaller, and zooming in stops at 8 times the actual size. The caption and the loupe's buttons stay in view, and the zoomed image never covers them
+- In step 8, in the screenshot the image is as many pixels wide as the file (`sips -g pixelWidth <file>`). 0 and F fit the whole image again. While zoomed in, the pointer is a hand, a drag moves the image without leaving a gap at an edge the image overflows, and the loupe stays open when you let go; no ghost copy of the image follows the pointer
+- In step 9, G turns the image gray and H mirrors it, and the **Grayscale** and **Flip horizontally** buttons show filled while on; a screen reader reads each as a toggle button, selected or not. Right and Left keep both on, and each image opens fitted. After Esc and reopening, both are off
+- In step 10 the zoom changes at once, as it does with Reduce motion off
 
 ## 4. Edge Cases
 
