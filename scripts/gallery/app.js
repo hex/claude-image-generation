@@ -1522,9 +1522,10 @@ function showLoupeView() {
 }
 
 // Zooms to next around a point of the stage, from the smaller of the fitted and the actual size up
-// to LOUPE_ZOOM_MOST times the actual size. An image not loaded yet has no actual size to go by.
+// to LOUPE_ZOOM_MOST times the actual size. An image not loaded yet has no actual size to go by: the
+// browser goes on showing the one before it, whose size is not the new image's, until it loads.
 function zoomLoupe(next, pointerX, pointerY) {
-  if (!loupeImage.naturalWidth || !loupeImage.offsetWidth) return;
+  if (!loupeImage.complete || !loupeImage.naturalWidth || !loupeImage.offsetWidth) return;
   const actual = actualZoom();
   const scale = Math.min(Math.max(next, Math.min(1, actual)), Math.max(1, actual * LOUPE_ZOOM_MOST));
   loupeZoom.x = zoomedAround(loupeZoom.x, loupeImage.offsetLeft, pointerX, loupeZoom.scale, scale);
@@ -1615,9 +1616,12 @@ document.addEventListener('dragstart', event => {
   else if (source instanceof HTMLImageElement) event.dataTransfer.clearData();
 }, { capture: true });
 
-window.addEventListener('resize', () => {
+// The image is laid out again when it loads, and when the stage changes size: with the window, and
+// with the caption under it, which a note under the image makes a line taller.
+loupeImage.addEventListener('load', showLoupeView);
+new ResizeObserver(() => {
   if (!loupe.hidden) showLoupeView();
-});
+}).observe(loupeStage);
 
 function trapFocus(event) {
   const stops = [...loupe.querySelectorAll('button, a[href]')];
