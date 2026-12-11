@@ -1652,13 +1652,20 @@ function promptSection(run) {
 
 const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 4 });
 
+// A cost in dollars to four places at most. A cost above zero that rounds to nothing there reads as
+// under $0.0001, so only a cost of zero reads $0.00.
+function dollarText(usd) {
+  const text = dollars.format(usd);
+  return usd > 0 && text === dollars.format(0) ? '< ' + dollars.format(0.0001) : text;
+}
+
 // What a finished frame cost: the charge its provider reported, an estimate from the answer's token
 // counts, why there is neither, or nothing recorded (runs from before costs were kept).
 function costFact(cost) {
   if (cost === null || cost === undefined) return 'Not recorded';
   switch (cost.basis) {
-    case 'reported': return dollars.format(cost.usd);
-    case 'estimated': return '\u2248 ' + dollars.format(cost.usd) + ' (estimate)';
+    case 'reported': return dollarText(cost.usd);
+    case 'estimated': return '\u2248 ' + dollarText(cost.usd) + ' (estimate)';
     case 'none': return el('span', { title: cost.reason, text: 'Unknown' });
     default: throw new Error('unknown cost basis "' + cost.basis + '"');
   }
