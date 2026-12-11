@@ -272,6 +272,8 @@ body {
 .strips.small-frames { --gap: 4px; }
 .strips::after { content: ""; flex: 100000 1 0px; }
 .strip, .strip > article, .frames { display: contents; }
+/* The browser numbers an ol's items itself; a run's frames are a list with no numbers. */
+.frames { list-style: none; }
 
 /* A run that has no frames keeps a slot of its own for its spine: a square plate saying so, which
    selects the run as a frame does. */
