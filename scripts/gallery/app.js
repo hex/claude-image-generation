@@ -1606,11 +1606,12 @@ function swallowClick() {
 // image drags out as itself: with the drag's data emptied, the browser still gives the drop target
 // the image's bytes and a file named after the address's last part ("0.jpg"), but no address. A link
 // has nothing to give but its address, so it does not drag at all; neither does the loupe's image
-// while zoomed in, where a drag pans it. Text selected in a prompt holds no address and drags as text.
+// while it is larger than the stage, where a drag pans it. Zoomed in but still fitting, it drags out
+// as itself. Text selected in a prompt holds no address and drags as text.
 document.addEventListener('dragstart', event => {
   const source = event.target;
   if (!(source instanceof Element)) return;
-  if (source.closest('a[href]') || (source === loupeImage && loupeZoom.scale > 1)) event.preventDefault();
+  if (source.closest('a[href]') || (source === loupeImage && loupe.classList.contains('pannable'))) event.preventDefault();
   else if (source instanceof HTMLImageElement) event.dataTransfer.clearData();
 }, { capture: true });
 

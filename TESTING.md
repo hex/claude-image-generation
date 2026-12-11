@@ -512,14 +512,14 @@ wait
 1. Drag a frame's image onto the desktop
 2. Drag a frame's image into a TextEdit document, then into a Notes note
 3. Hover over a frame, and drag its **Open full size** button into the TextEdit document. Then open the loupe and do the same with the loupe's **Open full size** button
-4. Open the loupe, drag its image onto the desktop, then zoom in with the scroll wheel until the image overflows the loupe and drag it
+4. Open the loupe, drag its image onto the desktop, then zoom in with the scroll wheel a little, with the image still inside the loupe, and drag it onto the desktop again. Then zoom in until the image overflows the loupe and drag it
 
 **Expected:**
 
 - After step 1 a file of the image appears on the desktop, named like `0.jpg`, and `cmp` finds it equal to the file the frame shows (**Reveal in Finder** on the frame shows it)
 - In step 2 no address and no text goes in; a rich-text document may take the image itself
 - In step 3 nothing goes in, and no copy of the button follows the pointer
-- In step 4 the first drag puts a file of the image on the desktop, and the loupe stays open. Zoomed in, the drag moves the image, and no copy of it follows the pointer
+- In step 4 the first two drags each put a file of the image on the desktop, and the loupe stays open. With the image overflowing, the drag moves the image, and no copy of it follows the pointer
 
 ## 4. Edge Cases
 
