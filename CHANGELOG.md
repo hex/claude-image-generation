@@ -8,6 +8,7 @@ cover the versions up to 2026.9.1.
 ## Unreleased
 
 ### Added
+- The gallery’s **Group** switch groups the wall by run or local start date and remembers the choice.
 - **Image size** on the gallery's top line: a slider that sets the height of the wall's rows, from 96 pixels up to the width of the wall. Ctrl+wheel or a trackpad pinch over the wall, Cmd+wheel on macOS, and the - and = keys change it too, and the page itself does not zoom. The browser remembers the size across reloads; one that blocks site data, or a saved value that is not a whole number of pixels from 96 to 8192, starts at 272 pixels. Rows lower than 200 pixels show less: a failed frame its status, a frame at work no usual time, and no caption a model.
 
 - **Copy image** in the gallery's loupe, and ⌘C (Ctrl+C off macOS) in the loupe, put the image on the clipboard as a PNG, a JPEG, WebP or GIF converted first; text selected in the loupe's prompt still copies as text. A toast says `Copied the image.`, or why the browser would not copy it.

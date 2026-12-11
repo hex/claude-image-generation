@@ -184,7 +184,7 @@ body {
 .toggle-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Auto, Light and Dark as one segmented control at the foot of the rail. */
-.theme {
+.theme, .group {
   margin: auto 0 0;
   padding: 2px;
   min-width: 0;
@@ -195,7 +195,7 @@ body {
   border-radius: 8px;
   background: var(--matte);
 }
-.theme label {
+.theme label, .group label {
   position: relative;
   padding: 5px 0;
   border-radius: 6px;
@@ -204,9 +204,9 @@ body {
   font-weight: 600;
   color: var(--ink-2);
 }
-.theme input { position: absolute; inset: 0; margin: 0; opacity: 0; }
-.theme label:has(input:checked) { background: var(--raise); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
-.theme label:has(input:focus-visible) { outline: 2px solid var(--signal); outline-offset: 1px; }
+.theme input, .group input { position: absolute; inset: 0; margin: 0; opacity: 0; }
+.theme label:has(input:checked), .group label:has(input:checked) { background: var(--raise); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
+.theme label:has(input:focus-visible), .group label:has(input:focus-visible) { outline: 2px solid var(--signal); outline-offset: 1px; }
 
 /* ── Runs ──────────────────────────────────────────────────────── */
 
@@ -243,7 +243,10 @@ body {
 .clear-gone:hover { background: var(--matte); }
 .here { color: var(--ink); font-weight: 600; }
 /* The Image size slider, at the end of the top line: the height of every row of the wall. */
-.frame-size { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.wall-group { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.group { grid-template-columns: repeat(2, 1fr); margin: 0; }
+.group label { padding-inline: 8px; }
+.frame-size { display: inline-flex; align-items: center; gap: 8px; }
 .frame-size input { width: 120px; margin: 0; accent-color: var(--signal); }
 
 .empty { margin: 0; padding: 24px 0; color: var(--ink-3); }
@@ -270,7 +273,18 @@ body {
 }
 .strips { margin-bottom: 24px; }
 .strips.small-frames { --gap: 4px; }
-.strips::after { content: ""; flex: 100000 1 0px; }
+.strips.by-day { display: block; --lead: 0px; }
+.by-day::after, .by-day .spine, .day:not(:has(.strip:not([hidden]))) { display: none; }
+.day h2 { margin: 0; padding: 12px 0 6px; font-size: 15px; }
+.day-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--gap); }
+.by-day .strip[data-state="working"] .plate::after,
+.by-day .strip[data-state="failed"] .plate::after {
+  position: absolute; bottom: 4px; right: 4px; z-index: 1; padding: 1px 5px;
+  background: var(--raise); font-size: 11px; font-weight: 600; pointer-events: none;
+}
+.by-day .strip[data-state="working"] .plate::after { content: "Working"; color: var(--signal); }
+.by-day .strip[data-state="failed"] .plate::after { content: "Failed"; color: var(--fail); }
+.day-rows::after, .strips::after { content: ""; flex: 100000 1 0px; }
 .strip, .strip > article, .frames { display: contents; }
 /* The browser numbers an ol's items itself; a run's frames are a list with no numbers. */
 .frames { list-style: none; }

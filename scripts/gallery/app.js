@@ -80,6 +80,7 @@ const PROVIDER_NAMES = new Map(PROVIDERS);
 const ASPECT_RATIOS = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9', '1:2', '2:1',
   '9:19.5', '19.5:9', '9:20', '20:9', '5:2', '1:4', '4:1', '1:8', '8:1'];
 const SIZE_TIERS = ['1K', '2K', '4K'];
+const GROUP_KEY = 'gallery-group';
 const THEME_KEY = 'gallery-theme';
 const PROVIDERS_OFF_KEY = 'gallery-providers-off';
 const FRAME_SIZE_KEY = 'gallery-frame-size';
@@ -247,6 +248,31 @@ function rememberTheme(choice) {
 }
 
 applyTheme(savedTheme());
+
+// A browser that blocks site data starts with run spines and keeps a choice until reload.
+function savedGroup() {
+  try {
+    return localStorage.getItem(GROUP_KEY) === 'day' ? 'day' : 'run';
+  } catch (error) {
+    if (!(error instanceof DOMException)) throw error;
+    return 'run';
+  }
+}
+
+function rememberGroup(choice) {
+  try {
+    if (choice === 'run') localStorage.removeItem(GROUP_KEY);
+    else localStorage.setItem(GROUP_KEY, choice);
+  } catch (error) {
+    if (!(error instanceof DOMException)) throw error;
+  }
+}
+
+let grouping = savedGroup();
+const dayGroups = new Map();
+const groupInputs = document.querySelectorAll('input[name="group"]');
+for (const input of groupInputs) input.checked = input.value === grouping;
+
 
 // The providers turned off under Providers in the rail. Their frames hide, and so does a run left
 // with no frame to show; deletes still act on whole runs. A provider outside the four has no toggle
@@ -852,9 +878,10 @@ function layWall() {
     if (entry.node.hidden) continue;
     const lead = leadOf(entry);
     entry.slot.hidden = lead !== null;
-    for (const node of entry.frameList.children) node.classList.toggle('lead', node === lead);
-    leads.push([entry, lead || entry.slot]);
+    for (const node of entry.frameList.children) node.classList.toggle('lead', grouping === 'run' && node === lead);
+    if (grouping === 'run') leads.push([entry, lead || entry.slot]);
   }
+  if (!leads.length) return;
   const list = stripList.getBoundingClientRect();
   const boxes = leads.map(([entry, lead]) => [entry, lead.getBoundingClientRect()]);
   for (const [entry, box] of boxes) {
@@ -1345,10 +1372,14 @@ function selectRun(entry, options) {
   select(cellOf(leadOf(entry) || entry.slot), options);
 }
 
+function visibleRunIds() {
+  return [...stripList.querySelectorAll('.strip:not([hidden])')].map(node => node.dataset.id);
+}
+
 // One run along, older (1) or newer (-1), from the current run; the first run in view while none
 // is selected. The focus stays in the filmstrip when it is there.
 function stepRun(direction) {
-  const ids = [...stripList.children].filter(node => !node.hidden).map(node => node.dataset.id);
+  const ids = visibleRunIds();
   const at = selection ? ids.indexOf(selection.runId) : -1;
   const id = at < 0 ? ids[0] : ids[at + direction];
   if (id !== undefined) selectRun(strips.get(id), { scroll: 'run', focus: film.contains(document.activeElement) ? 'film' : 'cell' });
@@ -2021,13 +2052,83 @@ function clearFresh() {
 
 // ── Render ───────────────────────────────────────────────────────
 
+// Local midnight identifies a calendar day even when its length changes at a clock change.
+// Older records without a start time share a final, undated group.
+function startDay(stamp) {
+  const date = new Date(stamp || NaN);
+  const midnight = date.setHours(0, 0, 0, 0);
+  return Number.isNaN(midnight) ? -Infinity : midnight;
+}
+
+const monthDay = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
+const yearMonthDay = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+let labelledToday;
+
+function labelDays() {
+  const today = new Date();
+  const midnight = today.setHours(0, 0, 0, 0);
+  const yesterday = new Date(midnight);
+  yesterday.setDate(yesterday.getDate() - 1);
+  for (const [day, group] of dayGroups) {
+    let label;
+    if (day === -Infinity) label = 'Unknown date';
+    else if (day === midnight) label = 'Today';
+    else if (day === yesterday.getTime()) label = 'Yesterday';
+    else label = (new Date(day).getFullYear() === today.getFullYear() ? monthDay : yearMonthDay).format(day);
+    setText(group.heading, label);
+  }
+  labelledToday = midnight;
+}
+
+// Keep existing nodes in place on snapshots, including the frame that holds keyboard focus.
+function placeAfter(parent, node, previous) {
+  const slot = previous ? previous.nextSibling : parent.firstChild;
+  if (node !== slot) parent.insertBefore(node, slot);
+}
+
+function arrangeRuns() {
+  stripList.classList.toggle('by-day', grouping === 'day');
+  const tails = new Map();
+  let previous = null;
+  for (const run of runs) {
+    const node = strips.get(run.id).node;
+    if (grouping === 'run') {
+      placeAfter(stripList, node, previous);
+      previous = node;
+      continue;
+    }
+    const day = startDay(run.started_at);
+    let group = dayGroups.get(day);
+    if (!group) {
+      const heading = el('h2');
+      const list = el('ol', { class: 'day-rows' });
+      group = { heading, list, node: el('li', { class: 'day' }, heading, list) };
+      dayGroups.set(day, group);
+    }
+    placeAfter(group.list, node, tails.get(day));
+    tails.set(day, node);
+  }
+  for (const [day, group] of dayGroups) {
+    if (!tails.has(day)) {
+      group.node.remove();
+      dayGroups.delete(day);
+    }
+  }
+  previous = null;
+  for (const day of [...tails.keys()].sort((a, b) => b - a)) {
+    const node = dayGroups.get(day).node;
+    placeAfter(stripList, node, previous);
+    previous = node;
+  }
+  if (tails.size) labelDays();
+}
+
 function render(snapshot) {
   const anchor = scrollAnchor();
   const filmAnchor = filmPlace();
   runs = snapshot.runs;
   const selected = selectedSession();
   const seen = new Set();
-  let previous = null;
   let previousFilm = null;
   let landed = 0;
   for (const run of runs) {
@@ -2040,9 +2141,6 @@ function render(snapshot) {
       strips.set(run.id, entry);
       if (!firstSnapshot && runShown(run, selected)) landed += 1;
     }
-    const slot = previous ? previous.nextSibling : stripList.firstChild;
-    if (slot !== entry.node) stripList.insertBefore(entry.node, slot);
-    previous = entry.node;
     const filmSlot = previousFilm ? previousFilm.nextSibling : filmList.firstChild;
     if (filmSlot !== entry.film.node) filmList.insertBefore(entry.film.node, filmSlot);
     previousFilm = entry.film.node;
@@ -2056,6 +2154,7 @@ function render(snapshot) {
       dismissToast('editor:' + id);
     }
   }
+  arrangeRuns();
   applyFilter();
   renderRail();
   keepPlace(anchor);
@@ -2146,7 +2245,7 @@ function stepAcross(direction) {
 // To the nearest strip up or down, in the current filter, that has an image: the same provider's
 // when it has one there, else the strip's first.
 function stepStrips(direction) {
-  const order = [...stripList.children].filter(node => !node.hidden).map(node => node.dataset.id);
+  const order = visibleRunIds();
   for (let i = order.indexOf(loupeAt.runId) + direction; i >= 0 && i < order.length; i += direction) {
     const list = framesWithImages(strips.get(order[i]));
     if (list.length) {
@@ -2442,9 +2541,22 @@ for (const input of themeInputs) {
   });
 }
 
+for (const input of groupInputs) {
+  input.addEventListener('change', () => {
+    grouping = input.value;
+    rememberGroup(grouping);
+    arrangeRuns();
+    layWall();
+    ensureSelection();
+    showSelection();
+    selectedNode()?.scrollIntoView({ block: 'nearest' });
+  });
+}
+
 // The page's clock: the times, the retry countdowns and the seconds of frames at work, on the wall
 // and in the inspector.
 setInterval(() => {
+  if (dayGroups.size && startDay(Date.now()) !== labelledToday) labelDays();
   for (const time of document.querySelectorAll('time.when')) setText(time, relative(time.dateTime));
   showRecency();
   for (const left of document.querySelectorAll('.left')) setText(left, timeLeft(Number(left.dataset.ends)));

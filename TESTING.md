@@ -464,6 +464,12 @@ wait
 - A frame with an image shows nothing but the image; pointing at it shows the caption over its foot. Each caption, and each toggle under Providers, shows the provider's mark before its name in the text's color, in light and in dark: the four-pointed star for Gemini, the Blossom for OpenAI, the SpaceX X with its swoosh for xAI, and the arrows for OpenRouter
 - In step 3, below 900 pixels the inspector docks along the window's foot and the filmstrip stands over it; below 720 pixels the filmstrip hides and the rail turns into rows of chips
 
+**Group by day:**
+
+1. Select a frame and switch **Group** from **Run** to **Day**. Check the local day headings, the absence of spines and the same selection in the wall and inspector.
+2. Scroll to an older frame and start a run from another session. Check that the older frame stays in place and the new run appears under Today with Working on its frames.
+3. Reload and check that **Day** stays selected. Switch to **Run** and check that spines return and the current frame stays in view.
+
 **Selection and inspector:**
 
 1. Click a frame of a finished run, then press Right, Left, Down, Up, End and Home

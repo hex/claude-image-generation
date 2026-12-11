@@ -29,7 +29,10 @@
 </nav>
 <main id="strips" class="canvas" tabindex="-1">
   <h1 class="sr">Gallery</h1>
-  <p class="top"><span id="here" class="here"></span><span id="run-count"></span><button id="clear-gone" class="clear-gone" type="button" hidden></button><button id="delete-project" class="delete-project" type="button" hidden>Delete project…</button><label class="frame-size">Image size<input id="frame-size" type="range"></label></p>
+  <div class="top"><span id="here" class="here"></span><span id="run-count"></span><button id="clear-gone" class="clear-gone" type="button" hidden></button><button id="delete-project" class="delete-project" type="button" hidden>Delete project…</button><div class="wall-group"><span id="group-label">Group</span><fieldset class="group" aria-labelledby="group-label">
+    <label><input type="radio" name="group" value="run" checked>Run</label>
+    <label><input type="radio" name="group" value="day">Day</label>
+  </fieldset></div><label class="frame-size">Image size<input id="frame-size" type="range"></label></div>
   <button id="fresh" class="fresh slab" type="button" hidden></button>
   <p id="empty" class="empty" hidden></p>
   <ol id="strip-list" class="strips"></ol>
