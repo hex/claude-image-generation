@@ -815,7 +815,8 @@ function frameRatio(run, card) {
   return pending || imaged ? ratio : Math.max(1, ratio);
 }
 
-// Takes the shape an image showed once it loaded, for its frame and for the next time.
+// Takes the shape an image showed once it loaded, for its node (its frame on the wall, or the
+// inspector's preview of it) and for the next time.
 function learnShape(url, image, node) {
   const ratio = image.naturalWidth / image.naturalHeight;
   if (!(ratio > 0 && Number.isFinite(ratio))) return;
@@ -1505,15 +1506,16 @@ function previewNode(entry, card, imaged) {
   }
   const url = imageUrl(run, card);
   const image = el('img', { alt: providerName(card.name) + ' image for: ' + run.prompt, decoding: 'async' });
+  const preview = el('button', { type: 'button', class: 'preview', 'data-key': 'preview', title: 'Open in the loupe (Space)' }, image);
+  preview.style.setProperty('--ratio', ratio);
   image.addEventListener('load', () => {
     image.classList.add('shown');
+    learnShape(url, image, preview);
     pixelSizes.set(url, image.naturalWidth + '\u2009\u00d7\u2009' + image.naturalHeight + ' px');
     const pixels = inspectorTop.contains(image) && inspectorBottom.querySelector('.pixels');
     if (pixels) pixels.textContent = pixelSizes.get(url);
   }, { once: true });
   image.src = url;
-  const preview = el('button', { type: 'button', class: 'preview', 'data-key': 'preview', title: 'Open in the loupe (Space)' }, image);
-  preview.style.setProperty('--ratio', ratio);
   preview.addEventListener('click', withRun(run.id, () => openLoupe(run.id, card.name)));
   return preview;
 }
