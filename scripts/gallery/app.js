@@ -75,9 +75,9 @@ const SIZE_TIERS = ['1K', '2K', '4K'];
 const THEME_KEY = 'gallery-theme';
 const PROVIDERS_OFF_KEY = 'gallery-providers-off';
 const FRAME_SIZE_KEY = 'gallery-frame-size';
-// The frame size the Image size slider starts at: about a quarter of the runs column in a window
-// 1440 pixels wide, so four frames fit across.
-const FRAME_SIZE_DEFAULT = 288;
+// The frame size the Image size slider starts at: four frames and their gaps fit across the runs
+// column of a window 1440 pixels wide, 1160 pixels.
+const FRAME_SIZE_DEFAULT = 272;
 // The slider's least size and its step. Its greatest is the runs column's width, one frame across.
 const FRAME_SIZE_MIN = 96;
 const FRAME_SIZE_STEP = 16;
@@ -86,10 +86,15 @@ const FRAME_SIZE_STEP = 16;
 const FRAME_SIZE_MOST = 8192;
 // Frames drawn smaller than this show less text: a failed frame only its status, no model line.
 const SMALL_FRAME = 200;
-// A wheel or pinch event multiplies a size by e to the minus its pixels times WHEEL_ZOOM, counting
-// at most WHEEL_MOST pixels, so a mouse wheel's notch steps the size and a pinch glides it.
-const WHEEL_ZOOM = 0.01;
-const WHEEL_MOST = 25;
+// A wheel event multiplies a size by e to the minus its pixels times a rate, counting at most so
+// many pixels. A pinch arrives as a wheel event with ctrlKey set, as Ctrl+wheel does, in small
+// steps of its own: PINCH_ZOOM follows the fingers and PINCH_MOST makes a Ctrl+wheel notch a step.
+// Any other wheel event goes by WHEEL_ZOOM, so a trackpad swipe of a few hundred pixels zooms
+// about twice and a mouse wheel's notch about a fifth.
+const PINCH_ZOOM = 0.01;
+const PINCH_MOST = 25;
+const WHEEL_ZOOM = 0.002;
+const WHEEL_MOST = 100;
 
 const ON_MAC = /Mac/.test(navigator.platform);
 const REVEAL_LABEL = ON_MAC ? 'Reveal in Finder' : 'Show in folder';
@@ -1024,7 +1029,8 @@ function resizeFrames(size, under) {
 // pinch in or a wheel turned toward you.
 function wheelFactor(event) {
   const pixels = event.deltaY * (event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? innerHeight : 1);
-  return Math.exp(-Math.min(WHEEL_MOST, Math.max(-WHEEL_MOST, pixels)) * WHEEL_ZOOM);
+  const [rate, most] = event.ctrlKey ? [PINCH_ZOOM, PINCH_MOST] : [WHEEL_ZOOM, WHEEL_MOST];
+  return Math.exp(-Math.min(most, Math.max(-most, pixels)) * rate);
 }
 
 frameSizeInput.min = String(FRAME_SIZE_MIN);
@@ -1053,12 +1059,13 @@ runsArea.addEventListener('gesturechange', event => {
 });
 runsArea.addEventListener('gestureend', () => { runsGesture = null; });
 
-// - and = (or +) step the size down and up, as the slider's arrow keys do, while the focus is in no
-// text field and neither the loupe nor a dialog is open. With Cmd or Ctrl they zoom the page.
+// - and = (or +) step the size down and up, as the slider's arrow keys do, while the focus is in
+// neither the prompt editor's text nor one of its menus and neither the loupe nor a dialog is open.
+// With Cmd or Ctrl they zoom the page.
 document.addEventListener('keydown', event => {
   const step = { '-': -1, '=': 1, '+': 1 }[event.key];
   if (!step || event.metaKey || event.ctrlKey || event.altKey || !loupe.hidden || confirmDialog.open) return;
-  if (event.target instanceof Element && event.target.closest('textarea, select, input:not([type="range"]), [contenteditable]')) return;
+  if (event.target instanceof Element && event.target.closest('textarea, select')) return;
   event.preventDefault();
   if (step > 0) frameSizeInput.stepUp();
   else frameSizeInput.stepDown();
@@ -1475,14 +1482,16 @@ function actualZoom() {
 }
 
 // Draws the image at loupeZoom, kept in the stage, flipped and gray as loupeLook says. The flip is
-// innermost, so a drag and the point under the pointer move the way the eye expects.
+// innermost, so a drag and the point under the pointer move the way the eye expects. Fitted, the
+// image takes no zoom at all: the layout's whole pixels would leave it half a pixel off, blurred.
 function showLoupeView() {
   const width = loupeImage.offsetWidth;
   const height = loupeImage.offsetHeight;
   const { scale } = loupeZoom;
-  loupeZoom.x = pannedWithin(loupeZoom.x, loupeImage.offsetLeft, width * scale, loupeStage.clientWidth);
-  loupeZoom.y = pannedWithin(loupeZoom.y, loupeImage.offsetTop, height * scale, loupeStage.clientHeight);
-  loupeImage.style.transform = 'translate(' + loupeZoom.x + 'px, ' + loupeZoom.y + 'px) scale(' + scale + ')'
+  const fitted = scale === 1;
+  loupeZoom.x = fitted ? 0 : pannedWithin(loupeZoom.x, loupeImage.offsetLeft, width * scale, loupeStage.clientWidth);
+  loupeZoom.y = fitted ? 0 : pannedWithin(loupeZoom.y, loupeImage.offsetTop, height * scale, loupeStage.clientHeight);
+  loupeImage.style.transform = (fitted ? '' : 'translate(' + loupeZoom.x + 'px, ' + loupeZoom.y + 'px) scale(' + scale + ')')
     + (loupeLook.flipped ? ' translate(100%, 0) scale(-1, 1)' : '');
   loupe.classList.toggle('pannable', width * scale > loupeStage.clientWidth || height * scale > loupeStage.clientHeight);
   loupe.classList.toggle('gray', loupeLook.gray);
@@ -1495,7 +1504,7 @@ function showLoupeView() {
 function zoomLoupe(next, pointerX, pointerY) {
   if (!loupeImage.naturalWidth || !loupeImage.offsetWidth) return;
   const actual = actualZoom();
-  const scale = Math.min(Math.max(next, Math.min(1, actual)), Math.max(1, actual) * LOUPE_ZOOM_MOST);
+  const scale = Math.min(Math.max(next, Math.min(1, actual)), Math.max(1, actual * LOUPE_ZOOM_MOST));
   loupeZoom.x = zoomedAround(loupeZoom.x, loupeImage.offsetLeft, pointerX, loupeZoom.scale, scale);
   loupeZoom.y = zoomedAround(loupeZoom.y, loupeImage.offsetTop, pointerY, loupeZoom.scale, scale);
   loupeZoom.scale = scale;

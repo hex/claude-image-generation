@@ -454,7 +454,7 @@ wait
 - After step 4 the frames and the slider keep the size from before the reload
 - In step 5 the frames follow the window down to the narrower width and come back to the wider size when it widens again
 - After step 6 the slider still shows on the top line, under the project chips, and still works
-- After step 7 the page starts at 288 pixels both times
+- After step 7 the page starts at 272 pixels both times
 
 **Provider filter:**
 
