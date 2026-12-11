@@ -764,6 +764,11 @@ div.preview { cursor: default; }
 .tool kbd { font: inherit; font-weight: 500; color: var(--ink-3); }
 .tool.danger { color: var(--fail); }
 .tool[aria-expanded="true"] { background: var(--matte); }
+/* The selected frame's tools under the preview share the inspector's width in two equal columns, each
+   button filling its cell with its contents centred; a last one alone in its row takes the whole row. */
+.inspector-top > .tools[role="group"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.inspector-top > .tools[role="group"] > .tool { justify-content: center; min-width: 0; text-align: center; }
+.inspector-top > .tools[role="group"] > .tool:last-child:nth-child(odd) { grid-column: 1 / -1; }
 
 .inspector-section { margin-top: 18px; }
 .section-title {
