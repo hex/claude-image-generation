@@ -1245,12 +1245,17 @@ function cellOf(node) {
   return { runId: node.closest('.strip').dataset.id, name: node.dataset.provider || null };
 }
 
-function selectedNode() {
-  const entry = selection && strips.get(selection.runId);
+// The node that stands for a cell now, or null once its frame or its run has left the page.
+function nodeOf(cell) {
+  const entry = strips.get(cell.runId);
   if (!entry) return null;
-  if (selection.name === null) return entry.slot;
-  const frame = entry.frames.get(selection.name);
+  if (cell.name === null) return entry.slot;
+  const frame = entry.frames.get(cell.name);
   return frame ? frame.node : null;
+}
+
+function selectedNode() {
+  return selection && nodeOf(selection);
 }
 
 // The frames in view, in reading order, with the slot of each run in view that has no frames.
@@ -1693,7 +1698,7 @@ function showFrameSize() {
 // high as the column is wide, which a larger size saved in a wider window gives already: that size
 // stays.
 function resizeFrames(size, under) {
-  const anchor = under ? { node: under, top: under.getBoundingClientRect().top } : scrollAnchor();
+  const anchor = under ? { cell: cellOf(under), top: under.getBoundingClientRect().top } : scrollAnchor();
   const widest = widestFrame();
   frameSize = size >= widest ? Math.max(frameSize, widest) : Math.max(size, FRAME_SIZE_MIN);
   showFrameSize();
@@ -1958,20 +1963,22 @@ async function deleteListed() {
 
 // The first frame on screen and where it stands, so what you are looking at stays put when runs
 // land above it or rows above it change. A run lays out no box of its own, so the anchor is a frame
-// (or the slot of a run with none); a hidden one has an empty box. Nothing to keep at the top of the
-// page: there a new run shows itself.
+// (or the slot of a run with none); a hidden one has an empty box. The anchor is kept as its cell,
+// found again afterwards, since the same snapshot can redraw the frame's node. Nothing to keep at the
+// top of the page: there a new run shows itself.
 function scrollAnchor() {
   if (window.scrollY <= 0) return null;
   for (const node of stripList.querySelectorAll('.frame, .run-slot')) {
     const box = node.getBoundingClientRect();
-    if (box.height > 0 && box.bottom > 0) return { node, top: box.top };
+    if (box.height > 0 && box.bottom > 0) return { cell: cellOf(node), top: box.top };
   }
   return null;
 }
 
 function keepPlace(anchor) {
-  if (!anchor || !anchor.node.isConnected) return;
-  const moved = anchor.node.getBoundingClientRect().top - anchor.top;
+  const node = anchor && nodeOf(anchor.cell);
+  if (!node) return;
+  const moved = node.getBoundingClientRect().top - anchor.top;
   if (moved) window.scrollBy(0, moved);
 }
 
