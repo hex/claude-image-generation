@@ -131,7 +131,7 @@ let loupeZoom = { scale: 1, x: 0, y: 0 };
 const loupeLook = { gray: false, flipped: false };
 // A drag that pans the zoomed image: the pointer's last place and whether it has moved.
 let loupeDrag = null;
-// A pinch in Safari over the loupe: the zoom it started at.
+// A pinch in Safari over the loupe: the zoom it started at, or null.
 let loupeGesture = null;
 // What the open delete dialog asks to delete: { ids, listed, empties, busy }, or null. listed maps
 // each run id to the paths of the files the dialog said go with that run. empties is true when the
@@ -1053,21 +1053,32 @@ frameSizeInput.addEventListener('input', () => resizeFrames(Number(frameSizeInpu
 // and Cmd+wheel on macOS, resize the frames instead of zooming the page. Safari sends a pinch as
 // gesture events, scale counting from the gesture's start; a wheel event during one is its echo.
 const runsArea = document.getElementById('strips');
+// A pinch in Safari over the runs: the size it started at and the element it started on, or null.
+// Once a render has replaced that element, the gesture's later events, gestureend too, go to it
+// outside the page and never come here, so the gesture counts as over.
 let runsGesture = null;
 runsArea.addEventListener('wheel', event => {
   if (!event.ctrlKey && !(ON_MAC && event.metaKey)) return;
   event.preventDefault();
+  if (runsGesture !== null && !runsGesture.target.isConnected) runsGesture = null;
   if (runsGesture === null) resizeFrames(drawnFrameSize() * wheelFactor(event), event.target.closest('.strip'));
 }, { passive: false });
 runsArea.addEventListener('gesturestart', event => {
   event.preventDefault();
-  runsGesture = drawnFrameSize();
+  runsGesture = { size: drawnFrameSize(), target: event.target };
 });
 runsArea.addEventListener('gesturechange', event => {
   event.preventDefault();
-  resizeFrames(runsGesture * event.scale, event.target.closest('.strip'));
+  if (runsGesture === null) return;
+  resizeFrames(runsGesture.size * event.scale, event.target.closest('.strip'));
 });
 runsArea.addEventListener('gestureend', () => { runsGesture = null; });
+// A key press ends a pinch, over the runs or the loupe, whose gestureend never came, so the Ctrl or
+// Cmd that a zoom by the wheel starts with lets that zoom through.
+document.addEventListener('keydown', () => {
+  runsGesture = null;
+  loupeGesture = null;
+}, { capture: true });
 
 // - and = (or +) step the size down and up, as the slider's arrow keys do, while the focus is in
 // neither the prompt editor's text nor one of its menus and neither the loupe nor a dialog is open.
@@ -1399,6 +1410,7 @@ function openLoupe(runId, name) {
 // Back to the frame on screen when the loupe closed, which may not be the one it opened on.
 function closeLoupe() {
   loupe.classList.remove('open');
+  loupeGesture = null;
   const entry = strips.get(loupeAt.runId);
   const frame = entry && entry.frames.get(loupeAt.name);
   const view = frame && frame.node.querySelector('.view');
@@ -1554,6 +1566,7 @@ loupeStage.addEventListener('gesturestart', event => {
 });
 loupeStage.addEventListener('gesturechange', event => {
   event.preventDefault();
+  if (loupeGesture === null) return;
   const stage = loupeStage.getBoundingClientRect();
   zoomLoupe(loupeGesture * event.scale, event.clientX - stage.left, event.clientY - stage.top);
 });
