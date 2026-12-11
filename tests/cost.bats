@@ -199,3 +199,85 @@ write_finished_run() {
 image gallery: run 20261125T100000Z-00000000a1's cost record for gemini does not parse (it holds [1], not an object); its frame shows no cost" ]] || {
     cat "${BATS_TEST_TMPDIR}/stderr"; return 1; }
 }
+
+# answer_with <json> — puts a curl first on PATH that answers every request HTTP 200 with this body,
+# and gives the provider script a pane directory of this test's own to record into.
+answer_with() {
+  local stub="${BATS_TEST_TMPDIR}/stub"
+  mkdir -p "$stub"
+  printf '%s\n200\n' "$1" > "$stub/answer"
+  cat > "$stub/curl" <<'STUB'
+#!/bin/bash
+cat "$(dirname "$0")/answer"
+STUB
+  chmod +x "$stub/curl"
+  export PATH="$stub:$PATH"
+  disable_display
+  export XDG_CACHE_HOME="${BATS_TEST_TMPDIR}/cache"
+  export DISPLAY_PANE_DIR="${BATS_TEST_TMPDIR}/pane"
+  mkdir -p "$DISPLAY_PANE_DIR"
+  OUT="${BATS_TEST_TMPDIR}/out/picture.png"
+}
+
+# assert_record <provider> <model> <usage json> — the provider's cost record names the saved image,
+# the model and this usage, and no half-written record is left beside it.
+assert_record() {
+  local expected actual
+  expected=$(jq -cnS --arg image "$OUT" --arg model "$2" --argjson usage "$3" '{image: $image, model: $model, usage: $usage}')
+  actual=$(jq -cS . "$DISPLAY_PANE_DIR/costs/$1.json") || { ls -la "$DISPLAY_PANE_DIR"; return 1; }
+  [[ "$actual" == "$expected" ]] || { echo "Expected: $expected"; echo "Actual:   $actual"; return 1; }
+  [[ "$(ls -A "$DISPLAY_PANE_DIR/costs")" == "$1.json" ]] || { ls -la "$DISPLAY_PANE_DIR/costs"; return 1; }
+}
+
+@test "cost: openai.sh records its response's usage beside the image it saved" {
+  local usage='{"input_tokens":5,"input_tokens_details":{"text_tokens":5,"image_tokens":0},"output_tokens":1056,"total_tokens":1061}'
+  answer_with '{"created":1,"data":[{"b64_json":"ZmFrZQ=="}],"usage":'"$usage"'}'
+  OPENAI_API_KEY="$DUMMY_OPENAI_KEY" run "${PLUGIN_ROOT}/scripts/openai.sh" --mode generate --prompt "a cat" --output "$OUT" --model gpt-image-2
+  assert_status 0
+  assert_record openai gpt-image-2 "$usage"
+}
+
+@test "cost: gemini.sh records its response's usageMetadata beside the image it saved" {
+  local usage='{"promptTokenCount":4,"candidatesTokenCount":1120,"candidatesTokensDetails":[{"modality":"IMAGE","tokenCount":1120}],"totalTokenCount":1124}'
+  answer_with '{"candidates":[{"content":{"parts":[{"inlineData":{"mimeType":"image/png","data":"ZmFrZQ=="}}]}}],"usageMetadata":'"$usage"'}'
+  GEMINI_API_KEY="$DUMMY_GEMINI_KEY" run "${PLUGIN_ROOT}/scripts/gemini.sh" --mode generate --prompt "a cat" --output "$OUT" --model gemini-nano-banana-3
+  assert_status 0
+  assert_record gemini gemini-nano-banana-3 "$usage"
+}
+
+@test "cost: xai.sh records its response's usage beside the image it saved" {
+  local usage='{"cost_in_usd_ticks":400000000}'
+  answer_with '{"data":[{"b64_json":"ZmFrZQ==","revised_prompt":""}],"usage":'"$usage"'}'
+  XAI_API_KEY="$DUMMY_XAI_KEY" run "${PLUGIN_ROOT}/scripts/xai.sh" --mode generate --prompt "a cat" --output "$OUT" --model grok-imagine-image-2.0
+  assert_status 0
+  assert_record xai grok-imagine-image-2.0 "$usage"
+}
+
+@test "cost: openrouter.sh records its response's usage beside the image it saved" {
+  local usage='{"prompt_tokens":4,"completion_tokens":1290,"cost":0.0387}'
+  answer_with '{"choices":[{"message":{"content":"","images":[{"image_url":{"url":"data:image/png;base64,ZmFrZQ=="}}]}}],"usage":'"$usage"'}'
+  OPENROUTER_API_KEY="$DUMMY_OPENROUTER_KEY" run "${PLUGIN_ROOT}/scripts/openrouter.sh" --mode generate --prompt "a cat" --output "$OUT" --model google/gemini-nano-banana-3
+  assert_status 0
+  assert_record openrouter google/gemini-nano-banana-3 "$usage"
+}
+
+@test "cost: a response without usage is recorded as such, so the frame does not keep an earlier round's cost" {
+  answer_with '{"created":1,"data":[{"b64_json":"ZmFrZQ=="}]}'
+  mkdir -p "$DISPLAY_PANE_DIR/costs"
+  printf '%s\n' '{"model":"gpt-image-2","image":"/out/earlier-openai.png","usage":{"input_tokens":5}}' > "$DISPLAY_PANE_DIR/costs/openai.json"
+  OPENAI_API_KEY="$DUMMY_OPENAI_KEY" run "${PLUGIN_ROOT}/scripts/openai.sh" --mode generate --prompt "a cat" --output "$OUT" --model gpt-image-2
+  assert_status 0
+  assert_record openai gpt-image-2 null
+}
+
+@test "cost: a cost that cannot be recorded leaves the image saved and the frame complete, saying so" {
+  answer_with '{"created":1,"data":[{"b64_json":"ZmFrZQ=="}],"usage":{"input_tokens":5}}'
+  # A file where the costs folder goes, so the record cannot be written.
+  touch "$DISPLAY_PANE_DIR/costs"
+  OPENAI_API_KEY="$DUMMY_OPENAI_KEY" run "${PLUGIN_ROOT}/scripts/openai.sh" --mode generate --prompt "a cat" --output "$OUT" --model gpt-image-2
+  assert_status 0
+  assert_output_contains "Could not record this image's cost for the gallery"
+  [[ "$(cat "$OUT")" == fake ]] || { echo "Expected the decoded image 'fake' in $OUT"; return 1; }
+  [[ "$(tail -n 1 "$DISPLAY_PANE_DIR/status" | cut -f 2,4,5)" == "complete"$'\t'"gpt-image-2"$'\t'"$OUT" ]] || {
+    cat "$DISPLAY_PANE_DIR/status"; return 1; }
+}
