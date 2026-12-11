@@ -8,8 +8,8 @@
     gallery-server.py clients --root DIR                 print how many pages are connected
 
 Each run is a directory DIR/runs/<run-id> written by display.sh in the tmux pane's layout:
-meta.json, the status log, errors/<provider>.txt, active/<name>.<pid> tokens, .done and the
-retry-offer / .retry pair.
+meta.json, the status log, errors/<provider>.txt, costs/<provider>.json, active/<name>.<pid> tokens,
+.done and the retry-offer / .retry pair.
 """
 
 import argparse
@@ -726,7 +726,7 @@ def read_run(run_dir, held):
 
 
 # The files of a run whose change can change what the page shows of it.
-RUN_FILES = ("", "meta.json", "status", "errors", "costs", "active", ".done", "retry-offer")
+RUN_FILES = ("", "meta.json", "status", "errors", "active", ".done", "retry-offer")
 
 
 def run_files_state(run_dir):
