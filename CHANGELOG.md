@@ -5,6 +5,14 @@ This file lists every notable change to claude-image-generation. The format foll
 versioning in `YYYY.M.PATCH` format. [GitHub releases](https://github.com/hex/claude-image-generation/releases)
 cover the versions up to 2026.9.1.
 
+## Unreleased
+
+### Added
+- **Image size** on the gallery's top line: a slider that sets the size of every frame, from 96 pixels up to the width of the runs, one frame across. A run's frames wrap onto another line when they do not fit across. Ctrl+wheel or a trackpad pinch over the runs, Cmd+wheel on macOS, and the - and = keys change it too, and the page itself does not zoom. The browser remembers the size across reloads; one that blocks site data, or a saved value that is not a whole number of pixels from 96 to 8192, starts at 288 pixels. Frames smaller than 200 pixels show less: a failed frame its status and **Retry**, a frame at work no usual time, and no caption a model.
+
+### Removed
+- The gallery's age rule: runs that started over 24 hours ago, other than the newest, no longer shrink to a row of small frames with a one-line prompt, and a run under 980 pixels wide no longer shows its frames two by two. The **Image size** slider sets the size of every run's frames, and every prompt keeps its two lines.
+
 ## 2026.12.0 - 2026-12-09
 
 ### Added

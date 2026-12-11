@@ -231,19 +231,19 @@ body {
 }
 .clear-gone:hover { background: var(--matte); }
 .here { color: var(--ink); font-weight: 600; }
+/* The Image size slider, at the end of the top line: the one size every frame is drawn at. */
+.frame-size { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.frame-size input { width: 120px; margin: 0; accent-color: var(--signal); }
 
 .empty { margin: 0; padding: 24px 0; color: var(--ink-3); }
 
-/* The query container for the frames' 980px fallback is the list, not the page, so the fixed
-   new-run chip beside it keeps the viewport as its box. */
-.strips { list-style: none; margin: 0; padding: 0; container-type: inline-size; }
+.strips { list-style: none; margin: 0; padding: 0; }
 
 .strip { padding: 0 0 30px; }
 .strip:not([hidden]) ~ .strip { padding-top: 24px; border-top: 1px solid var(--rule); }
 
 .head { margin-bottom: 16px; }
 .head > p { margin: 0; }
-.compact .head { margin-bottom: 10px; }
 
 /* The run's line: its state, folder and time parted by middots, then the retry offer. */
 .line {
@@ -276,7 +276,6 @@ body {
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
-.compact .prompt { font-size: 14px; color: var(--ink-2); -webkit-line-clamp: 1; }
 .prompt[aria-expanded="true"] { -webkit-line-clamp: unset; white-space: pre-line; }
 .prompt:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; border-radius: 2px; }
 
@@ -340,8 +339,6 @@ body {
 .edit-prompt svg { width: 14px; height: 14px; }
 .copy-prompt { padding-left: 12px; }
 .edit-prompt:hover, .copy-prompt:hover { background: var(--matte); }
-.compact .edit-prompt { padding: 2px 10px 2px 8px; }
-.compact .copy-prompt { padding: 2px 10px; }
 
 /* The editor: the prompt to resend, a chip per provider, Cancel and Resend, and what a resend does. */
 .head:has(+ .editor) { margin-bottom: 0; }
@@ -433,25 +430,20 @@ body {
 
 /* ── Frames ────────────────────────────────────────────────────── */
 
-/* Four columns, as many as the providers, so a frame keeps its size whatever the run's providers;
-   a run's frames fill them from the left in provider order (app.js). A run started within the last
-   day takes the width, an older one is a strip of small squares. */
+/* Every frame is the size the Image size slider sets (app.js), whatever the run's providers; a
+   run's frames fill a line from the left in provider order and wrap onto the next when they do not
+   fit across. Small frames sit closer together. */
 .frames {
-  --cell: minmax(0, 1fr);
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(4, var(--cell));
+  grid-template-columns: repeat(auto-fill, var(--frame-size));
   gap: 16px;
   align-items: start;
 }
-.compact .frames { --cell: minmax(0, 148px); gap: 10px; }
+.small-frames .frames { gap: 10px; }
 .frame { min-width: 0; }
-
-@container (max-width: 980px) {
-  .strip:not(.compact) .frames { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 
 /* Every frame is the same square, whatever shape its image is, on the matte. */
 .plate {
@@ -488,7 +480,7 @@ body {
 .pending { padding: 0 10px; text-align: center; }
 .pending-label { display: block; font-size: 13px; font-weight: 600; color: var(--ink-2); }
 .pending-sub { display: block; margin-top: 2px; font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
-.compact .pending-sub { display: none; }
+.small-frames .pending-sub { display: none; }
 
 /* The wait, as a rule along the plate's foot that fills over this provider and model's usual time
    and stops at 92%, never claiming the image is done; dashed while the provider retries. Under
@@ -570,16 +562,16 @@ body {
   text-underline-offset: 3px;
   cursor: default;
 }
-/* Open, the square holds as a minimum and grows with the text. A compact strip keeps its squares
-   closed, as a frame opened at full size is once its run turns compact. */
-.strip:not(.compact) .frame.expanded .plate { overflow: visible; }
-.strip:not(.compact) .frame.expanded .message { display: none; }
-.strip:not(.compact) .frame.expanded .full-error { display: block; }
-.compact .frame[data-state="error"] .plate { padding: 10px; justify-content: center; align-items: center; }
-.compact .code { margin: 0; text-align: center; }
-.compact .message, .compact .more, .compact .full-error { display: none; }
-.compact .error-foot { margin-top: 8px; padding-top: 0; }
-.compact .error-foot .retry { padding: 2px 10px; font-size: 12px; }
+/* Open, the square holds as a minimum and grows with the text. Small frames keep their squares
+   closed, as a frame opened at a larger size is once the slider makes it small. */
+.strips:not(.small-frames) .frame.expanded .plate { overflow: visible; }
+.strips:not(.small-frames) .frame.expanded .message { display: none; }
+.strips:not(.small-frames) .frame.expanded .full-error { display: block; }
+.small-frames .frame[data-state="error"] .plate { padding: 10px; justify-content: center; align-items: center; }
+.small-frames .code { margin: 0; text-align: center; }
+.small-frames .message, .small-frames .more, .small-frames .full-error { display: none; }
+.small-frames .error-foot { margin-top: 8px; padding-top: 0; }
+.small-frames .error-foot .retry { padding: 2px 10px; font-size: 12px; }
 
 /* A frame whose image is no longer on disk, or that the server cannot show: a short bar that says
    so, its delete always showing, the caption under it giving the provider and the time. */
@@ -609,8 +601,8 @@ body {
 .secs { font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .frame[data-state="error"] .secs { color: var(--fail); font-weight: 600; }
 .caption .model { grid-column: 1 / -1; font-size: 12px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.compact .caption { font-size: 12px; }
-.compact .caption .model { display: none; }
+.small-frames .caption { font-size: 12px; }
+.small-frames .caption .model { display: none; }
 
 /* A frame's buttons, on hover or keyboard focus, in the bottom-right corner of its image. */
 .actions {

@@ -52,6 +52,7 @@ const confirmBody = document.getElementById('confirm-body');
 const confirmFiles = document.getElementById('confirm-files');
 const confirmCancel = document.getElementById('confirm-cancel');
 const confirmDelete = document.getElementById('confirm-delete');
+const frameSizeInput = document.getElementById('frame-size');
 
 // The four providers run-all.sh can run, in the order a run's frames show in, with the names the
 // page shows. A frame of any other provider comes after them.
@@ -64,8 +65,22 @@ const ASPECT_RATIOS = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', 
 const SIZE_TIERS = ['1K', '2K', '4K'];
 const THEME_KEY = 'gallery-theme';
 const PROVIDERS_OFF_KEY = 'gallery-providers-off';
-// A run started within this long ago shows full size; an older one is a compact strip.
-const FULL_SIZE_MS = 24 * 60 * 60 * 1000;
+const FRAME_SIZE_KEY = 'gallery-frame-size';
+// The frame size the Image size slider starts at: about a quarter of the runs column in a window
+// 1440 pixels wide, so four frames fit across.
+const FRAME_SIZE_DEFAULT = 288;
+// The slider's least size and its step. Its greatest is the runs column's width, one frame across.
+const FRAME_SIZE_MIN = 96;
+const FRAME_SIZE_STEP = 16;
+// The largest saved size the page takes, wider than any runs column: a size saved in a wide window
+// comes back whole when the window is wide again.
+const FRAME_SIZE_MOST = 8192;
+// Frames drawn smaller than this show less text: a failed frame only its status, no model line.
+const SMALL_FRAME = 200;
+// A wheel or pinch event multiplies a size by e to the minus its pixels times WHEEL_ZOOM, counting
+// at most WHEEL_MOST pixels, so a mouse wheel's notch steps the size and a pinch glides it.
+const WHEEL_ZOOM = 0.01;
+const WHEEL_MOST = 25;
 
 const ON_MAC = /Mac/.test(navigator.platform);
 const REVEAL_LABEL = ON_MAC ? 'Reveal in Finder' : 'Show in folder';
@@ -894,7 +909,6 @@ function applyFilter() {
   clearGone.hidden = !gone;
   clearGone.textContent = 'Clear ' + counted(gone, 'gone run') + '\u2026';
   runCount.textContent = shown + (shown === 1 ? ' run' : ' runs');
-  sizeStrips();
 }
 
 // What the page says when no run is in view: there are none yet, every provider is off, the project
@@ -921,17 +935,113 @@ providerToggles.append(...PROVIDERS.map(([key, name]) => {
   return el('li', null, toggle);
 }));
 
-// The newest run in view, and every run started within FULL_SIZE_MS, show full size; the rest are
-// compact strips.
-function sizeStrips() {
-  let newest = true;
-  for (const node of stripList.children) {
-    if (node.hidden) continue;
-    const started = Date.parse(strips.get(node.dataset.id).run.started_at);
-    node.classList.toggle('compact', !newest && !(Date.now() - started < FULL_SIZE_MS));
-    newest = false;
+// ── Frame size ───────────────────────────────────────────────────
+
+// The size every frame is drawn at, as the Image size slider, the - and = keys and Ctrl+wheel or a
+// pinch over the runs set it. A size saved in a wider window can be wider than the runs column;
+// the frames are then as wide as the column, and the saved size stays.
+let frameSize = savedFrameSize();
+
+// A browser that blocks site data throws on any use of localStorage. The page then starts at
+// FRAME_SIZE_DEFAULT, and a size set on it lasts until the page reloads.
+function savedFrameSize() {
+  try {
+    return parseFrameSize(localStorage.getItem(FRAME_SIZE_KEY)) ?? FRAME_SIZE_DEFAULT;
+  } catch (error) {
+    if (!(error instanceof DOMException)) throw error;
+    return FRAME_SIZE_DEFAULT;
   }
 }
+
+// A saved size: whole pixels from FRAME_SIZE_MIN to FRAME_SIZE_MOST, else null.
+function parseFrameSize(saved) {
+  if (typeof saved !== 'string' || !/^[0-9]+$/.test(saved)) return null;
+  const size = Number(saved);
+  return size >= FRAME_SIZE_MIN && size <= FRAME_SIZE_MOST ? size : null;
+}
+
+function rememberFrameSize() {
+  try {
+    localStorage.setItem(FRAME_SIZE_KEY, String(Math.round(frameSize)));
+  } catch (error) {
+    if (!(error instanceof DOMException)) throw error;
+  }
+}
+
+// The widest frame the runs column holds, one frame across.
+function widestFrame() {
+  return Math.max(FRAME_SIZE_MIN, stripList.clientWidth);
+}
+
+function drawnFrameSize() {
+  return Math.min(frameSize, widestFrame());
+}
+
+// Draws every frame at the size asked for, no wider than the column, and sets the slider to it.
+function showFrameSize() {
+  const drawn = drawnFrameSize();
+  stripList.style.setProperty('--frame-size', drawn + 'px');
+  stripList.classList.toggle('small-frames', drawn < SMALL_FRAME);
+  // The greatest first: a lower one would pull the value down with it.
+  frameSizeInput.max = String(widestFrame());
+  frameSizeInput.value = String(drawn);
+  frameSizeInput.setAttribute('aria-valuetext', Math.round(drawn) + ' pixels');
+}
+
+// Sets and saves a size, within what the column holds, keeping the run under the pointer (under,
+// for the wheel and a pinch) or else the first run on screen where it is.
+function resizeFrames(size, under) {
+  const anchor = under ? { node: under, top: under.getBoundingClientRect().top } : scrollAnchor();
+  frameSize = Math.min(Math.max(size, FRAME_SIZE_MIN), widestFrame());
+  showFrameSize();
+  rememberFrameSize();
+  keepPlace(anchor);
+}
+
+// What a wheel event, or the wheel event a pinch arrives as, multiplies a size by: below 1 for a
+// pinch in or a wheel turned toward you.
+function wheelFactor(event) {
+  const pixels = event.deltaY * (event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? innerHeight : 1);
+  return Math.exp(-Math.min(WHEEL_MOST, Math.max(-WHEEL_MOST, pixels)) * WHEEL_ZOOM);
+}
+
+frameSizeInput.min = String(FRAME_SIZE_MIN);
+frameSizeInput.step = String(FRAME_SIZE_STEP);
+showFrameSize();
+new ResizeObserver(showFrameSize).observe(stripList);
+frameSizeInput.addEventListener('input', () => resizeFrames(Number(frameSizeInput.value), null));
+
+// Ctrl+wheel and a trackpad pinch, which Chromium and Firefox send as a wheel event with ctrlKey set,
+// and Cmd+wheel on macOS, resize the frames instead of zooming the page. Safari sends a pinch as
+// gesture events, scale counting from the gesture's start; a wheel event during one is its echo.
+const runsArea = document.getElementById('strips');
+let runsGesture = null;
+runsArea.addEventListener('wheel', event => {
+  if (!event.ctrlKey && !(ON_MAC && event.metaKey)) return;
+  event.preventDefault();
+  if (runsGesture === null) resizeFrames(drawnFrameSize() * wheelFactor(event), event.target.closest('.strip'));
+}, { passive: false });
+runsArea.addEventListener('gesturestart', event => {
+  event.preventDefault();
+  runsGesture = drawnFrameSize();
+});
+runsArea.addEventListener('gesturechange', event => {
+  event.preventDefault();
+  resizeFrames(runsGesture * event.scale, event.target.closest('.strip'));
+});
+runsArea.addEventListener('gestureend', () => { runsGesture = null; });
+
+// - and = (or +) step the size down and up, as the slider's arrow keys do, while the focus is in no
+// text field and neither the loupe nor a dialog is open. With Cmd or Ctrl they zoom the page.
+document.addEventListener('keydown', event => {
+  const step = { '-': -1, '=': 1, '+': 1 }[event.key];
+  if (!step || event.metaKey || event.ctrlKey || event.altKey || !loupe.hidden || confirmDialog.open) return;
+  if (event.target instanceof Element && event.target.closest('textarea, select, input:not([type="range"]), [contenteditable]')) return;
+  event.preventDefault();
+  if (step > 0) frameSizeInput.stepUp();
+  else frameSizeInput.stepDown();
+  resizeFrames(Number(frameSizeInput.value), null);
+});
 
 // ── Deleting ─────────────────────────────────────────────────────
 
@@ -1330,8 +1440,7 @@ for (const input of themeInputs) {
   });
 }
 
-// The page's clock: the times, the retry countdowns and the seconds of frames at work, and which
-// runs have aged out of full size.
+// The page's clock: the times, the retry countdowns and the seconds of frames at work.
 setInterval(() => {
   for (const time of stripList.querySelectorAll('time.when')) setText(time, relative(time.dateTime));
   for (const entry of strips.values()) {
@@ -1340,7 +1449,6 @@ setInterval(() => {
   }
   for (const left of stripList.querySelectorAll('.left')) setText(left, timeLeft(Number(left.dataset.ends)));
   for (const secs of stripList.querySelectorAll('.secs[data-since]')) setText(secs, elapsed(Number(secs.dataset.since)));
-  sizeStrips();
 }, 1000);
 
 // A server of another version, which an open tab reconnects to after a plugin update, can send

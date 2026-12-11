@@ -432,9 +432,29 @@ wait
 **Layout:**
 
 1. Run `/generate-image a glass bird, with xAI only`, then `/generate-image a clay bowl, with OpenAI and OpenRouter only`
-2. Narrow the window until the runs are less than 980 pixels wide, then widen it again
+2. Narrow the window until a four-provider run's frames no longer fit across, then widen it again
 
-**Expected:** The xAI run shows one frame at the left edge, and the second run shows OpenAI then OpenRouter from the left, each frame the same size as a frame of a four-provider run. Compact runs pack their small frames from the left the same way. Under 980 pixels a full-size run shows its frames two by two, starting at the left. Each caption, and each toggle under Providers, shows the provider's mark before its name in the text's color, in light and in dark: the four-pointed star for Gemini, the Blossom for OpenAI, the SpaceX X with its swoosh for xAI, and the arrows for OpenRouter.
+**Expected:** The xAI run shows one frame at the left edge, and the second run shows OpenAI then OpenRouter from the left, each frame the same size as a frame of a four-provider run. Once they no longer fit across, a run's frames wrap onto another line, starting at the left, and keep their size. Each caption, and each toggle under Providers, shows the provider's mark before its name in the text's color, in light and in dark: the four-pointed star for Gemini, the Blossom for OpenAI, the SpaceX X with its swoosh for xAI, and the arrows for OpenRouter.
+
+**Image size:**
+
+1. With runs that include a failed frame and a frame at work on the page, drag **Image size** at the end of the top line to its left end, then to its right end, then back to the middle
+2. Tab to the slider and press Left and Right. Then click an empty part of the page and press - and =, then + (Shift+=)
+3. Scroll down so a run sits partway down the window, point at it, hold Ctrl and turn the scroll wheel, then pinch on the trackpad. On macOS, hold Cmd and turn the wheel too
+4. Reload the page
+5. Drag the slider to its right end, narrow the window by half, then widen it again
+6. Narrow the window to less than 720 pixels
+7. In the page's developer console, run `localStorage.setItem('gallery-frame-size', '50')` and reload, then the same with `'abc'`
+
+**Expected:**
+
+- After step 1, at the left end every frame is 96 pixels across, a run's frames sit side by side and wrap when they do not fit across. Below 200 pixels a failed frame shows its status and a small **Retry** but no message, a frame at work no usual time, and no caption shows a model; at 200 pixels and up each comes back. At the right end each run shows one frame per line, as wide as the runs. Every prompt stays cut to two lines at every size
+- In step 2 each key press changes the size by 16 pixels, and a screen reader reads the slider as `Image size` with its value in pixels; - and = do the same, and do nothing while the focus is in the prompt editor
+- In step 3 the frames grow and shrink with the wheel and the pinch, the page itself does not zoom (the browser shows no zoom level), and the run under the pointer stays in place on screen
+- After step 4 the frames and the slider keep the size from before the reload
+- In step 5 the frames follow the window down to the narrower width and come back to the wider size when it widens again
+- After step 6 the slider still shows on the top line, under the project chips, and still works
+- After step 7 the page starts at 288 pixels both times
 
 **Provider filter:**
 
