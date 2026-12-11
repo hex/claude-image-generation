@@ -206,7 +206,7 @@ body {
 .canvas { min-width: 0; padding: 26px 40px 80px; }
 .canvas:focus { outline: none; }
 
-/* Where you are, how many runs it holds, and whether the page is live. */
+/* Where you are, how many runs it holds, the buttons that act on them and the Image size slider. */
 .top {
   display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
   min-height: 28px; margin: 0 0 22px;
@@ -231,19 +231,19 @@ body {
 }
 .clear-gone:hover { background: var(--matte); }
 .here { color: var(--ink); font-weight: 600; }
+/* The Image size slider, at the end of the top line: the one size every frame is drawn at. */
+.frame-size { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.frame-size input { width: 120px; margin: 0; accent-color: var(--signal); }
 
 .empty { margin: 0; padding: 24px 0; color: var(--ink-3); }
 
-/* The query container for the frames' 980px fallback is the list, not the page, so the fixed
-   new-run chip beside it keeps the viewport as its box. */
-.strips { list-style: none; margin: 0; padding: 0; container-type: inline-size; }
+.strips { list-style: none; margin: 0; padding: 0; }
 
 .strip { padding: 0 0 30px; }
 .strip:not([hidden]) ~ .strip { padding-top: 24px; border-top: 1px solid var(--rule); }
 
 .head { margin-bottom: 16px; }
 .head > p { margin: 0; }
-.compact .head { margin-bottom: 10px; }
 
 /* The run's line: its state, folder and time parted by middots, then the retry offer. */
 .line {
@@ -276,7 +276,6 @@ body {
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
-.compact .prompt { font-size: 14px; color: var(--ink-2); -webkit-line-clamp: 1; }
 .prompt[aria-expanded="true"] { -webkit-line-clamp: unset; white-space: pre-line; }
 .prompt:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; border-radius: 2px; }
 
@@ -306,15 +305,6 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-.note {
-  margin: 4px 0 0;
-  font: 11px/1.4 var(--mono);
-  color: var(--fail);
-  overflow-wrap: anywhere;
-}
-.note:empty { display: none; }
-.offer .note { margin: 0; }
-
 /* The run's delete button, last on its line; a run at work has none. */
 .trash {
   display: grid; place-items: center;
@@ -340,8 +330,6 @@ body {
 .edit-prompt svg { width: 14px; height: 14px; }
 .copy-prompt { padding-left: 12px; }
 .edit-prompt:hover, .copy-prompt:hover { background: var(--matte); }
-.compact .edit-prompt { padding: 2px 10px 2px 8px; }
-.compact .copy-prompt { padding: 2px 10px; }
 
 /* The editor: the prompt to resend, a chip per provider, Cancel and Resend, and what a resend does. */
 .head:has(+ .editor) { margin-bottom: 0; }
@@ -395,8 +383,6 @@ body {
 .send kbd { font: inherit; font-weight: 500; opacity: .75; }
 .send:disabled, .editor-bar .cancel:disabled { opacity: .5; }
 .editor-note { margin: 8px 0 0; font-size: 12px; color: var(--ink-3); }
-.editor-error { margin: 6px 0 0; font: 12px/1.4 var(--mono); color: var(--fail); overflow-wrap: anywhere; white-space: pre-wrap; }
-.editor-error:empty { display: none; }
 
 /* What a delete will remove, every image file by its path, asked before anything goes; then, when
    not everything went, what stayed and why. */
@@ -433,25 +419,20 @@ body {
 
 /* ── Frames ────────────────────────────────────────────────────── */
 
-/* Four columns, as many as the providers, so a frame keeps its size whatever the run's providers;
-   a run's frames fill them from the left in provider order (app.js). A run started within the last
-   day takes the width, an older one is a strip of small squares. */
+/* Every frame is the size the Image size slider sets (app.js), whatever the run's providers; a
+   run's frames fill a line from the left in provider order and wrap onto the next when they do not
+   fit across. Small frames sit closer together. */
 .frames {
-  --cell: minmax(0, 1fr);
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(4, var(--cell));
+  grid-template-columns: repeat(auto-fill, var(--frame-size));
   gap: 16px;
   align-items: start;
 }
-.compact .frames { --cell: minmax(0, 148px); gap: 10px; }
+.small-frames .frames { gap: 10px; }
 .frame { min-width: 0; }
-
-@container (max-width: 980px) {
-  .strip:not(.compact) .frames { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 
 /* Every frame is the same square, whatever shape its image is, on the matte. */
 .plate {
@@ -488,7 +469,7 @@ body {
 .pending { padding: 0 10px; text-align: center; }
 .pending-label { display: block; font-size: 13px; font-weight: 600; color: var(--ink-2); }
 .pending-sub { display: block; margin-top: 2px; font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
-.compact .pending-sub { display: none; }
+.small-frames .pending-sub { display: none; }
 
 /* The wait, as a rule along the plate's foot that fills over this provider and model's usual time
    and stops at 92%, never claiming the image is done; dashed while the provider retries. Under
@@ -570,16 +551,16 @@ body {
   text-underline-offset: 3px;
   cursor: default;
 }
-/* Open, the square holds as a minimum and grows with the text. A compact strip keeps its squares
-   closed, as a frame opened at full size is once its run turns compact. */
-.strip:not(.compact) .frame.expanded .plate { overflow: visible; }
-.strip:not(.compact) .frame.expanded .message { display: none; }
-.strip:not(.compact) .frame.expanded .full-error { display: block; }
-.compact .frame[data-state="error"] .plate { padding: 10px; justify-content: center; align-items: center; }
-.compact .code { margin: 0; text-align: center; }
-.compact .message, .compact .more, .compact .full-error { display: none; }
-.compact .error-foot { margin-top: 8px; padding-top: 0; }
-.compact .error-foot .retry { padding: 2px 10px; font-size: 12px; }
+/* Open, the square holds as a minimum and grows with the text. Small frames keep their squares
+   closed, as a frame opened at a larger size is once the slider makes it small. */
+.strips:not(.small-frames) .frame.expanded .plate { overflow: visible; }
+.strips:not(.small-frames) .frame.expanded .message { display: none; }
+.strips:not(.small-frames) .frame.expanded .full-error { display: block; }
+.small-frames .frame[data-state="error"] .plate { padding: 10px; justify-content: center; align-items: center; }
+.small-frames .code { margin: 0; text-align: center; }
+.small-frames .message, .small-frames .more, .small-frames .full-error { display: none; }
+.small-frames .error-foot { margin-top: 8px; padding-top: 0; }
+.small-frames .error-foot .retry { padding: 2px 10px; font-size: 12px; }
 
 /* A frame whose image is no longer on disk, or that the server cannot show: a short bar that says
    so, its delete always showing, the caption under it giving the provider and the time. */
@@ -609,8 +590,8 @@ body {
 .secs { font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .frame[data-state="error"] .secs { color: var(--fail); font-weight: 600; }
 .caption .model { grid-column: 1 / -1; font-size: 12px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.compact .caption { font-size: 12px; }
-.compact .caption .model { display: none; }
+.small-frames .caption { font-size: 12px; }
+.small-frames .caption .model { display: none; }
 
 /* A frame's buttons, on hover or keyboard focus, in the bottom-right corner of its image. */
 .actions {
@@ -641,6 +622,8 @@ body {
   cursor: default;
 }
 .act:hover { background: var(--rule); }
+/* A toggle that is on, as the loupe's Grayscale and Flip horizontally. */
+.act[aria-pressed="true"] { background: var(--ink); color: var(--canvas); }
 .act:disabled { opacity: .5; }
 .act svg { width: 14px; height: 14px; }
 
@@ -686,13 +669,30 @@ body {
   transform: scale(.98);
 }
 .loupe.open .loupe-frame { transform: none; }
-/* The image at its own size or smaller, never stretched, leaving room for the caption under it. */
+/* What the image is shown in, all the room above the caption: a zoomed image stays inside it. */
+.loupe-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  align-self: stretch;
+  overflow: hidden;
+}
+/* The image fitted in the stage and centred, at its own size or smaller, never stretched. app.js
+   zooms and pans it with a transform from its top left corner, and the zoom is never animated. */
 .loupe-image {
+  position: absolute;
+  inset: 0;
+  margin: auto;
   max-width: 100%;
-  max-height: calc(100vh - 176px);
+  max-height: 100%;
   border-radius: 4px;
   box-shadow: 0 0 0 1px var(--rule);
+  transform-origin: 0 0;
+  touch-action: none;
 }
+.loupe.pannable .loupe-image { cursor: grab; }
+.loupe.panning .loupe-image { cursor: grabbing; }
+.loupe.gray .loupe-image { filter: grayscale(1); }
 .loupe-caption { width: min(640px, 100%); }
 /* The loupe's facts line: provider, model, seconds, parted by middots. */
 .print {
@@ -720,7 +720,53 @@ body {
   gap: 2px;
 }
 
-/* ── Motion: the image developing, the loupe, the wait rule ── */
+/* ── Toasts ────────────────────────────────────────────────────── */
+
+/* What the page reports, stacked in the window's bottom right corner, which the loupe's caption
+   leaves free in a wide window. app.js moves them into the loupe and the delete dialog while either
+   is open, so they show over the loupe and over the dialog's backdrop, and a screen reader finds them
+   in the open one. Errors stack over the rest. The stack takes no clicks; its toasts do. */
+.toasts {
+  position: fixed;
+  right: calc(16px + env(safe-area-inset-right));
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  z-index: 60;
+  width: min(380px, calc(100vw - 32px));
+  pointer-events: none;
+  font-size: 13px; line-height: 1.4;
+  color: var(--ink);
+}
+.toast-list { display: flex; flex-direction: column; gap: 8px; }
+.toast-list:not(:empty) + .toast-list:not(:empty) { margin-top: 8px; }
+.toast {
+  display: flex; align-items: flex-start; gap: 8px;
+  padding: 10px 8px 10px 14px;
+  border-radius: 10px;
+  pointer-events: auto;
+  opacity: 0;
+  transform: translateY(8px);
+}
+.toast.shown { opacity: 1; transform: none; }
+.toast-words { flex: 1; min-width: 0; padding: 2px 0; }
+/* The run or frame a toast concerns, on one line. */
+.toast-about {
+  display: block; margin-bottom: 2px;
+  font-size: 12px; color: var(--ink-2);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+/* An error can hold a script's last lines of output: kept as written, scrolling past a few lines, and
+   selectable to copy. */
+.toast-text { display: block; overflow-wrap: anywhere; }
+.toast.error .toast-text {
+  max-height: 160px; overflow-y: auto;
+  font: 12px/1.4 var(--mono); color: var(--fail);
+  white-space: pre-wrap;
+  -webkit-user-select: text; user-select: text;
+  cursor: text;
+}
+.toast-close { flex: none; }
+
+/* ── Motion: the image developing, the loupe, the wait rule, the toasts ── */
 
 @media (prefers-reduced-motion: no-preference) {
   .view img { transition: opacity 140ms linear; }
@@ -731,6 +777,7 @@ body {
   }
   .loupe { transition: opacity 200ms var(--ease-power2); }
   .loupe-frame { transition: transform 200ms var(--ease-power2); }
+  .toast { transition: opacity 160ms var(--ease-power2), transform 160ms var(--ease-power2); }
 }
 @media (prefers-reduced-motion: reduce) {
   .actions { transition: none; }

@@ -18,6 +18,14 @@ const ICONS = {
   'pencil-simple': 'M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63ZM92.69,208H48V163.31l88-88L180.69,120ZM192,108.68,147.31,64l24-24L216,84.68Z',
   'x': 'M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z',
 };
+// Icons drawn for this page on the same 256 square, in the line weight of the ones above: two
+// overlapping squares for copy, a circle half filled for grayscale, and a triangle and its outline
+// either side of a dashed line for flip.
+const DRAWN_ICONS = {
+  'copy': 'M40,88H168V216H40ZM56,104V200H152V104ZM88,40H216V168H168V152H200V56H104V88H88Z',
+  'circle-half': 'M128,32A96,96,0,1,1,128,224A96,96,0,1,1,128,32ZM128,48A80,80,0,1,0,128,208A80,80,0,1,0,128,48ZM128,48V208A80,80,0,0,1,128,48Z',
+  'flip-horizontal': 'M112,56V200H24ZM144,56L232,200H144ZM160,112V184H204ZM120,24H136V56H120ZM120,88H136V120H120ZM120,152H136V184H120ZM120,216H136V240H120Z',
+};
 
 // Providers' own marks as path data on a 24 by 24 square. Gemini's and OpenRouter's are read out of
 // Simple Icons 16.40.0 (icons/<slug>.svg: googlegemini, openrouter). OpenAI's is the Blossom from
@@ -34,14 +42,13 @@ const stripList = document.getElementById('strip-list');
 const empty = document.getElementById('empty');
 const sessionList = document.getElementById('sessions');
 const providerToggles = document.getElementById('provider-toggles');
-const connection = document.getElementById('connection');
 const here = document.getElementById('here');
 const runCount = document.getElementById('run-count');
 const fresh = document.getElementById('fresh');
 const loupe = document.getElementById('loupe');
+const loupeStage = document.getElementById('loupe-stage');
 const loupeImage = document.getElementById('loupe-image');
 const loupePrint = document.getElementById('loupe-print');
-const loupeNote = document.getElementById('loupe-note');
 const loupePrompt = document.getElementById('loupe-prompt');
 const themeInputs = [...document.querySelectorAll('.theme input')];
 const deleteProject = document.getElementById('delete-project');
@@ -52,6 +59,10 @@ const confirmBody = document.getElementById('confirm-body');
 const confirmFiles = document.getElementById('confirm-files');
 const confirmCancel = document.getElementById('confirm-cancel');
 const confirmDelete = document.getElementById('confirm-delete');
+const frameSizeInput = document.getElementById('frame-size');
+const toastRegion = document.getElementById('toasts');
+const toastErrors = document.getElementById('toast-errors');
+const toastNews = document.getElementById('toast-news');
 
 // The four providers run-all.sh can run, in the order a run's frames show in, with the names the
 // page shows. A frame of any other provider comes after them.
@@ -64,19 +75,52 @@ const ASPECT_RATIOS = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', 
 const SIZE_TIERS = ['1K', '2K', '4K'];
 const THEME_KEY = 'gallery-theme';
 const PROVIDERS_OFF_KEY = 'gallery-providers-off';
-// A run started within this long ago shows full size; an older one is a compact strip.
-const FULL_SIZE_MS = 24 * 60 * 60 * 1000;
+const FRAME_SIZE_KEY = 'gallery-frame-size';
+// The frame size the Image size slider starts at: four frames and their gaps fit across the runs
+// column of a window 1440 pixels wide, 1160 pixels.
+const FRAME_SIZE_DEFAULT = 272;
+// The slider's least size and its step. Its greatest stands for the runs column's width, one frame
+// across.
+const FRAME_SIZE_MIN = 96;
+const FRAME_SIZE_STEP = 16;
+// The largest saved size the page takes, wider than any runs column: a size saved in a wide window
+// comes back whole when the window is wide again.
+const FRAME_SIZE_MOST = 8192;
+// Frames drawn smaller than this show less text: a failed frame only its status, no model line.
+const SMALL_FRAME = 200;
+// A wheel event multiplies a size by e to the minus its pixels times a rate, counting at most so
+// many pixels. A pinch arrives as a wheel event with ctrlKey set, as Ctrl+wheel does, in small
+// steps of its own: PINCH_ZOOM follows the fingers and PINCH_MOST makes a Ctrl+wheel notch a step.
+// Any other wheel event goes by WHEEL_ZOOM, so a trackpad swipe of a few hundred pixels zooms
+// about twice and a mouse wheel's notch about a fifth.
+const PINCH_ZOOM = 0.01;
+const PINCH_MOST = 25;
+const WHEEL_ZOOM = 0.002;
+const WHEEL_MOST = 100;
 
 const ON_MAC = /Mac/.test(navigator.platform);
 const REVEAL_LABEL = ON_MAC ? 'Reveal in Finder' : 'Show in folder';
 const RESEND_KEYS = ON_MAC ? '\u2318\u21a9' : 'Ctrl+\u21a9';
+const COPY_KEYS = ON_MAC ? '\u2318C' : 'Ctrl+C';
 const NO_RUNS = 'No image runs yet. Images from Claude Code show up here while they generate.';
 const TITLE = 'Gallery \u00b7 Image Generation';
 const LOUPE_MS = 200;
-// How long the note that a resend started stays under its run's line.
-const RESEND_NOTE_MS = 10000;
-// How long the note that says whether Copy prompt copied stays under its run's line.
-const COPY_NOTE_MS = 4000;
+// How far the loupe zooms in: to this many times the image's actual size, one image pixel to eight
+// pixels of the screen.
+const LOUPE_ZOOM_MOST = 8;
+// How far Shift and an arrow key move an image larger than the loupe: a tenth of the room it has.
+const LOUPE_PAN_STEP = 0.1;
+// How long a toast that reports no error stays: that a resend started, that a copy went to the
+// clipboard, that the page is live again.
+const RESEND_TOAST_MS = 10000;
+const COPY_TOAST_MS = 4000;
+const LIVE_TOAST_MS = 3000;
+// How long a toast takes to come in or go, and how many capped toasts show at once: past that the
+// oldest of them goes.
+const TOAST_MS = 160;
+const TOASTS_MOST = 4;
+// How much of a prompt a toast quotes to name its run.
+const RUN_LABEL_CHARS = 40;
 // The lines the editor's prompt grows to with its text before it scrolls.
 const EDITOR_ROWS = 16;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -91,6 +135,15 @@ let unseen = 0;
 let firstSnapshot = true;
 let loupeAt = null;
 let loupeClosing = 0;
+// The loupe's zoom, 1 at the size that fits, and how far the zoomed image is moved from where it
+// sits fitted, in CSS pixels. Every image opens fitted.
+let loupeZoom = { scale: 1, x: 0, y: 0 };
+// Grayscale and flipped stay on from image to image until the loupe closes.
+const loupeLook = { gray: false, flipped: false };
+// A drag that pans the zoomed image: the pointer's last place and whether it has moved.
+let loupeDrag = null;
+// A pinch in Safari over the loupe: the zoom it started at, or null.
+let loupeGesture = null;
 // What the open delete dialog asks to delete: { ids, listed, empties, busy }, or null. listed maps
 // each run id to the paths of the files the dialog said go with that run. empties is true when the
 // runs are every run of the project in view, so the page goes back to All projects once they go.
@@ -108,7 +161,7 @@ function el(tag, attrs, ...children) {
 }
 
 function icon(name) {
-  return pathIcon(ICONS[name], 256);
+  return pathIcon(ICONS[name] || DRAWN_ICONS[name], 256);
 }
 
 // A provider's mark, which app.css sizes to the text beside it, or null for a provider with none.
@@ -262,27 +315,32 @@ function imageUrl(run, card) {
   return 'img/' + [run.id, card.name, String(card.image.n)].map(encodeURIComponent).join('/');
 }
 
-// unanswered is the note when no answer comes back: a request cut off with the server it reached may
-// still have done its work.
-async function post(url, button, note, unanswered = 'Could not reach the gallery server.') {
+// A refusal shows as an error toast from source, a run's or a frame's { key, about }, and a new
+// request takes back the one it showed before. unanswered is the error when no answer comes back: a
+// request cut off with the server it reached may still have done its work.
+async function post(url, button, source, unanswered = 'Could not reach the gallery server.') {
   button.disabled = true;
   button.setAttribute('aria-busy', 'true');
-  note.textContent = '';
+  dismissToast(source.key);
   try {
     const response = await fetch(url, { method: 'POST' });
     const answer = await response.json().catch(() => ({}));
-    if (!response.ok) note.textContent = answer.error || 'The server answered ' + response.status + '.';
+    if (!response.ok) toast(source.key, answer.error || 'The server answered ' + response.status + '.', { about: source.about, error: true });
   } catch (error) {
-    note.textContent = unanswered;
+    toast(source.key, unanswered, { about: source.about, error: true });
   } finally {
     button.disabled = false;
     button.removeAttribute('aria-busy');
   }
 }
 
-function revealButton(urlOf, note) {
+// sourceOf gives null once the image's run has left the page, and the click then does nothing.
+function revealButton(urlOf, sourceOf) {
   const button = el('button', { type: 'button', class: 'act', 'aria-label': REVEAL_LABEL, 'data-key': 'reveal' }, icon('folder-open'));
-  button.addEventListener('click', () => post(urlOf().replace(/^img\//, 'reveal/'), button, note));
+  button.addEventListener('click', () => {
+    const source = sourceOf();
+    if (source) post(urlOf().replace(/^img\//, 'reveal/'), button, source);
+  });
   return button;
 }
 
@@ -343,7 +401,7 @@ function imagePlate(run, card, frame) {
   image.src = url;
   const view = el('button', { type: 'button', class: 'view', 'data-key': 'view' }, image);
   view.addEventListener('click', () => openLoupe(run.id, card.name));
-  return [view, el('div', { class: 'actions slab' }, revealButton(() => url, frame.note), fullSizeLink(url), frameTrash(run, card))];
+  return [view, el('div', { class: 'actions slab' }, revealButton(() => url, () => frameSource(run, card.name)), fullSizeLink(url), frameTrash(run, card))];
 }
 
 // A frame whose image is no longer on disk: a short bar that says so.
@@ -410,8 +468,8 @@ function errorPlate(run, card, frame) {
   const foot = el('div', { class: 'error-foot' });
   if (card.retryable) {
     const retry = el('button', { type: 'button', class: 'retry', 'data-key': 'retry-frame', 'aria-label': 'Retry ' + providerName(card.name) }, el('span', { text: 'Retry' }));
-    retry.addEventListener('click', () => post('retry/' + [run.id, card.name].map(encodeURIComponent).join('/'), retry, frame.note,
-      'The gallery server did not answer. The retry may have started; if it did, this frame shows it.'));
+    retry.addEventListener('click', () => post('retry/' + [run.id, card.name].map(encodeURIComponent).join('/'), retry, frameSource(run, card.name),
+      'The gallery server did not answer. The retry may have started; if it did, its frame shows it.'));
     foot.append(retry);
   }
   if (error.full) {
@@ -471,16 +529,15 @@ function printParts(run, card) {
 
 function frameNode(run, card, entry) {
   const plate = el('div', { class: 'plate' });
-  const note = el('p', { class: 'note', 'aria-live': 'polite' });
   const node = el('li', { class: 'frame', 'data-state': card.state });
-  const frame = { node, plate, note, entry };
+  const frame = { node, plate, entry };
   const state = frameState(run, card);
   plate.append(...state.plate(run, card, frame));
   const caption = el('p', { class: 'caption' },
     el('span', { class: 'provider' }, providerMark(card.name), providerName(card.name)),
     state.secs(run, card, entry),
     card.model ? el('span', { class: 'model', text: card.model }) : null);
-  node.append(plate, caption, note);
+  node.append(plate, caption);
   return node;
 }
 
@@ -539,14 +596,13 @@ function headNode(run) {
     line.append(copy);
   }
   if (run.retry && run.retry.length) {
-    const note = el('span', { class: 'note', 'aria-live': 'polite' });
     const left = run.retry_seconds && run.retry_ends_ms
       ? el('span', { class: 'left', 'data-ends': String(run.retry_ends_ms), text: timeLeft(run.retry_ends_ms) })
       : null;
     const button = el('button', { type: 'button', class: 'retry', 'data-key': 'retry', 'aria-label': 'Retry failed: ' + run.retry.map(providerName).join(', ') },
       el('span', { text: 'Retry failed' }), left);
-    button.addEventListener('click', () => post('retry/' + encodeURIComponent(run.id), button, note));
-    line.append(el('span', { class: 'offer' }, button, note));
+    button.addEventListener('click', () => post('retry/' + encodeURIComponent(run.id), button, { key: 'run:' + run.id, about: runLabel(run) }));
+    line.append(el('span', { class: 'offer' }, button));
   }
   if (run.status !== 'live') {
     const trash = el('button', { type: 'button', class: 'trash', 'data-key': 'delete', 'aria-label': 'Delete this run and its images', title: 'Delete run' }, icon('trash'));
@@ -586,12 +642,15 @@ function showPrompt(entry) {
   if (prompt) prompt.setAttribute('aria-expanded', String(entry.promptOpen));
 }
 
+// Every copy, of a prompt or of an image, reports in the one copy toast, so the newest says what the
+// clipboard holds.
 async function copyPrompt(entry) {
+  const about = runLabel(entry.run);
   try {
     await navigator.clipboard.writeText(entry.run.prompt);
-    noteUnderLine(entry, 'Copied the prompt.', COPY_NOTE_MS);
+    toast('copy', 'Copied the prompt.', { about, lasts: COPY_TOAST_MS });
   } catch (error) {
-    noteUnderLine(entry, 'Could not copy the prompt: ' + error.message, COPY_NOTE_MS);
+    toast('copy', 'Could not copy the prompt: ' + error.message, { about, error: true });
   }
 }
 
@@ -672,7 +731,6 @@ function openEditor(entry) {
   const chips = PROVIDERS.map(([key, name]) => el('button', { type: 'button', class: 'chip', 'data-provider': key, 'aria-pressed': String(own.has(key)), text: name }));
   const cancel = el('button', { type: 'button', class: 'cancel', text: 'Cancel' });
   const send = el('button', { type: 'button', class: 'send' }, el('span', { text: 'Resend' }), el('kbd', { 'aria-hidden': 'true', text: RESEND_KEYS }));
-  const error = el('p', { class: 'editor-error', 'aria-live': 'polite' });
   const ratios = run.aspect_ratio && !ASPECT_RATIOS.includes(run.aspect_ratio) ? [run.aspect_ratio, ...ASPECT_RATIOS] : ASPECT_RATIOS;
   const aspectRatio = shapeSelect('editor-ratio-' + run.id, ratios, run.aspect_ratio);
   const size = shapeSelect('editor-size-' + run.id, SIZE_TIERS, run.size);
@@ -682,9 +740,8 @@ function openEditor(entry) {
       el('label', { for: aspectRatio.id, text: 'Aspect ratio' }), aspectRatio,
       el('label', { for: size.id, text: 'Size' }), size),
     el('div', { class: 'editor-bar' }, el('span', { class: 'chips', role: 'group', 'aria-label': 'Providers' }, ...chips), cancel, send),
-    el('p', { class: 'editor-note', text: 'Starts a new run in ' + (run.session || run.cwd) + '. Claude won\u2019t see its results.' }),
-    error);
-  const editor = { node, prompt, aspectRatio, size, chips, cancel, send, error, busy: false };
+    el('p', { class: 'editor-note', text: 'Starts a new run in ' + (run.session || run.cwd) + '. Claude won\u2019t see its results.' }));
+  const editor = { node, prompt, aspectRatio, size, chips, cancel, send, busy: false };
   for (const chip of chips) {
     chip.addEventListener('click', () => {
       chip.setAttribute('aria-pressed', String(chip.getAttribute('aria-pressed') !== 'true'));
@@ -749,6 +806,7 @@ function showEditing(entry) {
 }
 
 function closeEditor(entry) {
+  dismissToast('editor:' + entry.run.id);
   entry.editor.node.remove();
   entry.editor = null;
   showEditing(entry);
@@ -765,15 +823,15 @@ function readyToSend(editor) {
 
 // Sends the edited prompt, the chosen aspect ratio and size tier, and the chosen providers. The server answers once the new run has started,
 // which the next snapshot shows at the top; the editor closes then. When run-all.sh is still starting
-// as the server stops waiting, the editor closes too and a note under the run's line says the resend
-// started. Otherwise it stays open with the server's reason, so nothing is resent without the page
-// saying what became of it.
+// as the server stops waiting, the editor closes too and a toast says the resend started. Otherwise it
+// stays open, with the server's reason in an error toast until it closes, so nothing is resent without
+// the page saying what became of it.
 async function resend(entry) {
   const editor = entry.editor;
   const providers = editor.chips.filter(chip => chip.getAttribute('aria-pressed') === 'true').map(chip => chip.dataset.provider);
   editor.busy = true;
   editor.send.setAttribute('aria-busy', 'true');
-  editor.error.textContent = '';
+  dismissToast('editor:' + entry.run.id);
   readyToSend(editor);
   let failure = null;
   let pending = false;
@@ -794,27 +852,106 @@ async function resend(entry) {
   if (entry.editor !== editor) return;
   if (failure === null) {
     closeEditor(entry);
-    if (pending) noteResendStarted(entry);
+    if (pending) toast('resend:' + entry.run.id, 'The resend started and will appear in the gallery.', { about: runLabel(entry.run), lasts: RESEND_TOAST_MS });
     return;
   }
-  editor.error.textContent = failure;
+  toast('editor:' + entry.run.id, failure, { about: runLabel(entry.run), error: true, capped: false });
   readyToSend(editor);
   // Resend was disabled while the request was out, which drops the focus it had; it goes back to the
   // prompt, so Escape and another try work from the keyboard.
   if (document.activeElement === document.body) editor.prompt.focus();
 }
 
-function noteResendStarted(entry) {
-  noteUnderLine(entry, 'The resend started and will appear in the gallery.', RESEND_NOTE_MS);
+// ── Toasts ───────────────────────────────────────────────────────
+
+// key -> { node, text, about, error, lasts, capped, timer }, oldest first. A source shows one toast
+// under its own key: the connection, the server's version, a copy, a run ('run:', 'resend:' and
+// 'editor:' and its id) or a frame ('frame:' and its run's id and provider).
+const toasts = new Map();
+
+// A run as a toast names it: its prompt cut short, or its project when it has none.
+function runLabel(run) {
+  if (!run.prompt) return run.session || run.id;
+  const chars = [...run.prompt.replace(/\s+/g, ' ').trim()];
+  return '\u201c' + (chars.length > RUN_LABEL_CHARS ? chars.slice(0, RUN_LABEL_CHARS).join('').trimEnd() + '\u2026' : chars.join('')) + '\u201d';
 }
 
-// A note under the run's line for ms, beside its head rather than in it, so a snapshot that redraws the
-// head keeps it. The text goes in once the empty status node is in place, so a screen reader announces it.
-function noteUnderLine(entry, text, ms) {
-  const note = el('p', { class: 'editor-note', role: 'status' });
-  entry.head.after(note);
-  setTimeout(() => { note.textContent = text; }, 100);
-  setTimeout(() => note.remove(), ms);
+// A frame as the source of a toast: its key, and its provider and run to name it by.
+function frameSource(run, name) {
+  return { key: 'frame:' + run.id + '/' + name, about: providerName(name) + ' \u00b7 ' + runLabel(run) };
+}
+
+// Shows text in a toast, in place of the one key showed before. about names the run or frame it
+// concerns, if any. An error goes in the alert list, anything else in the status list, which a screen
+// reader reads politely. lasts is how long it shows: a number of ms, after which it fades;
+// 'until closed', with a button that closes it; or 'until replaced', with no button, for a state
+// only its source can end. capped false keeps it out of the TOASTS_MOST that newer toasts push out,
+// for a state that holds until its source ends it: the connection, the server's version, a resend
+// editor's error. The same text again shows nothing new; a timed toast starts its time over.
+function toast(key, text, { about = '', error = false, lasts = 'until closed', capped = true } = {}) {
+  const old = toasts.get(key);
+  if (old && old.text === text && old.about === about && old.error === error && old.lasts === lasts) {
+    restartToastTimer(key, old);
+    return;
+  }
+  const node = el('div', { class: error ? 'toast slab error' : 'toast slab' },
+    el('div', { class: 'toast-words' },
+      about ? el('span', { class: 'toast-about', text: about }) : null,
+      el('span', { class: 'toast-text', text })));
+  if (lasts === 'until closed') {
+    const close = el('button', { type: 'button', class: 'act toast-close', 'aria-label': 'Dismiss' }, icon('x'));
+    close.addEventListener('click', () => dismissToast(key));
+    node.append(close);
+  }
+  const shown = { node, text, about, error, lasts, capped, timer: 0 };
+  if (old && old.error === error) {
+    // In place, without coming in again; the focus stays on its button, when it had it.
+    clearTimeout(old.timer);
+    const focused = old.node.contains(document.activeElement);
+    old.node.replaceWith(node);
+    node.classList.add('shown');
+    if (focused) focusAfterToast(node);
+  } else {
+    const focused = old && old.node.contains(document.activeElement);
+    if (old) dismissToast(key);
+    (error ? toastErrors : toastNews).append(node);
+    requestAnimationFrame(() => requestAnimationFrame(() => node.classList.add('shown')));
+    if (focused) focusAfterToast(node);
+  }
+  toasts.delete(key);
+  toasts.set(key, shown);
+  restartToastTimer(key, shown);
+  const pushable = [...toasts.keys()].filter(each => toasts.get(each).capped);
+  for (const oldest of pushable.slice(0, -TOASTS_MOST)) dismissToast(oldest);
+}
+
+function restartToastTimer(key, shown) {
+  if (typeof shown.lasts !== 'number') return;
+  clearTimeout(shown.timer);
+  shown.timer = setTimeout(() => dismissToast(key), shown.lasts);
+}
+
+// Fades out the toast key shows, if any. The focus, when it was on the toast's button, goes back to
+// what the toast shows over.
+function dismissToast(key) {
+  const shown = toasts.get(key);
+  if (!shown) return;
+  toasts.delete(key);
+  clearTimeout(shown.timer);
+  const focused = shown.node.contains(document.activeElement);
+  shown.node.classList.remove('shown');
+  setTimeout(() => shown.node.remove(), reducedMotion.matches ? 0 : TOAST_MS);
+  if (focused) focusAfterToast(null);
+}
+
+// Where the focus goes when the toast it was on is replaced or closed: to the new toast's button,
+// else to the open dialog, the open loupe or the runs.
+function focusAfterToast(node) {
+  const close = node && node.querySelector('button');
+  if (close) close.focus();
+  else if (confirmDialog.open) confirmCancel.focus();
+  else if (!loupe.hidden) loupe.focus();
+  else document.getElementById('strips').focus({ preventScroll: true });
 }
 
 // ── Sessions ─────────────────────────────────────────────────────
@@ -894,7 +1031,6 @@ function applyFilter() {
   clearGone.hidden = !gone;
   clearGone.textContent = 'Clear ' + counted(gone, 'gone run') + '\u2026';
   runCount.textContent = shown + (shown === 1 ? ' run' : ' runs');
-  sizeStrips();
 }
 
 // What the page says when no run is in view: there are none yet, every provider is off, the project
@@ -921,17 +1057,137 @@ providerToggles.append(...PROVIDERS.map(([key, name]) => {
   return el('li', null, toggle);
 }));
 
-// The newest run in view, and every run started within FULL_SIZE_MS, show full size; the rest are
-// compact strips.
-function sizeStrips() {
-  let newest = true;
-  for (const node of stripList.children) {
-    if (node.hidden) continue;
-    const started = Date.parse(strips.get(node.dataset.id).run.started_at);
-    node.classList.toggle('compact', !newest && !(Date.now() - started < FULL_SIZE_MS));
-    newest = false;
+// ── Frame size ───────────────────────────────────────────────────
+
+// The size every frame is drawn at, as the Image size slider, the - and = keys and Ctrl+wheel or a
+// pinch over the runs set it. A size saved in a wider window can be wider than the runs column;
+// the frames are then as wide as the column, and the saved size stays.
+let frameSize = savedFrameSize();
+
+// A browser that blocks site data throws on any use of localStorage. The page then starts at
+// FRAME_SIZE_DEFAULT, and a size set on it lasts until the page reloads.
+function savedFrameSize() {
+  try {
+    return parseFrameSize(localStorage.getItem(FRAME_SIZE_KEY)) ?? FRAME_SIZE_DEFAULT;
+  } catch (error) {
+    if (!(error instanceof DOMException)) throw error;
+    return FRAME_SIZE_DEFAULT;
   }
 }
+
+// A saved size: whole pixels from FRAME_SIZE_MIN to FRAME_SIZE_MOST, else null.
+function parseFrameSize(saved) {
+  if (typeof saved !== 'string' || !/^[0-9]+$/.test(saved)) return null;
+  const size = Number(saved);
+  return size >= FRAME_SIZE_MIN && size <= FRAME_SIZE_MOST ? size : null;
+}
+
+function rememberFrameSize() {
+  try {
+    localStorage.setItem(FRAME_SIZE_KEY, String(Math.round(frameSize)));
+  } catch (error) {
+    if (!(error instanceof DOMException)) throw error;
+  }
+}
+
+// The widest frame the runs column holds, one frame across.
+function widestFrame() {
+  return Math.max(FRAME_SIZE_MIN, stripList.clientWidth);
+}
+
+// The slider's greatest value: its first step (FRAME_SIZE_STEP apart from FRAME_SIZE_MIN) at or past
+// the column's width, standing for that width. A browser moves a range's value onto a step no
+// greater than its max, so with the width itself as max the slider's right end would read a step
+// short of it.
+function sliderTop() {
+  return FRAME_SIZE_MIN + Math.ceil((widestFrame() - FRAME_SIZE_MIN) / FRAME_SIZE_STEP) * FRAME_SIZE_STEP;
+}
+
+function drawnFrameSize() {
+  return Math.min(frameSize, widestFrame());
+}
+
+// Draws every frame at the size asked for, no wider than the column, and sets the slider to it.
+function showFrameSize() {
+  const drawn = drawnFrameSize();
+  stripList.style.setProperty('--frame-size', drawn + 'px');
+  stripList.classList.toggle('small-frames', drawn < SMALL_FRAME);
+  // The greatest first: a lower one would pull the value down with it.
+  frameSizeInput.max = String(sliderTop());
+  frameSizeInput.value = String(drawn < widestFrame() ? drawn : sliderTop());
+  frameSizeInput.setAttribute('aria-valuetext', Math.round(drawn) + ' pixels');
+}
+
+// Sets and saves a size, keeping the run under the pointer (under, for the wheel and a pinch) or else
+// the first run on screen where it is. A size at or past the column's width asks for frames as wide
+// as the column, which a larger size saved in a wider window gives already: that size stays.
+function resizeFrames(size, under) {
+  const anchor = under ? { node: under, top: under.getBoundingClientRect().top } : scrollAnchor();
+  const widest = widestFrame();
+  frameSize = size >= widest ? Math.max(frameSize, widest) : Math.max(size, FRAME_SIZE_MIN);
+  showFrameSize();
+  rememberFrameSize();
+  keepPlace(anchor);
+}
+
+// What a wheel event, or the wheel event a pinch arrives as, multiplies a size by: below 1 for a
+// pinch in or a wheel turned toward you.
+function wheelFactor(event) {
+  const pixels = event.deltaY * (event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? innerHeight : 1);
+  const [rate, most] = event.ctrlKey ? [PINCH_ZOOM, PINCH_MOST] : [WHEEL_ZOOM, WHEEL_MOST];
+  return Math.exp(-Math.min(most, Math.max(-most, pixels)) * rate);
+}
+
+frameSizeInput.min = String(FRAME_SIZE_MIN);
+frameSizeInput.step = String(FRAME_SIZE_STEP);
+showFrameSize();
+new ResizeObserver(showFrameSize).observe(stripList);
+frameSizeInput.addEventListener('input', () => resizeFrames(Number(frameSizeInput.value), null));
+
+// Ctrl+wheel and a trackpad pinch, which Chromium and Firefox send as a wheel event with ctrlKey set,
+// and Cmd+wheel on macOS, resize the frames instead of zooming the page. Safari sends a pinch as
+// gesture events, scale counting from the gesture's start; a wheel event during one is its echo.
+const runsArea = document.getElementById('strips');
+// A pinch in Safari over the runs: the size it started at and the element it started on, or null.
+// Once a render has replaced that element, the gesture's later events, gestureend too, go to it
+// outside the page and never come here, so the gesture counts as over.
+let runsGesture = null;
+runsArea.addEventListener('wheel', event => {
+  if (!event.ctrlKey && !(ON_MAC && event.metaKey)) return;
+  event.preventDefault();
+  if (runsGesture !== null && !runsGesture.target.isConnected) runsGesture = null;
+  if (runsGesture === null) resizeFrames(drawnFrameSize() * wheelFactor(event), event.target.closest('.strip'));
+}, { passive: false });
+runsArea.addEventListener('gesturestart', event => {
+  event.preventDefault();
+  runsGesture = { size: drawnFrameSize(), target: event.target };
+});
+runsArea.addEventListener('gesturechange', event => {
+  event.preventDefault();
+  if (runsGesture === null) return;
+  resizeFrames(runsGesture.size * event.scale, event.target.closest('.strip'));
+});
+runsArea.addEventListener('gestureend', () => { runsGesture = null; });
+// Ctrl or Cmd, which a zoom of the runs by the wheel starts with, ends a pinch whose gestureend never
+// came, so that zoom goes through. Other keys leave a pinch under way alone.
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Control' && event.key !== 'Meta') return;
+  runsGesture = null;
+  loupeGesture = null;
+}, { capture: true });
+
+// - and = (or +) step the size down and up, as the slider's arrow keys do, while the focus is in
+// neither the prompt editor's text nor one of its menus and neither the loupe nor a dialog is open.
+// With Cmd or Ctrl they zoom the page.
+document.addEventListener('keydown', event => {
+  const step = { '-': -1, '=': 1, '+': 1 }[event.key];
+  if (!step || event.metaKey || event.ctrlKey || event.altKey || !loupe.hidden || confirmDialog.open) return;
+  if (event.target instanceof Element && event.target.closest('textarea, select')) return;
+  event.preventDefault();
+  if (step > 0) frameSizeInput.stepUp();
+  else frameSizeInput.stepDown();
+  resizeFrames(Number(frameSizeInput.value), null);
+});
 
 // ── Deleting ─────────────────────────────────────────────────────
 
@@ -1060,6 +1316,7 @@ function showConfirm(title, body, items, verb) {
   confirmDelete.disabled = false;
   confirmCancel.disabled = false;
   confirmCancel.textContent = 'Cancel';
+  confirmDialog.append(toastRegion);
   confirmDialog.showModal();
   confirmCancel.focus();
 }
@@ -1185,6 +1442,8 @@ function render(snapshot) {
     if (!seen.has(id)) {
       entry.node.remove();
       strips.delete(id);
+      // An open editor goes with its run, and its error with it.
+      dismissToast('editor:' + id);
     }
   }
   applyFilter();
@@ -1199,11 +1458,24 @@ function render(snapshot) {
 
 // ── Loupe ────────────────────────────────────────────────────────
 
-const loupeReveal = revealButton(() => loupeImage.getAttribute('src'), loupeNote);
+// The loupe's frame as the source of a toast, or null in the moment the loupe fades out after its
+// run left the page.
+function loupeSource() {
+  const entry = strips.get(loupeAt.runId);
+  return entry ? frameSource(entry.run, loupeAt.name) : null;
+}
+
+const loupeReveal = revealButton(() => loupeImage.getAttribute('src'), loupeSource);
 const loupeFull = fullSizeLink('');
 const loupeClose = el('button', { type: 'button', class: 'act', 'aria-label': 'Close', 'data-key': 'close' }, icon('x'));
 loupeClose.addEventListener('click', closeLoupe);
-document.getElementById('loupe-actions').append(loupeReveal, loupeFull, loupeClose);
+const loupeCopy = el('button', { type: 'button', class: 'act', 'aria-label': 'Copy image', title: 'Copy image (' + COPY_KEYS + ')', 'data-key': 'copy-image' }, icon('copy'));
+loupeCopy.addEventListener('click', copyLoupeImage);
+const loupeGray = el('button', { type: 'button', class: 'act', 'aria-label': 'Grayscale', 'aria-pressed': 'false', title: 'Grayscale (G)', 'data-key': 'gray' }, icon('circle-half'));
+loupeGray.addEventListener('click', toggleGray);
+const loupeFlip = el('button', { type: 'button', class: 'act', 'aria-label': 'Flip horizontally', 'aria-pressed': 'false', title: 'Flip horizontally (H)', 'data-key': 'flip' }, icon('flip-horizontal'));
+loupeFlip.addEventListener('click', toggleFlip);
+document.getElementById('loupe-actions').append(loupeCopy, loupeGray, loupeFlip, loupeReveal, loupeFull, loupeClose);
 
 function framesWithImages(entry) {
   return inProviderOrder(entry.run.providers).filter(card => providerShown(card.name) && hasImage(entry, card));
@@ -1218,23 +1490,31 @@ function showInLoupe() {
   loupeImage.alt = providerName(card.name) + ' image for: ' + run.prompt;
   loupeFull.href = url;
   loupePrint.replaceChildren(...printParts(run, card));
-  loupeNote.textContent = '';
   loupePrompt.textContent = run.prompt;
+  loupeZoom = { scale: 1, x: 0, y: 0 };
+  showLoupeView();
 }
 
 function openLoupe(runId, name) {
+  if (loupe.hidden || !loupe.classList.contains('open')) {
+    loupeLook.gray = false;
+    loupeLook.flipped = false;
+  }
   loupeAt = { runId, name };
   showInLoupe();
   clearTimeout(loupeClosing);
   if (!loupe.hidden && loupe.classList.contains('open')) return;
   loupe.hidden = false;
+  loupe.append(toastRegion);
   loupe.focus();
   requestAnimationFrame(() => requestAnimationFrame(() => loupe.classList.add('open')));
 }
 
 // Back to the frame on screen when the loupe closed, which may not be the one it opened on.
 function closeLoupe() {
+  document.body.append(toastRegion);
   loupe.classList.remove('open');
+  loupeGesture = null;
   const entry = strips.get(loupeAt.runId);
   const frame = entry && entry.frames.get(loupeAt.name);
   const view = frame && frame.node.querySelector('.view');
@@ -1265,6 +1545,191 @@ function stepStrips(direction) {
   }
 }
 
+// The loupe's image on the clipboard as a PNG, the image type every browser's clipboard takes: the
+// file's own pixels, as the server sends a PNG, and any other type drawn on a canvas and encoded as
+// PNG. clipboard.write starts within the key press or click, the PNG still on its way, since a
+// browser may refuse a write that starts after the gesture.
+function copyLoupeImage() {
+  const url = loupeImage.getAttribute('src');
+  const source = loupeSource();
+  if (!source) return;
+  const about = source.about;
+  const failed = text => toast('copy', text, { about, error: true });
+  if (!navigator.clipboard || !navigator.clipboard.write || typeof ClipboardItem === 'undefined') {
+    failed('This browser cannot copy images.');
+    return;
+  }
+  navigator.clipboard.write([new ClipboardItem({ 'image/png': pngOf(url) })]).then(
+    () => toast('copy', 'Copied the image.', { about, lasts: COPY_TOAST_MS }),
+    error => failed(error.name === 'NotAllowedError'
+      ? 'The browser did not allow copying the image.'
+      : 'Could not copy the image: ' + error.message));
+}
+
+async function pngOf(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error('the server answered ' + response.status);
+  const blob = await response.blob();
+  if (blob.type === 'image/png') return blob;
+  const bitmap = await createImageBitmap(blob);
+  const canvas = el('canvas', { width: String(bitmap.width), height: String(bitmap.height) });
+  canvas.getContext('2d').drawImage(bitmap, 0, 0);
+  bitmap.close();
+  return new Promise((resolve, reject) => canvas.toBlob(
+    png => (png ? resolve(png) : reject(new Error('the browser could not encode it as PNG'))), 'image/png'));
+}
+
+// ── Loupe view: zoom, pan, grayscale, flip ──
+
+// Along one axis, the offset that keeps the zoomed image in the stage: centred while its extent
+// fits in room, else leaving no gap at either edge. at is where the fitted image's edge sits in the
+// stage, offset how far the zoom has moved it from there.
+function pannedWithin(offset, at, extent, room) {
+  if (extent <= room) return (room - extent) / 2 - at;
+  return Math.min(-at, Math.max(room - extent - at, offset));
+}
+
+// Along one axis, the offset that keeps the image point under pointer (stage pixels) under it as
+// the zoom goes from scale to next.
+function zoomedAround(offset, at, pointer, scale, next) {
+  return pointer - at - (pointer - at - offset) * next / scale;
+}
+
+// The zoom at which one image pixel is one pixel of the screen.
+function actualZoom() {
+  return loupeImage.naturalWidth / devicePixelRatio / loupeImage.offsetWidth;
+}
+
+// Draws the image at loupeZoom, kept in the stage, flipped and gray as loupeLook says. The flip is
+// innermost, so a drag and the point under the pointer move the way the eye expects. Fitted, the
+// image takes no zoom at all: the layout's whole pixels would leave it half a pixel off, blurred.
+function showLoupeView() {
+  const width = loupeImage.offsetWidth;
+  const height = loupeImage.offsetHeight;
+  const { scale } = loupeZoom;
+  const fitted = scale === 1;
+  loupeZoom.x = fitted ? 0 : pannedWithin(loupeZoom.x, loupeImage.offsetLeft, width * scale, loupeStage.clientWidth);
+  loupeZoom.y = fitted ? 0 : pannedWithin(loupeZoom.y, loupeImage.offsetTop, height * scale, loupeStage.clientHeight);
+  loupeImage.style.transform = (fitted ? '' : 'translate(' + loupeZoom.x + 'px, ' + loupeZoom.y + 'px) scale(' + scale + ')')
+    + (loupeLook.flipped ? ' translate(100%, 0) scale(-1, 1)' : '');
+  loupe.classList.toggle('pannable', width * scale > loupeStage.clientWidth || height * scale > loupeStage.clientHeight);
+  loupe.classList.toggle('gray', loupeLook.gray);
+  loupeGray.setAttribute('aria-pressed', String(loupeLook.gray));
+  loupeFlip.setAttribute('aria-pressed', String(loupeLook.flipped));
+}
+
+// Zooms to next around a point of the stage, from the smaller of the fitted and the actual size up
+// to LOUPE_ZOOM_MOST times the actual size. An image not loaded yet has no actual size to go by: the
+// browser goes on showing the one before it, whose size is not the new image's, until it loads.
+function zoomLoupe(next, pointerX, pointerY) {
+  if (!loupeImage.complete || !loupeImage.naturalWidth || !loupeImage.offsetWidth) return;
+  const actual = actualZoom();
+  const scale = Math.min(Math.max(next, Math.min(1, actual)), Math.max(1, actual * LOUPE_ZOOM_MOST));
+  loupeZoom.x = zoomedAround(loupeZoom.x, loupeImage.offsetLeft, pointerX, loupeZoom.scale, scale);
+  loupeZoom.y = zoomedAround(loupeZoom.y, loupeImage.offsetTop, pointerY, loupeZoom.scale, scale);
+  loupeZoom.scale = scale;
+  showLoupeView();
+}
+
+function fitLoupe() {
+  loupeZoom = { scale: 1, x: 0, y: 0 };
+  showLoupeView();
+}
+
+function actualSizeLoupe() {
+  zoomLoupe(actualZoom(), loupeStage.clientWidth / 2, loupeStage.clientHeight / 2);
+}
+
+function toggleGray() {
+  loupeLook.gray = !loupeLook.gray;
+  showLoupeView();
+}
+
+function toggleFlip() {
+  loupeLook.flipped = !loupeLook.flipped;
+  showLoupeView();
+}
+
+// Moves the view across an image larger than the stage, as scrolling would: right shows more of the
+// image's right side, down more of its foot. An image that fits stays where it is.
+function panLoupe(right, down) {
+  if (!loupe.classList.contains('pannable')) return;
+  loupeZoom.x -= right * loupeStage.clientWidth * LOUPE_PAN_STEP;
+  loupeZoom.y -= down * loupeStage.clientHeight * LOUPE_PAN_STEP;
+  showLoupeView();
+}
+
+// The wheel, and a pinch, over the stage zoom around the pointer; Safari sends a pinch as gesture
+// events, scale counting from the gesture's start, and a wheel event during one is its echo.
+loupeStage.addEventListener('wheel', event => {
+  event.preventDefault();
+  if (loupeGesture !== null) return;
+  const stage = loupeStage.getBoundingClientRect();
+  zoomLoupe(loupeZoom.scale * wheelFactor(event), event.clientX - stage.left, event.clientY - stage.top);
+}, { passive: false });
+loupeStage.addEventListener('gesturestart', event => {
+  event.preventDefault();
+  loupeGesture = loupeZoom.scale;
+});
+loupeStage.addEventListener('gesturechange', event => {
+  event.preventDefault();
+  if (loupeGesture === null) return;
+  const stage = loupeStage.getBoundingClientRect();
+  zoomLoupe(loupeGesture * event.scale, event.clientX - stage.left, event.clientY - stage.top);
+});
+loupeStage.addEventListener('gestureend', () => { loupeGesture = null; });
+
+// A drag on an image too large for the stage pans it. The browser's own drag of the image stays
+// off then, and the click that ends a drag leaves the loupe open.
+loupeImage.addEventListener('pointerdown', event => {
+  if (event.button !== 0 || !loupe.classList.contains('pannable')) return;
+  loupeImage.setPointerCapture(event.pointerId);
+  loupeDrag = { x: event.clientX, y: event.clientY, moved: false };
+  loupe.classList.add('panning');
+});
+loupeImage.addEventListener('pointermove', event => {
+  if (!loupeDrag) return;
+  loupeZoom.x += event.clientX - loupeDrag.x;
+  loupeZoom.y += event.clientY - loupeDrag.y;
+  loupeDrag = { x: event.clientX, y: event.clientY, moved: true };
+  showLoupeView();
+});
+for (const type of ['pointerup', 'pointercancel']) {
+  loupeImage.addEventListener(type, () => {
+    loupe.classList.remove('panning');
+    if (loupeDrag && loupeDrag.moved) swallowClick();
+    loupeDrag = null;
+  });
+}
+// The click a drag ends with, which comes in the same task as the pointerup, never reaches the
+// handler that closes the loupe.
+function swallowClick() {
+  const swallow = event => event.stopImmediatePropagation();
+  loupe.addEventListener('click', swallow, { capture: true, once: true });
+  setTimeout(() => loupe.removeEventListener('click', swallow, { capture: true }), 0);
+}
+
+// Every address on this page starts with its secret token, so no drag hands one to another app. An
+// image drags out as itself: with the drag's data emptied, the browser still gives the drop target
+// the image's bytes and a file named after the address's last part ("0.jpg"), but no address. A link
+// has nothing to give but its address, so it does not drag at all; neither does the loupe's image
+// while it is larger than the stage, where a drag pans it. Zoomed in but still fitting, it drags out
+// as itself. Text selected in a prompt holds no address and drags as text.
+document.addEventListener('dragstart', event => {
+  const source = event.target;
+  if (!(source instanceof Element)) return;
+  if (source.closest('a[href]') || (source === loupeImage && loupe.classList.contains('pannable'))) event.preventDefault();
+  else if (source instanceof HTMLImageElement) event.dataTransfer.clearData();
+}, { capture: true });
+
+// The image is laid out again when it loads, and when the stage changes size: with the window, and
+// with the caption under it, whose prompt takes up to a few lines.
+loupeImage.addEventListener('load', showLoupeView);
+new ResizeObserver(() => {
+  if (!loupe.hidden) showLoupeView();
+}).observe(loupeStage);
+
+// The toasts' buttons are stops too: the toasts are in the loupe while it is open.
 function trapFocus(event) {
   const stops = [...loupe.querySelectorAll('button, a[href]')];
   const at = stops.indexOf(document.activeElement);
@@ -1280,19 +1745,43 @@ const LOUPE_KEYS = {
   ArrowDown: () => stepStrips(1),
   r: () => loupeReveal.click(),
   R: () => loupeReveal.click(),
+  0: fitLoupe,
+  f: fitLoupe,
+  F: fitLoupe,
+  1: actualSizeLoupe,
+  g: toggleGray,
+  G: toggleGray,
+  h: toggleFlip,
+  H: toggleFlip,
   Tab: trapFocus,
 };
 
+// With Shift the arrow keys move around the image instead of to another one.
+const LOUPE_PAN_KEYS = {
+  ArrowLeft: () => panLoupe(-1, 0),
+  ArrowRight: () => panLoupe(1, 0),
+  ArrowUp: () => panLoupe(0, -1),
+  ArrowDown: () => panLoupe(0, 1),
+};
+
 loupe.addEventListener('keydown', event => {
+  // Cmd+C (Ctrl+C off macOS) copies the image, or the text selected in the loupe or a toast when there is some.
+  if (event.key.toLowerCase() === 'c' && (ON_MAC ? event.metaKey : event.ctrlKey) && !event.altKey && !event.shiftKey) {
+    const selection = getSelection();
+    if (!selection.isCollapsed && loupe.contains(selection.anchorNode)) return;
+    event.preventDefault();
+    copyLoupeImage();
+    return;
+  }
   if (event.metaKey || event.ctrlKey || event.altKey) return;
-  const action = LOUPE_KEYS[event.key];
+  const action = (event.shiftKey && LOUPE_PAN_KEYS[event.key]) || LOUPE_KEYS[event.key];
   if (!action) return;
   event.preventDefault();
   action(event);
 });
 
 loupe.addEventListener('click', event => {
-  if (!event.target.closest('.loupe-image, .loupe-caption, .loupe-actions')) closeLoupe();
+  if (!event.target.closest('.loupe-image, .loupe-caption, .loupe-actions, .toast')) closeLoupe();
 });
 
 // ── Wiring ───────────────────────────────────────────────────────
@@ -1305,7 +1794,12 @@ confirmCancel.addEventListener('click', () => confirmDialog.close());
 confirmDialog.addEventListener('cancel', event => {
   if (deleting && deleting.busy) event.preventDefault();
 });
-confirmDialog.addEventListener('close', () => { deleting = null; });
+// The toasts move into the dialog while it is open, as into the loupe: the rest of the page is
+// inert then, under the dialog's backdrop.
+confirmDialog.addEventListener('close', () => {
+  deleting = null;
+  document.body.append(toastRegion);
+});
 
 fresh.addEventListener('click', () => {
   window.scrollTo(0, 0);
@@ -1330,8 +1824,7 @@ for (const input of themeInputs) {
   });
 }
 
-// The page's clock: the times, the retry countdowns and the seconds of frames at work, and which
-// runs have aged out of full size.
+// The page's clock: the times, the retry countdowns and the seconds of frames at work.
 setInterval(() => {
   for (const time of stripList.querySelectorAll('time.when')) setText(time, relative(time.dateTime));
   for (const entry of strips.values()) {
@@ -1340,7 +1833,6 @@ setInterval(() => {
   }
   for (const left of stripList.querySelectorAll('.left')) setText(left, timeLeft(Number(left.dataset.ends)));
   for (const secs of stripList.querySelectorAll('.secs[data-since]')) setText(secs, elapsed(Number(secs.dataset.since)));
-  sizeStrips();
 }, 1000);
 
 // A server of another version, which an open tab reconnects to after a plugin update, can send
@@ -1352,10 +1844,11 @@ function outlivedServer(snapshot) {
   if (snapshot.version === undefined) return false;
   if (snapshot.version === PAGE_VERSION) {
     forgetReload();
+    dismissToast('version');
     return false;
   }
   if (reloadOnce(snapshot.version)) location.reload();
-  else connection.textContent = 'The gallery server is now version ' + snapshot.version + ': reload the page';
+  else toast('version', 'The gallery server is now version ' + snapshot.version + ': reload the page', { error: true, lasts: 'until replaced', capped: false });
   return true;
 }
 
@@ -1380,19 +1873,33 @@ function forgetReload() {
   }
 }
 
+// What the connection toast last said, null until the first open or drop. The first open says
+// nothing; a drop shows until the next open, which says Live and fades. Each state shows once, so a
+// toast closed while reconnecting stays closed until the state changes.
+let connectionSaid = null;
+
+function sayConnection(text, options) {
+  if (text === connectionSaid) return;
+  connectionSaid = text;
+  toast('connection', text, { ...options, capped: false });
+}
+
 function connect() {
   const source = new EventSource('events');
-  source.onopen = () => { connection.textContent = 'Live'; };
+  source.onopen = () => {
+    if (connectionSaid === null) connectionSaid = 'Live';
+    else sayConnection('Live', { lasts: LIVE_TOAST_MS });
+  };
   source.onmessage = event => {
     const snapshot = JSON.parse(event.data);
     if (!outlivedServer(snapshot)) render(snapshot);
   };
   source.onerror = () => {
     if (source.readyState === EventSource.CLOSED) {
-      connection.textContent = 'Turned away: open the address the image tool printed';
+      sayConnection('Turned away: open the address the image tool printed', { error: true });
       setTimeout(connect, 5000);
     } else {
-      connection.textContent = 'Reconnecting';
+      sayConnection('Reconnecting\u2026');
     }
   };
 }

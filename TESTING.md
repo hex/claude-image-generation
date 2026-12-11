@@ -385,7 +385,7 @@ wait
 **Expected:**
 
 - Step 2 opens the whole prompt in place and cuts it back to two lines, by mouse and by keyboard; a screen reader reads the prompt as a button, expanded or collapsed
-- After step 3 a note under the run's line reads `Copied the prompt.` for a few seconds, and the paste is the whole prompt
+- After step 3 a toast at the window's bottom right names the run by the start of its prompt, reads `Copied the prompt.` and fades after 4 seconds, and the paste is the whole prompt
 - After step 4 the editor shows the prompt from its first line, grown to fit it up to 16 lines, scrolling past that, and grows or shrinks as you type
 
 **Edit prompt and Resend:**
@@ -398,8 +398,8 @@ wait
 **Expected:**
 
 - After step 3 the editor closes and a new run of the same project shows at the top with the edited prompt and only the chosen provider. Its image is in the first run's image folder as `image-<YYYYMMDD-HHMMSS>-<provider>.png`, and `stat -f %Lp <file>` (`stat -c %a <file>` on Linux) prints `600`. Claude gets no result from the resend. The new run's `meta.json` holds `"aspect_ratio": "16:9"` and `"size": "2K"` under `arguments`
-- When the resent run has not started within 15 seconds, the editor closes and a note under the run's line reads `The resend started and will appear in the gallery.` for 10 seconds; the run shows once it starts
-- Step 4 starts nothing: the editor stays open and shows `run <id>'s image folder <path> is gone`
+- When the resent run has not started within 15 seconds, the editor closes and a toast naming the run reads `The resend started and will appear in the gallery.` and fades after 10 seconds; the run shows once it starts
+- Step 4 starts nothing: the editor stays open, and an error toast naming the run reads `run <id>'s image folder <path> is gone`. It stays until you close it, click **Resend** again, close the editor or delete the run
 
 **Retry a failed frame:**
 
@@ -411,8 +411,8 @@ wait
 
 **Expected:**
 
-- Step 3 starts nothing: a note under the frame reads `<output base>-xai.png already exists, and nothing is overwritten`
-- After step 4 the frame shows Generating, then the image, in the same run, and `<output base>-xai.png` exists with mode `600`. The second click either finds no button or shows a note under the frame that the run is still generating, and `resend-logs/` gains one log, not two
+- Step 3 starts nothing: an error toast reads `xAI · “a paper boat”` over `<output base>-xai.png already exists, and nothing is overwritten`, and stays until you close it or click **Retry** again
+- After step 4 the frame shows Generating, then the image, in the same run, and `<output base>-xai.png` exists with mode `600`. The second click either finds no button or shows an error toast, naming the frame, that the run is still generating and that stays until you close it, and `resend-logs/` gains one log, not two
 - Step 5's dialog lists `<output base>-xai.png` with the run's other images, and **Delete** deletes it
 - A run whose process died while a provider was generating, a run still working, and a run from a single provider script show no **Retry** on their failed frames
 
@@ -426,15 +426,55 @@ wait
 **Expected:**
 
 - After step 1 the page reloads once, by itself, and shows the runs as before
-- After step 3 the page does not reload: its top line reads `The gallery server is now version 9999.1.2: reload the page`, and the runs stay as they were
+- After step 3 the page does not reload: a toast with no close button reads `The gallery server is now version 9999.1.2: reload the page` and stays until you reload, and the runs stay as they were
 - After step 4 the run starts a server of the plugin's own version, and the page reloads once and shows the run
+
+**Toasts:**
+
+1. Open the page while the gallery server runs, with runs on it, and reload it
+2. Stop the server (`LC_ALL=C pkill -f 'gallery-server.py serve'`) and wait 10 seconds. Close the toast at the bottom right, wait 10 seconds more, then start a run from Claude Code
+3. Stop the server again. Click one frame's reveal button twice, then the reveal buttons of four other frames. Then click a finished run's trash button
+4. Cancel the dialog, open the loupe, click a toast's text, press Tab until the focus reaches a toast's close button, press Enter, then press Esc
+5. Click **Light**, then **Dark**, and look at the toasts each time
+6. Turn on System Settings > Accessibility > Display > Reduce motion, start the server with a run, and click **Copy prompt**
+7. With VoiceOver on, click **Copy prompt**, then stop the server and click a reveal button, then open the loupe and press R
+
+**Expected:**
+
+- After step 1 no toast shows, and the top line has no word for the connection
+- In step 2 a toast reads `Reconnecting…` and stays; once closed it does not come back while the page keeps trying. When the run starts the server again, a toast reads `Live` and fades after 3 seconds, and the run shows
+- In step 3 `Reconnecting…` shows again, and each frame's toast names its provider and the start of its run's prompt over `Could not reach the gallery server.` in red. The second click on the first frame leaves one toast for that frame, not two. The fifth frame's toast takes the place of the first frame's, so four frames' toasts show, and `Reconnecting…` stays with them; each stays until closed. With the delete dialog open, the toasts show above its dimmed backdrop, not dimmed themselves, and their close buttons work
+- In step 4 the click on the toast leaves the loupe open. Tab reaches the toasts' close buttons and cycles back into the loupe; Enter closes that toast and the focus goes back to the loupe, and Esc closes the loupe
+- In step 5 the toasts follow the theme, their text readable in both
+- In step 6 the toast shows and goes at once, without sliding or fading
+- In step 7 VoiceOver reads `Copied the prompt.` once it finishes what it is reading, and each error at once, the one over the loupe too
 
 **Layout:**
 
 1. Run `/generate-image a glass bird, with xAI only`, then `/generate-image a clay bowl, with OpenAI and OpenRouter only`
-2. Narrow the window until the runs are less than 980 pixels wide, then widen it again
+2. Narrow the window until a four-provider run's frames no longer fit across, then widen it again
 
-**Expected:** The xAI run shows one frame at the left edge, and the second run shows OpenAI then OpenRouter from the left, each frame the same size as a frame of a four-provider run. Compact runs pack their small frames from the left the same way. Under 980 pixels a full-size run shows its frames two by two, starting at the left. Each caption, and each toggle under Providers, shows the provider's mark before its name in the text's color, in light and in dark: the four-pointed star for Gemini, the Blossom for OpenAI, the SpaceX X with its swoosh for xAI, and the arrows for OpenRouter.
+**Expected:** The xAI run shows one frame at the left edge, and the second run shows OpenAI then OpenRouter from the left, each frame the same size as a frame of a four-provider run. Once they no longer fit across, a run's frames wrap onto another line, starting at the left, and keep their size. Each caption, and each toggle under Providers, shows the provider's mark before its name in the text's color, in light and in dark: the four-pointed star for Gemini, the Blossom for OpenAI, the SpaceX X with its swoosh for xAI, and the arrows for OpenRouter.
+
+**Image size:**
+
+1. With runs that include a failed frame and a frame at work on the page, drag **Image size** at the end of the top line to its left end, then to its right end, then back to the middle
+2. Tab to the slider and press Left and Right. Then click an empty part of the page and press - and =, then + (Shift+=)
+3. Scroll down so a run sits partway down the window, point at it, hold Ctrl and turn the scroll wheel, then pinch on the trackpad. On macOS, hold Cmd and turn the wheel too
+4. Reload the page
+5. Drag the slider to its right end, narrow the window by half, press =, then widen it again
+6. Narrow the window to less than 720 pixels
+7. In the page's developer console, run `localStorage.setItem('gallery-frame-size', '50')` and reload, then the same with `'abc'`
+
+**Expected:**
+
+- After step 1, at the left end every frame is 96 pixels across, a run's frames sit side by side and wrap when they do not fit across. Below 200 pixels a failed frame shows its status and a small **Retry** but no message, a frame at work no usual time, and no caption shows a model; at 200 pixels and up each comes back. At the right end each run shows one frame per line, as wide as the runs. Every prompt stays cut to two lines at every size
+- In step 2 each key press changes the size by 16 pixels, the last one up stopping at the width of the runs, and a screen reader reads the slider as `Image size` with its value in pixels; - and = do the same, and do nothing while the focus is in the prompt editor
+- In step 3 the frames grow and shrink with the wheel and the pinch, the page itself does not zoom (the browser shows no zoom level), and the run under the pointer stays in place on screen
+- After step 4 the frames and the slider keep the size from before the reload
+- In step 5 the frames follow the window down to the narrower width, = leaves them so, and they come back to the wider size when it widens again
+- After step 6 the slider still shows on the top line, under the project chips, and still works
+- After step 7 the page starts at 272 pixels both times
 
 **Provider filter:**
 
@@ -464,6 +504,14 @@ wait
 1. Click an image, or tab to it and press Enter
 2. Press Left and Right, then Up and Down, then R, then Tab until the focus wraps
 3. Press Esc; open the loupe again and click outside the image
+4. Open the loupe on a PNG, press ⌘C (Ctrl+C off macOS), and in Preview click File > New from Clipboard. Then click the loupe's **Copy image** button (screen readers read `Copy image`) and do the same
+5. Open the loupe on a JPEG or WebP image (save one with `--output` ending in `.jpg` or `.webp`), press ⌘C, and paste into Preview the same way
+6. Select a few words of the loupe's prompt with the mouse, press ⌘C, and paste into a text editor
+7. Point at a detail of the image, turn the scroll wheel both ways, then pinch on the trackpad both ways
+8. On an image larger than the loupe at its actual size (a 4K one), press 1 and take a screenshot of the loupe (⌘⇧4, then Space and click the window). Press 0, then 1 again, drag the image to its bottom edge and let go, press ⌘C, then press F
+9. Zoom in with the scroll wheel until the image overflows the loupe, press Shift and each arrow key a few times, then Right alone. Press 0, then Shift and Left
+10. Press G, then H, then Right and Left. Then press Esc and open the loupe again
+11. Turn on System Settings > Accessibility > Display > Reduce motion, and zoom with the wheel and with 1 and 0
 
 **Expected:**
 
@@ -471,6 +519,31 @@ wait
 - Left and Right move across the run's providers that have an image; Up and Down move to the nearest run above or below with an image, the same provider's when it has one
 - R reveals the file in Finder (its folder on Linux), and Tab keeps the focus inside the loupe
 - Esc and a click outside the image each close it
+- After step 4, each time a toast names the image's provider and run, reads `Copied the image.` and fades after 4 seconds, and Preview opens a new document with the image at its own pixel size. Nothing else goes on the clipboard: pasting into a text editor pastes nothing
+- After step 5 Preview shows the JPEG or WebP image too
+- After step 6 the paste is the selected words, and the clipboard holds no image
+- In a browser that refuses the clipboard (Safari with the page in the background, or a denied clipboard permission), an error toast reads `The browser did not allow copying the image.` in red and stays until you close it or copy again, the image or a prompt
+- In step 7 the image grows and shrinks around the detail under the pointer, which stays under it; the page behind neither scrolls nor zooms. Zooming out stops at the fitted size, or at the actual size when that is smaller, and zooming in stops at 8 times the actual size. The caption and the loupe's buttons stay in view, and the zoomed image never covers them
+- In step 8, in the screenshot the image is as many pixels wide as the file (`sips -g pixelWidth <file>`). 0 and F fit the whole image again. While zoomed in, the pointer is a hand, a drag moves the image without leaving a gap at an edge the image overflows, and the loupe stays open when you let go; no ghost copy of the image follows the pointer. The `Copied the image.` toast leaves the image and the caption where they were
+- In step 9 each Shift and arrow key moves the view a tenth of the loupe that way, Shift+Right showing more of the image's right side, and stops at the image's edge with no gap. Right alone moves to the next provider's image, opened fitted. Fitted, Shift and Left do nothing
+- In step 10, G turns the image gray and H mirrors it, and the **Grayscale** and **Flip horizontally** buttons show filled while on; a screen reader reads each as a toggle button, selected or not. Right and Left keep both on, and each image opens fitted. After Esc and reopening, both are off
+- In step 11 the zoom changes at once, as it does with Reduce motion off
+
+**Drag out:**
+
+1. In Chrome or Arc, drag a frame's image onto the desktop. Then run `xattr -l` and `mdls -name kMDItemWhereFroms` on the new file
+2. In Chrome or Arc, drag a frame's image into a TextEdit document, then into a Notes note
+3. In Chrome or Arc, hover over a frame, and drag its **Open full size** button into the TextEdit document. Then open the loupe and do the same with the loupe's **Open full size** button
+4. In Chrome or Arc, open the loupe on an image smaller than the loupe on both sides (a 512 px image in a full-screen window), drag it onto the desktop, then zoom in with the scroll wheel a little, with the image still inside the loupe, and drag it onto the desktop again. Then zoom in until the image overflows the loupe and drag it
+5. Copy the page's address from Chrome or Arc into Safari, drag a frame's image into a plain-text TextEdit document (**Format > Make Plain Text**), then drag a frame's **Open full size** button into it. Then do the same in Firefox
+
+**Expected:**
+
+- After step 1 a file of the image appears on the desktop, named like `0.jpg`, and `cmp` finds it equal to the file the frame shows (**Reveal in Finder** on the frame shows it). `xattr -l` shows `com.apple.quarantine` as `0081;<hex time>;Chrome;`, its last field (the id of a quarantine event, under which macOS keeps a download's address) empty, and `mdls` prints `kMDItemWhereFroms = (null)`
+- In step 2 no address and no text goes in; a rich-text document may take the image itself
+- In step 3 nothing goes in, and no copy of the button follows the pointer
+- In step 4 the first two drags each put a file of the image on the desktop, and the loupe stays open. With the image overflowing, the drag moves the image, and no copy of it follows the pointer
+- In step 5, in Safari and in Firefox, no address and no text goes into the plain-text TextEdit document. Nobody has checked these two browsers yet: an address there means a drag hands the page's token to other apps in that browser, and the README's drag sentence must say so
 
 ## 4. Edge Cases
 
