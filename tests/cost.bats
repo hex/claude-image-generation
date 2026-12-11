@@ -221,6 +221,24 @@ image gallery: run 20261125T100000Z-00000000a1's cost record for openrouter does
     cat "${BATS_TEST_TMPDIR}/stderr"; return 1; }
 }
 
+@test "cost: a reported cost that is not a finite number of dollars of zero or more gets no cost, saying why" {
+  # The snapshot is JSON, which has no Infinity: a cost past what a float holds would stop the page.
+  local dir="${BATS_TEST_TMPDIR}/runs/20261125T100000Z-00000000a1" usd reason
+  write_finished_run "$dir"
+  for usd in 1e400 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 -0.04; do
+    printf '{"model":"openai/gpt-image-2","image":"/out/picture-openrouter.png","usage":{"cost":%s}}\n' "$usd" \
+      > "$dir/costs/openrouter.json"
+    case "$usd" in
+      -0.04) reason="the response reported a negative cost, -0.04 dollars" ;;
+      *) reason="the response reported a cost too large to be a number of dollars" ;;
+    esac
+    run read_costs "$dir"
+    assert_status 0
+    [[ "$output" == '[["openai", null], ["gemini", null], ["xai", null], ["openrouter", {"basis": "none", "reason": "'"$reason"'", "usd": null}]]' ]] || {
+      echo "cost $usd: $output"; return 1; }
+  done
+}
+
 # answer_with <json> — puts a curl first on PATH that answers every request HTTP 200 with this body,
 # and gives the provider script a pane directory of this test's own to record into.
 answer_with() {

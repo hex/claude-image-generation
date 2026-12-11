@@ -19,6 +19,7 @@ import fcntl
 import hmac
 import http.server
 import json
+import math
 import os
 import re
 import secrets
@@ -629,12 +630,18 @@ def estimate(provider, model, tokens, prices):
         if kind not in rates:
             return no_cost("scripts/image-prices.json has no %s price for %s's %s tokens" % (provider, model, kind))
         millionths += n * rates[kind]
-    usd = millionths.quantize(decimal.Decimal(1), rounding=decimal.ROUND_HALF_UP) / 10 ** 6
-    return {"basis": "estimated", "usd": float(usd)}
+    return charge("estimated", millionths.quantize(decimal.Decimal(1), rounding=decimal.ROUND_HALF_UP) / 10 ** 6)
 
 
-def reported(usd):
-    return {"basis": "reported", "usd": float(usd)}
+def charge(basis, usd):
+    """A frame's cost of usd dollars, a Decimal, on this basis, or no_cost when usd is not a finite
+    amount of zero or more: the snapshot is JSON, which has no Infinity, and no charge is negative."""
+    dollars = float(usd)
+    if not math.isfinite(dollars):
+        return no_cost("the response reported a cost too large to be a number of dollars")
+    if dollars < 0:
+        return no_cost("the response reported a negative cost, %s dollars" % usd)
+    return {"basis": basis, "usd": dollars}
 
 
 def openai_cost(record, prices):
@@ -651,7 +658,7 @@ def xai_cost(record, prices):
     ticks = whole_count(usage.get("cost_in_usd_ticks"), "cost_in_usd_ticks") if usage is not None else None
     if ticks is None:
         return no_cost("the response reported no cost")
-    return reported(decimal.Decimal(ticks) / XAI_TICKS_PER_USD)
+    return charge("reported", decimal.Decimal(ticks) / XAI_TICKS_PER_USD)
 
 
 def openrouter_cost(record, prices):
@@ -662,9 +669,7 @@ def openrouter_cost(record, prices):
         return no_cost("the response reported no cost")
     if isinstance(usd, bool) or not isinstance(usd, (int, decimal.Decimal)):
         raise wrong_kind("cost", usd, "a number of dollars")
-    if usd < 0:
-        return no_cost("the response reported no cost")
-    return reported(usd)
+    return charge("reported", decimal.Decimal(usd))
 
 
 # How each provider's usage becomes a frame's cost: the charge the provider reports, or an estimate
@@ -1094,7 +1099,9 @@ class Gallery:
         mark_gone(runs)
         for run in runs:
             run["gone"] = self.run_gone(run)
-        snapshot = json.dumps({"instance": self.instance, "version": self.version, "runs": runs})
+        # A value JSON cannot carry, such as an Infinity, raises here rather than reach the page, whose
+        # JSON.parse would refuse every snapshot.
+        snapshot = json.dumps({"instance": self.instance, "version": self.version, "runs": runs}, allow_nan=False)
         if snapshot != self.snapshot:
             with self.changed:
                 self.snapshot = snapshot
