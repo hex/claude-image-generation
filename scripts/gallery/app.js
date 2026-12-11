@@ -1,9 +1,11 @@
 'use strict';
 
 // The gallery as a wall: every frame of every run, newest run first, in justified rows, each run
-// marked by a spine that opens its card. Every value from a run goes into the page as text
-// (textContent) or as an attribute set through the DOM, never as HTML. Strips are kept by run id and frames by provider name, so a
-// snapshot rebuilds only the parts that changed and an image already shown never reloads.
+// marked by a spine. A click selects a frame, which the inspector on the right shows large with its
+// prompt, facts and actions; a double-click, Enter or Space opens it in the loupe. Every value from a
+// run goes into the page as text (textContent) or as an attribute set through the DOM, never as
+// HTML. Strips are kept by run id and frames by provider name, so a snapshot rebuilds only the parts
+// that changed and an image already shown never reloads.
 
 // The version of the server that served this script, which that server writes in here.
 const PAGE_VERSION = '';
@@ -63,6 +65,7 @@ const frameSizeInput = document.getElementById('frame-size');
 const toastRegion = document.getElementById('toasts');
 const toastErrors = document.getElementById('toast-errors');
 const toastNews = document.getElementById('toast-news');
+const inspectorEditor = document.getElementById('inspector-editor');
 
 // The four providers run-all.sh can run, in the order a run's frames show in, with the names the
 // page shows. A frame of any other provider comes after them.
@@ -128,17 +131,27 @@ const TOASTS_MOST = 4;
 const RUN_LABEL_CHARS = 40;
 // The lines the editor's prompt grows to with its text before it scrolls.
 const EDITOR_ROWS = 16;
-// How long the pointer rests on a spine before the first card opens, how long a card waits for the
-// pointer to come back before it closes, and the room between a spine and its card.
-const CARD_DELAY_MS = 300;
-const CARD_GRACE_MS = 200;
-const CARD_GAP = 6;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const dayAndClock = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+// When a run started, in full, as the inspector gives it.
+const fullStamp = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
-// run id -> { run, node, head, headKey, spine, spineAt, card, slot, frameList, frames: Map(provider -> { key, node }), roundSeen, editor }
+// run id -> { run, node, headKey, spine, spineAt, slot, frameList, frames: Map(provider -> { key, node }), roundSeen, editor }
 const strips = new Map();
+// The selected frame, { runId, name }, or null when no frame is in view; name is null for a run that
+// has no frames, whose slot stands in for a frame. Kept by identity, never by node, since a snapshot
+// can replace a frame's node. selectionIndex is its place among the frames in view, where the
+// selection falls back to when its frame leaves the view.
+let selection = null;
+let selectionIndex = 0;
+// What the inspector last drew, so a snapshot that changes nothing it shows leaves it, and the focus
+// in it, alone. The inspector's two parts are replaced whole when it changes.
+let inspectorKey = null;
+let inspectorTop = document.getElementById('inspector-top');
+let inspectorBottom = document.getElementById('inspector-bottom');
+// Each image's size in pixels, by its address, once the inspector's preview of it has loaded.
+const pixelSizes = new Map();
 let runs = [];
 let railKey = '';
 let unseen = 0;
@@ -382,7 +395,7 @@ function waitingPlate(run, card, frame) {
   const retrying = card.state === 'retrying';
   const label = retrying ? 'Retrying' : card.state === 'waiting' ? 'Waiting' : 'Generating';
   const sub = retrying ? retryWords(card.attempt) : card.usual_ms ? 'usually ~' + Math.round(card.usual_ms / 1000) + ' s' : '';
-  const parts = [el('div', { class: 'pending' },
+  const parts = [el('span', { class: 'pending' },
     el('span', { class: 'pending-label', text: label }),
     sub ? el('span', { class: 'pending-sub', text: sub }) : null)];
   if (!card.usual_ms) return parts;
@@ -400,40 +413,39 @@ function waitingPlate(run, card, frame) {
 // server says is gone draws as gone without asking for it; one whose image fails to load turns so.
 // One whose image the server cannot tell is there, which its image route refuses too, says it can't
 // be shown; its delete dialog lists the file as kept with the reason, or a symlink as the link it removes.
+// The image sits in the frame's button, which selects it; a drag on it takes the image out.
 function imagePlate(run, card, frame) {
   if (!card.image) return [];
   if (card.gone) return gonePlate(run, card, frame);
-  if (card.gone === null) return barPlate(run, card, frame, 'can\u2019t be shown');
+  if (card.gone === null) return barPlate(run, card, frame, MISSING_WORDS.unknown);
   const url = imageUrl(run, card);
   const image = el('img', { alt: providerName(card.name) + ' image for: ' + run.prompt, loading: 'lazy', decoding: 'async' });
   image.addEventListener('load', () => {
     image.classList.add('shown');
     learnShape(url, image, frame.node);
   }, { once: true });
-  image.addEventListener('error', () => frame.plate.replaceChildren(...gonePlate(run, card, frame)), { once: true });
+  image.addEventListener('error', () => {
+    frame.plate.replaceChildren(...gonePlate(run, card, frame));
+    renderInspector();
+  }, { once: true });
   image.src = url;
-  const view = el('button', { type: 'button', class: 'view', 'data-key': 'view' }, image);
-  view.addEventListener('click', () => openLoupe(run.id, card.name));
-  return [view, el('div', { class: 'actions slab' }, revealButton(() => url, () => frameSource(run, card.name)), fullSizeLink(url), frameTrash(run, card))];
+  return [image];
 }
 
-// A frame whose image is no longer on disk: a short bar that says so.
+// A frame whose image is no longer on disk says so on its plate.
 function gonePlate(run, card, frame) {
-  return barPlate(run, card, frame, 'moved or deleted');
+  return barPlate(run, card, frame, MISSING_WORDS.gone);
 }
 
-// A frame with no image to show: a short bar with text saying why, and the delete that drops the
-// frame from its run. The missing class keeps the loupe off it.
+// What a frame with no image to show says on its plate and in the inspector.
+const MISSING_WORDS = { gone: 'moved or deleted', unknown: 'can\u2019t be shown' };
+
+// A frame with no image to show: text on its plate saying why. The missing class keeps the loupe
+// off it; its delete is in the inspector.
 function barPlate(run, card, frame, text) {
   frame.node.classList.add('missing');
-  return [el('p', { class: 'gone', text }), el('div', { class: 'actions' }, frameTrash(run, card))];
-}
-
-// The delete button hides while the run is working (app.css), so a run ending redraws no frame.
-function frameTrash(run, card) {
-  const trash = el('button', { type: 'button', class: 'act frame-delete', 'aria-label': 'Delete the ' + providerName(card.name) + ' image', 'data-key': 'delete-frame' }, icon('trash'));
-  trash.addEventListener('click', () => askToDeleteFrame(strips.get(run.id).run, card.name));
-  return trash;
+  frame.plate.setAttribute('aria-label', providerName(card.name) + ': ' + text);
+  return [el('span', { class: 'gone', text })];
 }
 
 // A JSON string's contents as text; as written, when they do not parse.
@@ -466,47 +478,15 @@ function readError(text) {
   };
 }
 
-// A failed frame: the status and code, the message, and at its foot Retry, when the server offers
-// it, and "Full error" to open the whole file in place. Retry runs the provider again in this run,
-// and the frame then shows it at work like any other. "Full error" shows when the file holds more
-// than the message, or when the message runs past the square. A frame drawn while its run is
-// filtered out has no size yet, so that check runs whenever it gets one.
+// A failed frame's plate: the status and code, and the message cut to a few lines. Its Retry and the
+// whole error text are in the inspector.
 function errorPlate(run, card, frame) {
   const error = readError(card.error || '');
   frame.plate.title = error.summary || error.code;
   const message = error.summary
-    ? el('p', { class: 'message', text: error.summary })
-    : el('p', { class: 'message quiet', text: 'The provider saved no error text.' });
-  const parts = [el('p', { class: 'code', text: error.code }), message];
-  const foot = el('div', { class: 'error-foot' });
-  if (card.retryable) {
-    const retry = el('button', { type: 'button', class: 'retry', 'data-key': 'retry-frame', 'aria-label': 'Retry ' + providerName(card.name) }, el('span', { text: 'Retry' }));
-    retry.addEventListener('click', () => post('retry/' + [run.id, card.name].map(encodeURIComponent).join('/'), retry, frameSource(run, card.name),
-      'The gallery server did not answer. The retry may have started; if it did, its frame shows it.'));
-    foot.append(retry);
-  }
-  if (error.full) {
-    const more = el('button', { type: 'button', class: 'more', 'aria-expanded': 'false', 'data-key': 'more', text: 'Full error' });
-    more.addEventListener('click', () => {
-      const open = frame.node.classList.toggle('expanded');
-      more.setAttribute('aria-expanded', String(open));
-      more.textContent = open ? 'Show less' : 'Full error';
-      layWall();
-    });
-    parts.push(el('pre', { class: 'full-error', text: error.full }));
-    foot.append(more);
-    if (error.full === error.summary) {
-      more.hidden = true;
-      const sized = new ResizeObserver(() => {
-        if (message.scrollHeight <= message.clientHeight + 1) return;
-        sized.disconnect();
-        more.hidden = false;
-      });
-      sized.observe(message);
-    }
-  }
-  if (foot.childElementCount) parts.push(foot);
-  return parts;
+    ? el('span', { class: 'message', text: error.summary })
+    : el('span', { class: 'message quiet', text: 'The provider saved no error text.' });
+  return [el('span', { class: 'failure' }, el('span', { class: 'code', text: error.code }), message)];
 }
 
 // The seconds a frame at work has been at it, counted up by the page's clock.
@@ -541,22 +521,36 @@ function printParts(run, card) {
   ].filter(Boolean);
 }
 
-// A frame: its plate at the frame's shape, and its caption, on the plate of a frame without an image
-// and in the veil of one with an image, under the run's prompt.
+// What a frame's plate says to a screen reader when it shows no image, by its state.
+const FRAME_WORDS = {
+  waiting: 'waiting',
+  querying: 'generating',
+  retrying: 'retrying',
+  complete: 'no image',
+  error: 'failed',
+  interrupted: 'stopped',
+  deleted: 'deleted',
+};
+
+// A frame: its plate at the frame's shape, one button that selects the frame, holding what its state
+// draws, and its caption, on the plate of a frame without an image and in the veil of one with an
+// image. Only the selected frame's plate is a tab stop (showSelection); the arrow keys move between
+// them.
 function frameNode(run, card, entry) {
-  const plate = el('div', { class: 'plate' });
-  const node = el('li', { class: 'frame', 'data-state': card.state });
+  const plate = el('button', { type: 'button', class: 'plate', 'data-key': 'pick', tabindex: '-1' });
+  const node = el('li', { class: 'frame', 'data-state': card.state, 'data-provider': card.name });
   node.style.setProperty('--ratio', String(frameRatio(run, card)));
   const frame = { node, plate, entry };
   const state = frameState(run, card);
+  plate.setAttribute('aria-label', providerName(card.name) + ': ' + FRAME_WORDS[card.state]);
   plate.append(...state.plate(run, card, frame));
+  if (plate.querySelector('img')) plate.removeAttribute('aria-label');
   const caption = el('p', { class: 'caption' },
     el('span', { class: 'provider' }, providerMark(card.name), providerName(card.name)),
     state.secs(run, card, entry),
     card.model ? el('span', { class: 'model', text: card.model }) : null);
   const imaged = card.state === 'complete' && card.image && card.gone !== null && !card.gone;
-  const veil = imaged ? el('div', { class: 'veil' }, run.prompt ? el('p', { class: 'frame-prompt', 'aria-hidden': 'true', text: run.prompt }) : null, caption) : caption;
-  node.append(el('div', { class: 'tile' }, plate, veil));
+  node.append(el('div', { class: 'tile' }, plate, imaged ? el('div', { class: 'veil' }, caption) : caption));
   return node;
 }
 
@@ -585,80 +579,15 @@ function runState(run) {
   return failed ? 'failed' : 'done';
 }
 
-// When the run started; a run at work says "Started".
-function whenNode(run) {
-  const when = relative(run.started_at);
-  if (!when) return null;
-  const time = el('time', { class: 'when', datetime: run.started_at, text: when });
-  return run.status === 'live' ? el('span', { class: 'fact' }, 'Started ', time) : el('span', { class: 'fact' }, time);
-}
-
-// The run's head: its line (state, folder, time, how long ago a live run last moved, then Edit
-// prompt when the run can be resent, Copy prompt and the retry offer while it is open), the prompt
-// under it, which a click or Enter opens in full, and any problem reading the run.
-function headNode(run) {
-  const state = runState(run);
-  const line = el('div', { class: 'line' },
-    el('span', { class: 'fact state ' + state, text: RUN_STATES[state].word }),
-    el('span', { class: 'fact folder', title: run.cwd, text: run.session || run.id }),
-    whenNode(run),
-    run.updated_ms ? el('span', { class: 'fact recency', text: updatedAgo(run.updated_ms) }) : null);
-  if (run.resendable) {
-    const edit = el('button', { type: 'button', class: 'edit-prompt', 'data-key': 'edit', 'aria-expanded': 'false' },
-      icon('pencil-simple'), el('span', { text: 'Edit prompt' }));
-    edit.addEventListener('click', () => openEditor(strips.get(run.id)));
-    line.append(edit);
-  }
-  if (run.prompt) {
-    const copy = el('button', { type: 'button', class: 'copy-prompt', 'data-key': 'copy' }, el('span', { text: 'Copy prompt' }));
-    copy.addEventListener('click', () => copyPrompt(strips.get(run.id)));
-    line.append(copy);
-  }
-  if (run.retry && run.retry.length) {
-    const left = run.retry_seconds && run.retry_ends_ms
-      ? el('span', { class: 'left', 'data-ends': String(run.retry_ends_ms), text: timeLeft(run.retry_ends_ms) })
-      : null;
-    const button = el('button', { type: 'button', class: 'retry', 'data-key': 'retry', 'aria-label': 'Retry failed: ' + run.retry.map(providerName).join(', ') },
-      el('span', { text: 'Retry failed' }), left);
-    button.addEventListener('click', () => post('retry/' + encodeURIComponent(run.id), button, { key: 'run:' + run.id, about: runLabel(run) }));
-    line.append(el('span', { class: 'offer' }, button));
-  }
-  if (run.status !== 'live') {
-    const trash = el('button', { type: 'button', class: 'trash', 'data-key': 'delete', 'aria-label': 'Delete this run and its images', title: 'Delete run' }, icon('trash'));
-    trash.addEventListener('click', () => askToDelete([strips.get(run.id).run], null, 0));
-    line.append(trash);
-  }
-  return el('header', { class: 'head' },
-    line,
-    run.prompt ? promptNode(run) : null,
-    run.problem ? el('p', { class: 'problem', text: run.problem }) : null);
-}
-
-// The prompt, cut to two lines (app.css) until a click, Enter or Space opens it in full. A click that
-// ends a text selection leaves it as it is, so the prompt can be selected and copied by hand.
-function promptNode(run) {
-  const prompt = el('p', { class: 'prompt', id: 'prompt-' + run.id, role: 'button', tabindex: '0', 'aria-expanded': 'false', 'data-key': 'prompt', text: run.prompt });
-  prompt.addEventListener('click', () => {
-    if (!getSelection().isCollapsed) return;
-    togglePrompt(strips.get(run.id));
-  });
-  prompt.addEventListener('keydown', event => {
-    if (event.key !== 'Enter' && event.key !== ' ') return;
-    event.preventDefault();
-    togglePrompt(strips.get(run.id));
-  });
-  return prompt;
-}
-
-function togglePrompt(entry) {
-  entry.promptOpen = !entry.promptOpen;
-  showPrompt(entry);
-}
-
-// The prompt open or cut, as the reader left it; a snapshot that redraws the head keeps it.
-function showPrompt(entry) {
-  const prompt = entry.head.querySelector('.prompt');
-  if (prompt) prompt.setAttribute('aria-expanded', String(entry.promptOpen));
+// The offer to retry a run's failed providers, with the time left on it, in the inspector.
+function retryOffer(run) {
+  const left = run.retry_seconds && run.retry_ends_ms
+    ? el('span', { class: 'left', 'data-ends': String(run.retry_ends_ms), text: timeLeft(run.retry_ends_ms) })
+    : null;
+  const button = el('button', { type: 'button', class: 'retry', 'data-key': 'retry', 'aria-label': 'Retry failed: ' + run.retry.map(providerName).join(', ') },
+    el('span', { text: 'Retry failed' }), left);
+  button.addEventListener('click', () => post('retry/' + encodeURIComponent(run.id), button, { key: 'run:' + run.id, about: runLabel(run) }));
+  return el('span', { class: 'offer' }, button);
 }
 
 // Every copy, of a prompt or of an image, reports in the one copy toast, so the newest says what the
@@ -683,19 +612,19 @@ function swap(old, next) {
   }
 }
 
-// A run: its spine, its card (which holds the head and the editor), the slot its spine stands in
-// while it shows no frame, and its frames. The spine and the card stand over the wall, so neither is
-// ever redrawn with a frame, and what the editor holds stays put.
+// A run: its spine, the slot that stands in for a frame while the run has none, and its frames. The
+// spine stands over the wall, so it is never redrawn with a frame. A click on the spine selects the
+// run's first frame in view.
 function newStrip(run) {
   const frameList = el('ol', { class: 'frames' });
   const node = el('li', { class: 'strip', 'data-id': run.id });
-  const spine = el('button', { type: 'button', class: 'spine', 'aria-expanded': 'false', 'aria-controls': 'card-' + run.id, 'data-key': 'spine' });
-  const runCard = el('div', { class: 'card slab', id: 'card-' + run.id, role: 'group' });
-  const slot = el('div', { class: 'run-slot', 'aria-hidden': 'true', hidden: '' });
-  const entry = { run, node, head: null, headKey: '', spine, spineAt: { left: 0, top: 0, height: 0 }, card: runCard, slot, frameList,
-    frames: new Map(), roundSeen: new Map(), editor: null, promptOpen: false };
-  node.append(el('article', run.prompt ? { 'aria-labelledby': 'prompt-' + run.id } : { 'aria-label': run.session || run.id }, spine, runCard, slot, frameList));
-  wireCard(entry);
+  const spine = el('button', { type: 'button', class: 'spine', tabindex: '-1', 'data-key': 'spine' });
+  const slot = el('div', { class: 'run-slot', hidden: '' },
+    el('button', { type: 'button', class: 'plate', 'data-key': 'pick', tabindex: '-1' }, el('span', { class: 'gone', text: 'No frames' })));
+  const entry = { run, node, headKey: '', spine, spineAt: { left: 0, top: 0, height: 0 }, slot, frameList,
+    frames: new Map(), roundSeen: new Map(), editor: null };
+  node.append(el('article', { 'aria-label': runLabel(run) }, spine, slot, frameList));
+  spine.addEventListener('click', () => select(cellOf(leadOf(entry) || entry.slot)));
   updateStrip(entry, run);
   return entry;
 }
@@ -706,18 +635,10 @@ function updateStrip(entry, run) {
   entry.node.dataset.state = state;
   const headKey = JSON.stringify([state, run.prompt, run.session, run.cwd, run.started_at, run.retry, run.retry_ends_ms, run.problem, run.resendable]);
   if (headKey !== entry.headKey) {
-    const head = headNode(run);
-    if (entry.head) swap(entry.head, head);
-    else entry.card.prepend(head);
-    entry.head = head;
     entry.headKey = headKey;
     drawSpine(entry, run, state);
-    showPrompt(entry);
     if (entry.editor && !run.resendable) closeEditor(entry);
-    else showEditing(entry);
   }
-  const recency = entry.head.querySelector('.recency');
-  if (recency && run.updated_ms) recency.textContent = updatedAgo(run.updated_ms);
   const seen = new Set();
   let previous = null;
   for (const card of inProviderOrder(run.providers)) {
@@ -750,13 +671,6 @@ function updateStrip(entry, run) {
 const shapes = savedShapes();
 // Frames whose image just told its shape, waiting for the next animation frame to take it.
 const shapesToApply = new Map();
-// The run card on show, { entry, pinned }, or null. It shows while the pointer is on its spine or
-// on it, and while the focus is in either; a click on the spine or an open editor pins it, until a
-// click elsewhere, Esc or another run's card.
-let shownCard = null;
-let cardTimer = 0;
-// The run whose spine took the focus back on Esc: its card stays shut until the focus leaves.
-let cardQuiet = null;
 
 // A browser that blocks site data throws on any use of localStorage; one whose saved shapes do not
 // parse starts with none. Either way the wall lays out from the shapes the runs asked for until
@@ -848,7 +762,6 @@ function layWall() {
     entry.spine.style.top = entry.spineAt.top + 'px';
     entry.spine.style.height = entry.spineAt.height + 'px';
   }
-  if (shownCard) placeCard();
 }
 
 // The spine's contents: the state's mark, the retry offer with its time left while it is open, when
@@ -865,105 +778,13 @@ function drawSpine(entry, run, state) {
       run.retry_seconds && run.retry_ends_ms ? el('span', { class: 'left', 'data-ends': String(run.retry_ends_ms), text: timeLeft(run.retry_ends_ms) }) : null) : null,
     when ? el('time', { class: 'when', datetime: run.started_at, text: when }) : null,
     el('span', { class: 'words', text: run.prompt ? run.prompt.replace(/\s+/g, ' ').trim() : run.session || run.id }));
-  entry.card.setAttribute('aria-label', runLabel(run));
 }
-
-function inCard(entry, node) {
-  return node instanceof Node && (entry.spine.contains(node) || entry.card.contains(node));
-}
-
-// A card stays open while pinned, while its run's editor is open, or while the keyboard's focus is
-// in it or on its spine.
-function cardHeld(entry) {
-  const focused = document.activeElement;
-  return shownCard.pinned || entry.editor !== null || (inCard(entry, focused) && focused.matches(':focus-visible'));
-}
-
-function showCard(entry, pin) {
-  const pinned = pin || (shownCard !== null && shownCard.entry === entry && shownCard.pinned);
-  if (shownCard && shownCard.entry !== entry) hideCard();
-  clearTimeout(cardTimer);
-  shownCard = { entry, pinned };
-  entry.card.classList.add('open');
-  entry.spine.setAttribute('aria-expanded', 'true');
-  placeCard();
-}
-
-function hideCard() {
-  if (!shownCard) return;
-  clearTimeout(cardTimer);
-  shownCard.entry.card.classList.remove('open');
-  shownCard.entry.spine.setAttribute('aria-expanded', 'false');
-  shownCard = null;
-}
-
-// The card beside its spine, at the spine's top, kept inside the wall's width; when that would run
-// past the window's foot, its foot level with the spine's.
-function placeCard() {
-  const { spine, card: box, spineAt } = shownCard.entry;
-  const left = spineAt.left + spine.offsetWidth + CARD_GAP;
-  box.style.left = Math.max(0, Math.min(left, stripList.clientWidth - box.offsetWidth)) + 'px';
-  const below = spine.getBoundingClientRect().top + box.offsetHeight > innerHeight;
-  box.style.top = Math.max(0, below ? spineAt.top + spineAt.height - box.offsetHeight : spineAt.top) + 'px';
-}
-
-// The first card the pointer asks for opens after CARD_DELAY_MS, the next at once while one shows.
-// While a card is pinned, or its run's editor is open, only a click or the focus opens another run's.
-function hoverCard(entry) {
-  clearTimeout(cardTimer);
-  if (shownCard && (shownCard.entry === entry || shownCard.pinned || shownCard.entry.editor)) return;
-  cardTimer = setTimeout(() => showCard(entry, false), shownCard ? 0 : CARD_DELAY_MS);
-}
-
-function leaveCard(entry, to) {
-  clearTimeout(cardTimer);
-  if (inCard(entry, to)) return;
-  cardTimer = setTimeout(() => {
-    if (shownCard && shownCard.entry === entry && !cardHeld(entry)) hideCard();
-  }, CARD_GRACE_MS);
-}
-
-function wireCard(entry) {
-  for (const part of [entry.spine, entry.card]) {
-    part.addEventListener('pointerenter', () => hoverCard(entry));
-    part.addEventListener('pointerleave', event => leaveCard(entry, event.relatedTarget));
-    part.addEventListener('focusin', () => {
-      if (cardQuiet !== entry) showCard(entry, false);
-    });
-    part.addEventListener('focusout', event => {
-      if (inCard(entry, event.relatedTarget)) return;
-      if (cardQuiet === entry) cardQuiet = null;
-      if (shownCard && shownCard.entry === entry && !shownCard.pinned && entry.editor === null) hideCard();
-    });
-    // Esc in the editor closes the editor first (its own handler); then Esc closes the card.
-    part.addEventListener('keydown', event => {
-      if (event.key !== 'Escape' || event.defaultPrevented || !shownCard || shownCard.entry !== entry) return;
-      event.preventDefault();
-      cardQuiet = entry;
-      hideCard();
-      entry.spine.focus();
-    });
-  }
-  entry.spine.addEventListener('click', () => {
-    cardQuiet = null;
-    if (shownCard && shownCard.entry === entry && shownCard.pinned) hideCard();
-    else showCard(entry, true);
-  });
-}
-
-// A press anywhere but the card, its spine, a toast or the delete dialog closes a card whose run has
-// no editor open.
-document.addEventListener('pointerdown', event => {
-  if (!shownCard || shownCard.entry.editor || inCard(shownCard.entry, event.target)) return;
-  if (event.target instanceof Element && event.target.closest('.toasts, .confirm')) return;
-  hideCard();
-}, { capture: true });
 
 // ── Resending ────────────────────────────────────────────────────
 
 // Opens the editor that resends a run's prompt in place of the prompt: the prompt to edit, the aspect
-// ratio and size tier the run recorded, a chip per provider with the run's own pressed, Cancel and Resend. It sits beside the run's head, not in it,
-// so a snapshot that redraws the head leaves what is typed, and the caret, alone.
+// ratio and size tier the run recorded, a chip per provider with the run's own pressed, Cancel and Resend. It sits in the inspector in a slot of its own,
+// beside the parts a snapshot redraws, not in them, so what is typed, and the caret, stay alone.
 function openEditor(entry) {
   if (entry.editor) {
     entry.editor.prompt.focus();
@@ -1010,8 +831,7 @@ function openEditor(entry) {
   send.addEventListener('click', () => resend(entry));
   entry.editor = editor;
   readyToSend(editor);
-  showEditing(entry);
-  showCard(entry, true);
+  placeEditor();
   // Sized once it is on the page, which gives it a scroll height; it opens at the prompt's start.
   fitPrompt(prompt);
   prompt.focus();
@@ -1041,22 +861,30 @@ function shapeSelect(id, values, chosen) {
   return select;
 }
 
-// Puts the open editor under the run's line in place of its prompt, or brings the prompt back.
-function showEditing(entry) {
-  const editing = entry.editor !== null;
-  const prompt = entry.head.querySelector('.prompt');
-  if (prompt) prompt.hidden = editing;
-  const button = entry.head.querySelector('.edit-prompt');
-  if (button) button.setAttribute('aria-expanded', String(editing));
-  if (editing && entry.head.nextSibling !== entry.editor.node) entry.head.after(entry.editor.node);
+// Puts the selected run's open editor in the inspector's editor slot in place of its prompt, or
+// brings the prompt back. A run's editor stays open while another run is selected, out of the page,
+// and comes back with what was typed when its run is selected again.
+function placeEditor() {
+  const entry = selection && strips.get(selection.runId);
+  const editor = entry ? entry.editor : null;
+  if (editor && editor.node.parentNode !== inspectorEditor) inspectorEditor.replaceChildren(editor.node);
+  else if (!editor && inspectorEditor.firstChild) inspectorEditor.replaceChildren();
+  const prompt = inspectorTop.querySelector('.inspector-prompt');
+  if (prompt) prompt.hidden = editor !== null;
+  const button = inspectorTop.querySelector('.edit-prompt');
+  if (button) button.setAttribute('aria-expanded', String(editor !== null));
 }
 
+// The focus, when it was in the editor or dropped with a button the editor disabled, goes to Edit
+// prompt, or to the runs when the run can no longer be resent.
 function closeEditor(entry) {
   dismissToast('editor:' + entry.run.id);
+  const focused = entry.editor.node.contains(document.activeElement) || document.activeElement === document.body;
   entry.editor.node.remove();
   entry.editor = null;
-  showEditing(entry);
-  const button = entry.head.querySelector('.edit-prompt');
+  placeEditor();
+  if (!focused) return;
+  const button = inspectorTop.querySelector('.edit-prompt');
   (button || document.getElementById('strips')).focus();
 }
 
@@ -1277,8 +1105,10 @@ function applyFilter() {
   clearGone.hidden = !gone;
   clearGone.textContent = 'Clear ' + counted(gone, 'gone run') + '\u2026';
   runCount.textContent = shown + (shown === 1 ? ' run' : ' runs');
-  if (shownCard && shownCard.entry.node.hidden) hideCard();
   layWall();
+  ensureSelection();
+  showSelection();
+  renderInspector();
 }
 
 // What the page says when no run is in view: there are none yet, every provider is off, the project
@@ -1304,6 +1134,329 @@ providerToggles.append(...PROVIDERS.map(([key, name]) => {
   });
   return el('li', null, toggle);
 }));
+
+// ── Selection ────────────────────────────────────────────────────
+
+// The frame a frame's node stands for, or a frameless run's slot: its run's id and its provider,
+// null for the slot.
+function cellOf(node) {
+  return { runId: node.closest('.strip').dataset.id, name: node.dataset.provider || null };
+}
+
+function selectedNode() {
+  const entry = selection && strips.get(selection.runId);
+  if (!entry) return null;
+  if (selection.name === null) return entry.slot;
+  const frame = entry.frames.get(selection.name);
+  return frame ? frame.node : null;
+}
+
+// The frames in view, in reading order, with the slot of each run in view that has no frames.
+function shownCells() {
+  return [...stripList.querySelectorAll('.frame, .run-slot')].filter(node => node.offsetParent !== null);
+}
+
+// Keeps the selection on a frame in view: the one chosen, while it shows; else the frame now at its
+// place in the order, or the last when fewer show; none when no frame shows. It never moves the focus
+// or the scroll: a snapshot only changes what the inspector shows.
+function ensureSelection() {
+  const cells = shownCells();
+  const at = cells.indexOf(selectedNode());
+  if (at >= 0) {
+    selectionIndex = at;
+    return;
+  }
+  const fallback = cells[Math.min(selectionIndex, cells.length - 1)];
+  selection = fallback ? cellOf(fallback) : null;
+}
+
+// Marks the selected frame and its run, and makes the frame's plate the wall's one tab stop, the
+// first frame's when none is selected. A snapshot can replace a frame's node, so this runs after
+// every render.
+function showSelection() {
+  const node = selectedNode();
+  for (const old of stripList.querySelectorAll('.selected')) {
+    if (old === node) continue;
+    old.classList.remove('selected');
+    old.querySelector('.plate').removeAttribute('aria-current');
+  }
+  for (const stop of stripList.querySelectorAll('.plate[tabindex="0"]')) stop.tabIndex = -1;
+  if (node) {
+    node.classList.add('selected');
+    node.querySelector('.plate').setAttribute('aria-current', 'true');
+  }
+  const stop = node || shownCells()[0];
+  if (stop) stop.querySelector('.plate').tabIndex = 0;
+  for (const entry of strips.values()) entry.node.classList.toggle('current', selection !== null && entry.run.id === selection.runId);
+}
+
+// Selects a frame, shows it in the inspector and puts the focus on it. scroll 'nearest' brings it
+// just into view, as a key that moves the selection does.
+function select(cell, { scroll = null } = {}) {
+  selection = cell;
+  ensureSelection();
+  showSelection();
+  renderInspector();
+  const node = selectedNode();
+  if (!node) return;
+  node.querySelector('.plate').focus({ preventScroll: true });
+  if (scroll === 'nearest') node.scrollIntoView({ block: 'nearest' });
+}
+
+// The frame a row up (direction -1) or down (1) from the one at at: in the nearest row of frames that
+// way, the one whose middle is nearest across. The wall's rows hold the frames of several runs, so
+// this goes by the frames' places on screen.
+function verticalNeighbour(cells, at, direction) {
+  const from = cells[at].getBoundingClientRect();
+  const middle = from.left + from.width / 2;
+  let row = null;
+  let best = null;
+  for (let i = at + direction; i >= 0 && i < cells.length; i += direction) {
+    const box = cells[i].getBoundingClientRect();
+    if (Math.abs(box.top - from.top) < 1) continue;
+    if (row === null) row = box.top;
+    else if (Math.abs(box.top - row) >= 1) break;
+    const across = Math.abs(box.left + box.width / 2 - middle);
+    if (!best || across < best.across) best = { node: cells[i], across };
+  }
+  return best && best.node;
+}
+
+// The keys that move the selection through the frames in view, each from the frame at at.
+const WALL_MOVES = {
+  ArrowLeft: (cells, at) => cells[at - 1],
+  ArrowRight: (cells, at) => cells[at + 1],
+  ArrowUp: (cells, at) => verticalNeighbour(cells, at, -1),
+  ArrowDown: (cells, at) => verticalNeighbour(cells, at, 1),
+  Home: cells => cells[0],
+  End: cells => cells[cells.length - 1],
+};
+
+// Opens a frame in the loupe, when it has an image to show.
+function openCell(cell) {
+  const entry = strips.get(cell.runId);
+  const card = entry && cell.name !== null && entry.run.providers.find(candidate => candidate.name === cell.name);
+  if (card && hasImage(entry, card)) openLoupe(cell.runId, cell.name);
+}
+
+// A click on a frame selects it; a double-click, Enter or Space on it opens the loupe.
+stripList.addEventListener('click', event => {
+  const node = event.target.closest('.frame, .run-slot');
+  if (node) select(cellOf(node));
+});
+stripList.addEventListener('dblclick', event => {
+  const node = event.target.closest('.frame');
+  if (node) openCell(cellOf(node));
+});
+stripList.addEventListener('keydown', event => {
+  if (!(event.target instanceof Element) || !event.target.matches('.plate')) return;
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+  const node = event.target.closest('.frame, .run-slot');
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault();
+    if (!event.repeat) openCell(cellOf(node));
+    return;
+  }
+  const move = !event.shiftKey && WALL_MOVES[event.key];
+  if (!move) return;
+  event.preventDefault();
+  const cells = shownCells();
+  const next = move(cells, cells.indexOf(node));
+  if (next) select(cellOf(next), { scroll: 'nearest' });
+});
+
+// ── Inspector ────────────────────────────────────────────────────
+
+// Draws the selected frame in the inspector: its preview, its actions, any error in full and the
+// prompt above the editor slot; its facts and the run's actions under it. A frameless run's slot
+// shows the run alone. Redrawn whole when what it shows changes; swap keeps the focus on the control
+// of the same data-key.
+function renderInspector() {
+  const entry = selection && strips.get(selection.runId);
+  const card = entry && selection.name !== null ? entry.run.providers.find(candidate => candidate.name === selection.name) : null;
+  const file = card && entry.run.files.find(candidate => candidate.provider === card.name);
+  const key = entry
+    ? JSON.stringify([entry.run.id, entry.headKey, entry.run.aspect_ratio, entry.run.size, card, card && hasImage(entry, card), file ? file.path : null])
+    : JSON.stringify(['none', runs.length > 0]);
+  if (key !== inspectorKey) {
+    inspectorKey = key;
+    inspectorTop = refill(inspectorTop, entry ? inspectorHead(entry, card) : [emptyInspector()]);
+    inspectorBottom = refill(inspectorBottom, entry ? inspectorFacts(entry, card, file) : []);
+  }
+  showRecency();
+  placeEditor();
+}
+
+function refill(container, parts) {
+  const next = el('div', { id: container.id, class: container.className }, ...parts);
+  swap(container, next);
+  return next;
+}
+
+function emptyInspector() {
+  return el('p', { class: 'inspector-empty', text: runs.length ? 'No frame in view to inspect.' : 'Nothing to inspect yet. Images show here as they generate.' });
+}
+
+// "Updated 10 s ago" for a live run, which the page's clock keeps current.
+function showRecency() {
+  const recency = inspectorBottom.querySelector('.recency');
+  const entry = selection && strips.get(selection.runId);
+  if (recency && entry && entry.run.updated_ms) setText(recency, updatedAgo(entry.run.updated_ms));
+}
+
+// A labelled button of the inspector, with an icon before its text and the key that does the same
+// after it.
+function tool(name, text, key, keys) {
+  return el('button', { type: 'button', class: 'tool', 'data-key': key },
+    name ? icon(name) : null, el('span', { text }), keys ? el('kbd', { 'aria-hidden': 'true', text: keys }) : null);
+}
+
+// Runs action with the run's entry as the page now holds it, or does nothing once the run has left.
+function withRun(runId, action) {
+  return () => {
+    const entry = strips.get(runId);
+    if (entry) action(entry);
+  };
+}
+
+// The selected frame large: its image, which a click opens in the loupe and a drag takes out, or
+// what its state draws on its plate, on the same ground.
+function previewNode(entry, card, imaged) {
+  const run = entry.run;
+  const ratio = String(frameRatio(run, card));
+  if (!imaged) {
+    const box = el('div', { class: 'preview', 'data-state': card.state });
+    box.style.setProperty('--ratio', ratio);
+    if (card.state === 'complete') box.append(el('span', { class: 'gone', text: !card.image ? 'No image' : card.gone === null ? MISSING_WORDS.unknown : MISSING_WORDS.gone }));
+    else box.append(...frameState(run, card).plate(run, card, { node: box, plate: box, entry }));
+    return box;
+  }
+  const url = imageUrl(run, card);
+  const image = el('img', { alt: providerName(card.name) + ' image for: ' + run.prompt, decoding: 'async' });
+  image.addEventListener('load', () => {
+    image.classList.add('shown');
+    pixelSizes.set(url, image.naturalWidth + '\u2009\u00d7\u2009' + image.naturalHeight + ' px');
+    const pixels = inspectorTop.contains(image) && inspectorBottom.querySelector('.pixels');
+    if (pixels) pixels.textContent = pixelSizes.get(url);
+  }, { once: true });
+  image.src = url;
+  const preview = el('button', { type: 'button', class: 'preview', 'data-key': 'preview', title: 'Open in the loupe (Space)' }, image);
+  preview.style.setProperty('--ratio', ratio);
+  preview.addEventListener('click', withRun(run.id, () => openLoupe(run.id, card.name)));
+  return preview;
+}
+
+// The inspector's upper part: the preview, the frame's actions, its error in full, then the prompt.
+// A run with no frames shows its prompt alone.
+function inspectorHead(entry, card) {
+  const run = entry.run;
+  if (!card) return [el('p', { class: 'inspector-empty', text: 'This run has no frames.' }), promptSection(run)];
+  const imaged = hasImage(entry, card);
+  const tools = el('div', { class: 'tools', role: 'group', 'aria-label': providerName(card.name) + ' frame' });
+  if (imaged) {
+    const url = imageUrl(run, card);
+    const open = tool(null, 'Open', 'open', 'Space');
+    open.addEventListener('click', withRun(run.id, () => openLoupe(run.id, card.name)));
+    const reveal = tool('folder-open', REVEAL_LABEL, 'reveal');
+    reveal.addEventListener('click', withRun(run.id, now => post(url.replace(/^img\//, 'reveal/'), reveal, frameSource(now.run, card.name))));
+    const full = el('a', { class: 'tool', href: url, target: '_blank', rel: 'noopener', 'data-key': 'full' }, icon('arrows-out'), el('span', { text: 'Full size' }));
+    tools.append(open, reveal, full);
+  }
+  if (card.state === 'error' && card.retryable) {
+    const retry = tool(null, 'Retry', 'retry-frame');
+    retry.setAttribute('aria-label', 'Retry ' + providerName(card.name));
+    retry.addEventListener('click', withRun(run.id, now => post('retry/' + [run.id, card.name].map(encodeURIComponent).join('/'), retry, frameSource(now.run, card.name),
+      'The gallery server did not answer. The retry may have started; if it did, its frame shows it.')));
+    tools.append(retry);
+  }
+  // A frame's image is deleted from a run that is not working, as its run is.
+  if (card.state === 'complete' && card.image && run.status !== 'live') {
+    const trash = tool('trash', 'Delete image\u2026', 'delete-frame');
+    trash.classList.add('danger');
+    trash.addEventListener('click', withRun(run.id, now => askToDeleteFrame(now.run, card.name)));
+    tools.append(trash);
+  }
+  return [
+    previewNode(entry, card, imaged),
+    tools.childElementCount ? tools : null,
+    card.state === 'error' ? errorDetail(card) : null,
+    promptSection(run),
+  ].filter(Boolean);
+}
+
+// A failed frame's whole error file, selectable to copy, under its status and code.
+function errorDetail(card) {
+  const error = readError(card.error || '');
+  return el('section', { class: 'error-detail', 'aria-label': 'Error' },
+    el('p', { class: 'code', text: error.code }),
+    error.full
+      ? el('pre', { class: 'full-error', text: error.full })
+      : el('p', { class: 'message quiet', text: 'The provider saved no error text.' }));
+}
+
+// The run's prompt in full, its line breaks kept and selectable, any problem reading the run, and
+// Copy prompt and Edit prompt.
+function promptSection(run) {
+  const tools = el('div', { class: 'tools' });
+  if (run.prompt) {
+    const copy = tool('copy', 'Copy prompt', 'copy');
+    copy.addEventListener('click', withRun(run.id, copyPrompt));
+    tools.append(copy);
+  }
+  if (run.resendable) {
+    const edit = tool('pencil-simple', 'Edit prompt', 'edit');
+    edit.classList.add('edit-prompt');
+    edit.setAttribute('aria-expanded', 'false');
+    edit.addEventListener('click', withRun(run.id, openEditor));
+    tools.append(edit);
+  }
+  return el('section', { class: 'inspector-section', 'aria-labelledby': 'inspector-prompt-title' },
+    el('h3', { id: 'inspector-prompt-title', class: 'section-title', text: 'Prompt' }),
+    run.prompt
+      ? el('p', { class: 'inspector-prompt', text: run.prompt })
+      : el('p', { class: 'inspector-prompt quiet', text: 'This run recorded no prompt.' }),
+    run.problem ? el('p', { class: 'problem', text: run.problem }) : null,
+    tools.childElementCount ? tools : null);
+}
+
+// The inspector's lower part: the frame's facts, then the run's state and the run's actions. A run
+// with no frames has only the run's facts.
+function inspectorFacts(entry, card, file) {
+  const run = entry.run;
+  const state = runState(run);
+  const secs = card && frameState(run, card).secs(run, card, entry);
+  const started = new Date(run.started_at);
+  const imaged = card && hasImage(entry, card);
+  const shape = [run.aspect_ratio, run.size].filter(Boolean).join(' \u00b7 ');
+  const rows = [
+    ['Provider', card ? el('span', { class: 'provider' }, providerMark(card.name), providerName(card.name)) : null],
+    ['Model', card && card.model ? card.model : null],
+    ['Time', secs && (secs.textContent || secs.dataset.since) ? secs : null],
+    ['Pixels', imaged ? el('span', { class: 'pixels', text: pixelSizes.get(imageUrl(run, card)) || '\u2026' }) : null],
+    ['Shape', shape || null],
+    ['Started', Number.isNaN(started.getTime()) ? null : el('time', { datetime: run.started_at, text: fullStamp.format(started) })],
+    ['Updated', run.updated_ms ? el('span', { class: 'recency' }) : null],
+    ['Project', el('span', { title: run.cwd || '', text: run.session || run.id })],
+    ['File', file ? el('span', { class: 'file', title: file.path, text: file.path.split('/').pop() }) : null],
+  ];
+  const facts = el('dl', { class: 'facts' },
+    ...rows.filter(([, value]) => value !== null).flatMap(([term, value]) => [el('dt', { text: term }), el('dd', null, value)]));
+  const actions = el('div', { class: 'tools' });
+  if (run.retry && run.retry.length) actions.append(retryOffer(run));
+  if (run.status !== 'live') {
+    const trash = tool('trash', 'Delete run\u2026', 'delete');
+    trash.classList.add('danger');
+    trash.addEventListener('click', withRun(run.id, now => askToDelete([now.run], null, 0)));
+    actions.append(trash);
+  }
+  return [
+    el('section', { class: 'inspector-section', 'aria-labelledby': 'inspector-facts-title' },
+      el('h3', { id: 'inspector-facts-title', class: 'section-title', text: 'Details' }), facts),
+    el('section', { class: 'inspector-section', 'aria-labelledby': 'inspector-run-title' },
+      el('h3', { id: 'inspector-run-title', class: 'section-title' }, 'Run ', el('span', { class: 'state ' + state, text: RUN_STATES[state].word })),
+      actions.childElementCount ? actions : null),
+  ];
+}
 
 // ── Frame size ───────────────────────────────────────────────────
 
@@ -1692,7 +1845,6 @@ function render(snapshot) {
   }
   for (const [id, entry] of strips) {
     if (!seen.has(id)) {
-      if (shownCard && shownCard.entry === entry) hideCard();
       entry.node.remove();
       strips.delete(id);
       // An open editor goes with its run, and its error with it.
@@ -1763,15 +1915,16 @@ function openLoupe(runId, name) {
   requestAnimationFrame(() => requestAnimationFrame(() => loupe.classList.add('open')));
 }
 
-// Back to the frame on screen when the loupe closed, which may not be the one it opened on.
+// Back to the frame on screen when the loupe closed, which may not be the one it opened on: the
+// selection follows the loupe, and the focus goes to that frame.
 function closeLoupe() {
   document.body.append(toastRegion);
   loupe.classList.remove('open');
   loupeGesture = null;
   const entry = strips.get(loupeAt.runId);
   const frame = entry && entry.frames.get(loupeAt.name);
-  const view = frame && frame.node.querySelector('.view');
-  (view || document.getElementById('strips')).focus();
+  if (frame && frame.node.offsetParent !== null) select({ runId: loupeAt.runId, name: loupeAt.name }, { scroll: 'nearest' });
+  else document.getElementById('strips').focus();
   loupeClosing = setTimeout(() => { loupe.hidden = true; }, reducedMotion.matches ? 0 : LOUPE_MS);
 }
 
@@ -1992,6 +2145,7 @@ function trapFocus(event) {
 
 const LOUPE_KEYS = {
   Escape: closeLoupe,
+  ' ': closeLoupe,
   ArrowLeft: () => stepAcross(-1),
   ArrowRight: () => stepAcross(1),
   ArrowUp: () => stepStrips(-1),
@@ -2027,6 +2181,9 @@ loupe.addEventListener('keydown', event => {
     return;
   }
   if (event.metaKey || event.ctrlKey || event.altKey) return;
+  // Space on one of the loupe's buttons presses it; anywhere else it closes the loupe, as it opened
+  // it, unless it is the same press held down.
+  if (event.key === ' ' && (event.repeat || event.target !== loupe)) return;
   const action = (event.shiftKey && LOUPE_PAN_KEYS[event.key]) || LOUPE_KEYS[event.key];
   if (!action) return;
   event.preventDefault();
@@ -2063,7 +2220,9 @@ window.addEventListener('scroll', () => {
   if (unseen && window.scrollY <= 2) clearFresh();
 }, { passive: true });
 
+// Another project starts with its first frame selected, unless the selected one is in it.
 window.addEventListener('hashchange', () => {
+  selectionIndex = 0;
   applyFilter();
   renderRail();
   clearFresh();
@@ -2077,15 +2236,13 @@ for (const input of themeInputs) {
   });
 }
 
-// The page's clock: the times, the retry countdowns and the seconds of frames at work.
+// The page's clock: the times, the retry countdowns and the seconds of frames at work, on the wall
+// and in the inspector.
 setInterval(() => {
-  for (const time of stripList.querySelectorAll('time.when')) setText(time, relative(time.dateTime));
-  for (const entry of strips.values()) {
-    const recency = entry.head.querySelector('.recency');
-    if (recency && entry.run.updated_ms) setText(recency, updatedAgo(entry.run.updated_ms));
-  }
-  for (const left of stripList.querySelectorAll('.left')) setText(left, timeLeft(Number(left.dataset.ends)));
-  for (const secs of stripList.querySelectorAll('.secs[data-since]')) setText(secs, elapsed(Number(secs.dataset.since)));
+  for (const time of document.querySelectorAll('time.when')) setText(time, relative(time.dateTime));
+  showRecency();
+  for (const left of document.querySelectorAll('.left')) setText(left, timeLeft(Number(left.dataset.ends)));
+  for (const secs of document.querySelectorAll('.secs[data-since]')) setText(secs, elapsed(Number(secs.dataset.since)));
 }, 1000);
 
 // A server of another version, which an open tab reconnects to after a plugin update, can send
