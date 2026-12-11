@@ -14,6 +14,7 @@ retry-offer / .retry pair.
 
 import argparse
 import contextlib
+import decimal
 import fcntl
 import hmac
 import http.server
@@ -470,6 +471,180 @@ def retry_refusal(run_id, meta, providers, unreadable, held, name):
     return None
 
 
+# ── Cost ──────────────────────────────────────────────────────────────
+
+# The price table the estimates read: for each provider and model, USD per million tokens of each
+# kind, the page the rates were read from and the day they were read.
+PRICES_FILE = SCRIPT.parent / "image-prices.json"
+# Longer than any record a provider script writes: a model, an image path and a usage object.
+COST_RECORD_LIMIT = 64 * 1024
+# xAI reports its charge in ticks, 10,000,000,000 to the dollar.
+XAI_TICKS_PER_USD = 10 ** 10
+
+
+def read_prices(path):
+    """The price table, its rates read as Decimals so an estimate adds them exactly."""
+    with open(str(path), encoding="utf-8") as f:
+        return json.load(f, parse_float=decimal.Decimal)
+
+
+PRICES = read_prices(PRICES_FILE)
+
+
+def parse_cost_record(text):
+    """A cost record as display_pane_cost writes it: the model the provider script asked for, the
+    absolute path of the image it saved and the response's usage object as given, null when it gave
+    none. Raises ValueError saying why the text is not one."""
+    record = json.loads(text, parse_float=decimal.Decimal)
+    if not isinstance(record, dict):
+        raise ValueError("it holds %s, not an object" % json.dumps(record, default=str)[:80])
+    for key in ("model", "image"):
+        if not isinstance(record.get(key), str):
+            raise ValueError("its %s is %s, not a string" % (key, json.dumps(record.get(key), default=str)[:80]))
+    if "usage" not in record:
+        raise ValueError("it has no usage")
+    return record
+
+
+def whole_count(value):
+    """A count as a response gives it: a whole number of zero or more, else None."""
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        return None
+    return value
+
+
+def no_cost(reason):
+    """A frame whose response came back but whose cost cannot be told, and why."""
+    return {"basis": "none", "usd": None, "reason": reason}
+
+
+def openai_tokens(usage):
+    """(kind, count) for each count an OpenAI Images API usage object gives, kinds named as the price
+    table names them, or the reason it cannot give them. Output tokens it does not break down are
+    image tokens: the pricing page prices no other output for these models."""
+    if not isinstance(usage, dict):
+        return "the response reported no usage"
+    inputs = usage.get("input_tokens_details")
+    if not isinstance(inputs, dict):
+        return "the response's usage has no input_tokens_details"
+    tokens = [("input_text", inputs.get("text_tokens")), ("input_image", inputs.get("image_tokens"))]
+    outputs = usage.get("output_tokens_details")
+    if isinstance(outputs, dict):
+        return tokens + [("output_text", outputs.get("text_tokens")), ("output_image", outputs.get("image_tokens"))]
+    return tokens + [("output_image", usage.get("output_tokens"))]
+
+
+def gemini_tokens(usage):
+    """(kind, count) for each count a Gemini usageMetadata gives, kinds named as the price table names
+    them, or the reason it cannot give them. The API leaves out a count of zero. Thoughts are priced
+    as text output. The tool-use prompt, which search grounding fills, is not charged as input."""
+    if not isinstance(usage, dict):
+        return "the response reported no usageMetadata"
+    tokens = [("input", usage.get("promptTokenCount", 0)), ("output_text", usage.get("thoughtsTokenCount", 0))]
+    details = usage.get("candidatesTokensDetails")
+    if details is None:
+        candidates = usage.get("candidatesTokenCount", 0)
+        if candidates != 0:
+            return "the response's usageMetadata does not split its %s candidate tokens by modality" % candidates
+        return tokens
+    if not isinstance(details, list):
+        return "the response's usageMetadata has candidatesTokensDetails that is not a list"
+    for detail in details:
+        modality = detail.get("modality") if isinstance(detail, dict) else None
+        kind = {"TEXT": "output_text", "IMAGE": "output_image"}.get(modality)
+        if kind is None:
+            return "the response's usageMetadata counts %s candidate tokens, which have no price here" % modality
+        tokens.append((kind, detail.get("tokenCount", 0)))
+    return tokens
+
+
+def estimate(provider, model, tokens, prices):
+    """The cost of tokens (openai_tokens, gemini_tokens) at the table's rates for the model, rounded to
+    the millionth of a dollar with a half rounding up, or no_cost saying why there is none."""
+    if isinstance(tokens, str):
+        return no_cost(tokens)
+    entry = prices.get(provider, {}).get(model)
+    if entry is None:
+        return no_cost("no price for %s model %s in scripts/image-prices.json" % (provider, model))
+    rates = entry["usd_per_million_tokens"]
+    millionths = decimal.Decimal(0)
+    for kind, value in tokens:
+        n = whole_count(value)
+        if n is None:
+            return no_cost("the response gives no whole count of its %s tokens: %s" % (kind, json.dumps(value, default=str)[:80]))
+        if n == 0:
+            continue
+        if kind not in rates:
+            return no_cost("scripts/image-prices.json has no %s price for %s's %s tokens" % (provider, model, kind))
+        millionths += n * rates[kind]
+    usd = millionths.quantize(decimal.Decimal(1), rounding=decimal.ROUND_HALF_UP) / 10 ** 6
+    return {"basis": "estimated", "usd": float(usd)}
+
+
+def reported(usd):
+    return {"basis": "reported", "usd": float(usd)}
+
+
+def openai_cost(record, prices):
+    return estimate("openai", record["model"], openai_tokens(record["usage"]), prices)
+
+
+def gemini_cost(record, prices):
+    return estimate("gemini", record["model"], gemini_tokens(record["usage"]), prices)
+
+
+def xai_cost(record, prices):
+    """xAI's own charge for the request, which its usage gives in ticks."""
+    usage = record["usage"]
+    ticks = whole_count(usage.get("cost_in_usd_ticks")) if isinstance(usage, dict) else None
+    if ticks is None:
+        return no_cost("the response reported no cost")
+    return reported(decimal.Decimal(ticks) / XAI_TICKS_PER_USD)
+
+
+def openrouter_cost(record, prices):
+    """OpenRouter's own charge for the request, which its usage gives in dollars."""
+    usage = record["usage"]
+    usd = usage.get("cost") if isinstance(usage, dict) else None
+    if isinstance(usd, bool) or not isinstance(usd, (int, decimal.Decimal)) or usd < 0:
+        return no_cost("the response reported no cost")
+    return reported(usd)
+
+
+# How each provider's usage becomes a frame's cost: the charge the provider reports, or an estimate
+# from the token counts it reports and the price table.
+FRAME_COSTS = {"openai": openai_cost, "gemini": gemini_cost, "xai": xai_cost, "openrouter": openrouter_cost}
+
+
+def frame_cost(provider, record, prices):
+    """A frame's cost from its cost record (parse_cost_record): {"basis": "reported" or "estimated",
+    "usd": dollars}, or no_cost saying why there is none."""
+    cost = FRAME_COSTS.get(provider)
+    if cost is None:
+        return no_cost("the gallery reads no cost from %s's responses" % provider)
+    return cost(record, prices)
+
+
+def card_cost(run_dir, name, image):
+    """The cost of the image a provider's card shows (frame_cost), or None when the card shows no image
+    or no cost record names that image: the provider wrote none for it, or a later record took its
+    place. A record that cannot be read leaves None as well, with a line on stderr."""
+    if image is None or not PROVIDER.match(name):
+        return None
+    path = run_dir / "costs" / ("%s.json" % name)
+    try:
+        record = parse_cost_record(read_text(path, COST_RECORD_LIMIT))
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError) as e:
+        print("image gallery: run %s's cost record for %s does not parse (%s); its frame shows no cost" % (run_dir.name, name, e),
+              file=sys.stderr, flush=True)
+        return None
+    if record["image"] != image["path"]:
+        return None
+    return frame_cost(name, record, PRICES)
+
+
 def read_run(run_dir, held):
     """The page's view of one run, held saying whether a process holds it. Raises RunRejected or OSError
     when the directory is not one."""
@@ -527,6 +702,7 @@ def read_run(run_dir, held):
             "name": p["name"], "state": state, "model": p["model"], "ms": p["ms"],
             "attempt": p["attempt"], "round": p["round"], "error": error, "image": image,
             "retryable": retry_refusal(run_dir.name, meta, providers, unreadable, held, p["name"]) is None,
+            "cost": card_cost(run_dir, p["name"], image),
         })
     return {
         "id": run_dir.name,
@@ -550,7 +726,7 @@ def read_run(run_dir, held):
 
 
 # The files of a run whose change can change what the page shows of it.
-RUN_FILES = ("", "meta.json", "status", "errors", "active", ".done", "retry-offer")
+RUN_FILES = ("", "meta.json", "status", "errors", "costs", "active", ".done", "retry-offer")
 
 
 def run_files_state(run_dir):
