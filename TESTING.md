@@ -507,6 +507,20 @@ wait
 - In step 9, G turns the image gray and H mirrors it, and the **Grayscale** and **Flip horizontally** buttons show filled while on; a screen reader reads each as a toggle button, selected or not. Right and Left keep both on, and each image opens fitted. After Esc and reopening, both are off
 - In step 10 the zoom changes at once, as it does with Reduce motion off
 
+**Drag out:**
+
+1. Drag a frame's image onto the desktop
+2. Drag a frame's image into a TextEdit document, then into a Notes note
+3. Hover over a frame, and drag its **Open full size** button into the TextEdit document. Then open the loupe and do the same with the loupe's **Open full size** button
+4. Open the loupe, drag its image onto the desktop, then zoom in with the scroll wheel until the image overflows the loupe and drag it
+
+**Expected:**
+
+- After step 1 a file of the image appears on the desktop, named like `0.jpg`, and `cmp` finds it equal to the file the frame shows (**Reveal in Finder** on the frame shows it)
+- In step 2 no address and no text goes in; a rich-text document may take the image itself
+- In step 3 nothing goes in, and no copy of the button follows the pointer
+- In step 4 the first drag puts a file of the image on the desktop, and the loupe stays open. Zoomed in, the drag moves the image, and no copy of it follows the pointer
+
 ## 4. Edge Cases
 
 ### Missing API Key at Runtime

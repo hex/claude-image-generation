@@ -1579,9 +1579,17 @@ function swallowClick() {
   setTimeout(() => loupe.removeEventListener('click', swallow, { capture: true }), 0);
 }
 
-loupeImage.addEventListener('dragstart', event => {
-  if (loupeZoom.scale > 1) event.preventDefault();
-});
+// Every address on this page starts with its secret token, so no drag hands one to another app. An
+// image drags out as itself: with the drag's data emptied, the browser still gives the drop target
+// the image's bytes and a file named after the address's last part ("0.jpg"), but no address. A link
+// has nothing to give but its address, so it does not drag at all; neither does the loupe's image
+// while zoomed in, where a drag pans it. Text selected in a prompt holds no address and drags as text.
+document.addEventListener('dragstart', event => {
+  const source = event.target;
+  if (!(source instanceof Element)) return;
+  if (source.closest('a[href]') || (source === loupeImage && loupeZoom.scale > 1)) event.preventDefault();
+  else if (source instanceof HTMLImageElement) event.dataTransfer.clearData();
+}, { capture: true });
 
 window.addEventListener('resize', () => {
   if (!loupe.hidden) showLoupeView();

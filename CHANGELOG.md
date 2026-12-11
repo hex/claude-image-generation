@@ -12,6 +12,7 @@ cover the versions up to 2026.9.1.
 
 - **Copy image** in the gallery's loupe, and ⌘C (Ctrl+C off macOS) in the loupe, put the image on the clipboard as a PNG, a JPEG, WebP or GIF converted first; text selected in the loupe's prompt still copies as text. A note under the image says `Copied`, or why the browser would not copy it.
 - Zoom, pan, grayscale and flip in the gallery's loupe: the scroll wheel or a pinch zooms around the pointer, 1 shows the image at its actual size (one image pixel to one pixel of the screen), 0 or F fits it, and a drag moves a zoomed image without closing the loupe. G and the **Grayscale** button turn it gray, H and the **Flip horizontally** button mirror it; both stay on from image to image until the loupe closes, and each image opens fitted. The image now sits in the room above the caption, which stays at the loupe's foot.
+- A gallery image, from its frame or the loupe, drags out to another app as a file named like `0.jpg`, and the drag carries no address: a plain drag used to hand the drop target the image's address with the page's token, and a link's drag its address, while now an image drags as the image alone and the page's links do not drag.
 
 ### Removed
 - The gallery's age rule: runs that started over 24 hours ago, other than the newest, no longer shrink to a row of small frames with a one-line prompt, and a run under 980 pixels wide no longer shows its frames two by two. The **Image size** slider sets the size of every run's frames, and every prompt keeps its two lines.
