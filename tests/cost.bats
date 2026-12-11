@@ -202,6 +202,25 @@ image gallery: run 20261125T100000Z-00000000a1's cost record for gemini does not
     cat "${BATS_TEST_TMPDIR}/stderr"; return 1; }
 }
 
+@test "cost: a cost record whose usage holds a value of the wrong kind leaves its frame without a cost, says so on stderr, and the run still shows" {
+  local dir="${BATS_TEST_TMPDIR}/runs/20261125T100000Z-00000000a1"
+  write_finished_run "$dir"
+  # A count past any a response means, a modality that is a list, and a charge given as text.
+  printf '%s\n' '{"model":"gpt-image-2","image":"/out/picture-openai.png","usage":{"input_tokens":50,"input_tokens_details":{"text_tokens":50,"image_tokens":0},"output_tokens":10000000000000000000000000000000000000000}}' \
+    > "$dir/costs/openai.json"
+  printf '%s\n' '{"model":"gemini-nano-banana-3","image":"/out/picture-gemini.png","usage":{"candidatesTokenCount":1120,"candidatesTokensDetails":[{"modality":["IMAGE"],"tokenCount":1120}]}}' \
+    > "$dir/costs/gemini.json"
+  printf '%s\n' '{"model":"openai/gpt-image-2","image":"/out/picture-openrouter.png","usage":{"cost":"0.04"}}' \
+    > "$dir/costs/openrouter.json"
+  read_costs "$dir" > "${BATS_TEST_TMPDIR}/stdout" 2> "${BATS_TEST_TMPDIR}/stderr"
+  [[ "$(cat "${BATS_TEST_TMPDIR}/stdout")" == '[["openai", null], ["gemini", null], ["xai", null], ["openrouter", null]]' ]] || {
+    cat "${BATS_TEST_TMPDIR}/stdout" "${BATS_TEST_TMPDIR}/stderr"; return 1; }
+  [[ "$(cat "${BATS_TEST_TMPDIR}/stderr")" == "image gallery: run 20261125T100000Z-00000000a1's cost record for openai does not parse (its usage's output_tokens is 10000000000000000000000000000000000000000, not a whole count); its frame shows no cost
+image gallery: run 20261125T100000Z-00000000a1's cost record for gemini does not parse (its usage's candidatesTokensDetails[0].modality is a list, not a string); its frame shows no cost
+image gallery: run 20261125T100000Z-00000000a1's cost record for openrouter does not parse (its usage's cost is \"0.04\", not a number of dollars); its frame shows no cost" ]] || {
+    cat "${BATS_TEST_TMPDIR}/stderr"; return 1; }
+}
+
 # answer_with <json> — puts a curl first on PATH that answers every request HTTP 200 with this body,
 # and gives the provider script a pane directory of this test's own to record into.
 answer_with() {

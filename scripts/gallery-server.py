@@ -495,9 +495,14 @@ def parse_cost_record(text):
     """A cost record as display_pane_cost writes it: the model the provider script asked for, the
     absolute path of the image it saved and the response's usage object as given, null when it gave
     none. Raises ValueError saying why the text is not one."""
-    record = json.loads(text, parse_float=decimal.Decimal)
-    if not isinstance(record, dict):
-        raise ValueError("it holds %s, not an object" % json.dumps(record, default=str)[:80])
+    try:
+        record = json.loads(text, parse_float=decimal.Decimal)
+        if not isinstance(record, dict):
+            raise ValueError("it holds %s, not an object" % json.dumps(record, default=str)[:80])
+    except RecursionError:
+        # Some Python versions read JSON by recursing, and raise this for nesting past the recursion
+        # limit: 3.11 for 1,000 deep.
+        raise ValueError("it nests deeper than Python reads") from None
     for key in ("model", "image"):
         if not isinstance(record.get(key), str):
             raise ValueError("its %s is %s, not a string" % (key, json.dumps(record.get(key), default=str)[:80]))
@@ -506,10 +511,45 @@ def parse_cost_record(text):
     return record
 
 
-def whole_count(value):
-    """A count as a response gives it: a whole number of zero or more, else None."""
-    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-        return None
+# The largest count, of tokens or of xAI's ticks, the gallery reads. A larger one is no count a
+# response means, and the bound keeps an estimate's Decimal arithmetic exact.
+MAX_COUNT = 2 ** 53 - 1
+
+
+def shown(value):
+    """A usage value as a log line names it: a list or an object by its kind alone, anything else as it
+    reads in the record, cut to 80 characters."""
+    if isinstance(value, list):
+        return "a list"
+    if isinstance(value, dict):
+        return "an object"
+    if isinstance(value, decimal.Decimal):
+        return str(value)[:80]
+    return json.dumps(value)[:80]
+
+
+def wrong_kind(name, value, wanted):
+    """The ValueError for a usage value that is there but is not the kind the gallery reads: the usage
+    itself when name is None, else the value of that name in it."""
+    subject = "usage" if name is None else "usage's " + name
+    return ValueError("its %s is %s, not %s" % (subject, shown(value), wanted))
+
+
+def whole_count(value, name, missing=None):
+    """A count as a response gives it, from 0 to MAX_COUNT, or missing when the response leaves it out
+    (absent or null). Raises ValueError naming the count for any other value."""
+    if value is None:
+        return missing
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= MAX_COUNT:
+        raise wrong_kind(name, value, "a whole count")
+    return value
+
+
+def usage_object(value, name):
+    """A usage object, or one inside it, as a response gives it, or None when the response leaves it
+    out. Raises ValueError for anything else."""
+    if value is not None and not isinstance(value, dict):
+        raise wrong_kind(name, value, "an object")
     return value
 
 
@@ -521,40 +561,55 @@ def no_cost(reason):
 def openai_tokens(usage):
     """(kind, count) for each count an OpenAI Images API usage object gives, kinds named as the price
     table names them, or the reason it cannot give them. Output tokens it does not break down are
-    image tokens: the pricing page prices no other output for these models."""
-    if not isinstance(usage, dict):
+    image tokens: the pricing page prices no other output for these models. Raises ValueError for a
+    value of the wrong kind."""
+    if usage_object(usage, None) is None:
         return "the response reported no usage"
-    inputs = usage.get("input_tokens_details")
-    if not isinstance(inputs, dict):
+    inputs = usage_object(usage.get("input_tokens_details"), "input_tokens_details")
+    if inputs is None:
         return "the response's usage has no input_tokens_details"
-    tokens = [("input_text", inputs.get("text_tokens")), ("input_image", inputs.get("image_tokens"))]
-    outputs = usage.get("output_tokens_details")
-    if isinstance(outputs, dict):
-        return tokens + [("output_text", outputs.get("text_tokens")), ("output_image", outputs.get("image_tokens"))]
-    return tokens + [("output_image", usage.get("output_tokens"))]
+    tokens = [("input_text", whole_count(inputs.get("text_tokens"), "input_tokens_details.text_tokens")),
+              ("input_image", whole_count(inputs.get("image_tokens"), "input_tokens_details.image_tokens"))]
+    outputs = usage_object(usage.get("output_tokens_details"), "output_tokens_details")
+    if outputs is not None:
+        tokens += [("output_text", whole_count(outputs.get("text_tokens"), "output_tokens_details.text_tokens")),
+                   ("output_image", whole_count(outputs.get("image_tokens"), "output_tokens_details.image_tokens"))]
+    else:
+        tokens.append(("output_image", whole_count(usage.get("output_tokens"), "output_tokens")))
+    for kind, n in tokens:
+        if n is None:
+            return "the response's usage gives no count of its %s tokens" % kind
+    return tokens
 
 
 def gemini_tokens(usage):
     """(kind, count) for each count a Gemini usageMetadata gives, kinds named as the price table names
     them, or the reason it cannot give them. The API leaves out a count of zero. Thoughts are priced
-    as text output. The tool-use prompt, which search grounding fills, is not charged as input."""
-    if not isinstance(usage, dict):
+    as text output. The tool-use prompt, which search grounding fills, is not charged as input. Raises
+    ValueError for a value of the wrong kind."""
+    if usage_object(usage, None) is None:
         return "the response reported no usageMetadata"
-    tokens = [("input", usage.get("promptTokenCount", 0)), ("output_text", usage.get("thoughtsTokenCount", 0))]
+    tokens = [("input", whole_count(usage.get("promptTokenCount"), "promptTokenCount", 0)),
+              ("output_text", whole_count(usage.get("thoughtsTokenCount"), "thoughtsTokenCount", 0))]
     details = usage.get("candidatesTokensDetails")
     if details is None:
-        candidates = usage.get("candidatesTokenCount", 0)
+        candidates = whole_count(usage.get("candidatesTokenCount"), "candidatesTokenCount", 0)
         if candidates != 0:
             return "the response's usageMetadata does not split its %s candidate tokens by modality" % candidates
         return tokens
     if not isinstance(details, list):
-        return "the response's usageMetadata has candidatesTokensDetails that is not a list"
-    for detail in details:
-        modality = detail.get("modality") if isinstance(detail, dict) else None
+        raise wrong_kind("candidatesTokensDetails", details, "a list")
+    for i, detail in enumerate(details):
+        name = "candidatesTokensDetails[%d]" % i
+        if not isinstance(detail, dict):
+            raise wrong_kind(name, detail, "an object")
+        modality = detail.get("modality")
+        if not isinstance(modality, str):
+            raise wrong_kind(name + ".modality", modality, "a string")
         kind = {"TEXT": "output_text", "IMAGE": "output_image"}.get(modality)
         if kind is None:
             return "the response's usageMetadata counts %s candidate tokens, which have no price here" % modality
-        tokens.append((kind, detail.get("tokenCount", 0)))
+        tokens.append((kind, whole_count(detail.get("tokenCount"), name + ".tokenCount", 0)))
     return tokens
 
 
@@ -568,10 +623,7 @@ def estimate(provider, model, tokens, prices):
         return no_cost("no price for %s model %s in scripts/image-prices.json" % (provider, model))
     rates = entry["usd_per_million_tokens"]
     millionths = decimal.Decimal(0)
-    for kind, value in tokens:
-        n = whole_count(value)
-        if n is None:
-            return no_cost("the response gives no whole count of its %s tokens: %s" % (kind, json.dumps(value, default=str)[:80]))
+    for kind, n in tokens:
         if n == 0:
             continue
         if kind not in rates:
@@ -595,8 +647,8 @@ def gemini_cost(record, prices):
 
 def xai_cost(record, prices):
     """xAI's own charge for the request, which its usage gives in ticks."""
-    usage = record["usage"]
-    ticks = whole_count(usage.get("cost_in_usd_ticks")) if isinstance(usage, dict) else None
+    usage = usage_object(record["usage"], None)
+    ticks = whole_count(usage.get("cost_in_usd_ticks"), "cost_in_usd_ticks") if usage is not None else None
     if ticks is None:
         return no_cost("the response reported no cost")
     return reported(decimal.Decimal(ticks) / XAI_TICKS_PER_USD)
@@ -604,9 +656,13 @@ def xai_cost(record, prices):
 
 def openrouter_cost(record, prices):
     """OpenRouter's own charge for the request, which its usage gives in dollars."""
-    usage = record["usage"]
-    usd = usage.get("cost") if isinstance(usage, dict) else None
-    if isinstance(usd, bool) or not isinstance(usd, (int, decimal.Decimal)) or usd < 0:
+    usage = usage_object(record["usage"], None)
+    usd = usage.get("cost") if usage is not None else None
+    if usd is None:
+        return no_cost("the response reported no cost")
+    if isinstance(usd, bool) or not isinstance(usd, (int, decimal.Decimal)):
+        raise wrong_kind("cost", usd, "a number of dollars")
+    if usd < 0:
         return no_cost("the response reported no cost")
     return reported(usd)
 
@@ -618,7 +674,8 @@ FRAME_COSTS = {"openai": openai_cost, "gemini": gemini_cost, "xai": xai_cost, "o
 
 def frame_cost(provider, record, prices):
     """A frame's cost from its cost record (parse_cost_record): {"basis": "reported" or "estimated",
-    "usd": dollars}, or no_cost saying why there is none."""
+    "usd": dollars}, or no_cost saying why there is none. Raises ValueError when the record's usage
+    holds a value of the wrong kind."""
     cost = FRAME_COSTS.get(provider)
     if cost is None:
         return no_cost("the gallery reads no cost from %s's responses" % provider)
@@ -628,21 +685,21 @@ def frame_cost(provider, record, prices):
 def card_cost(run_dir, name, image):
     """The cost of the image a provider's card shows (frame_cost), or None when the card shows no image
     or no cost record names that image: the provider wrote none for it, or a later record took its
-    place. A record that cannot be read leaves None as well, with a line on stderr."""
+    place. A record that cannot be read or priced leaves None as well, with a line on stderr."""
     if image is None or not PROVIDER.match(name):
         return None
     path = run_dir / "costs" / ("%s.json" % name)
     try:
         record = parse_cost_record(read_text(path, COST_RECORD_LIMIT))
+        if record["image"] != image["path"]:
+            return None
+        return frame_cost(name, record, PRICES)
     except FileNotFoundError:
         return None
     except (OSError, ValueError) as e:
         print("image gallery: run %s's cost record for %s does not parse (%s); its frame shows no cost" % (run_dir.name, name, e),
               file=sys.stderr, flush=True)
         return None
-    if record["image"] != image["path"]:
-        return None
-    return frame_cost(name, record, PRICES)
 
 
 def read_run(run_dir, held):
