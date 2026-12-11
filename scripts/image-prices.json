@@ -1,0 +1,61 @@
+{
+  "openai": {
+    "gpt-image-2.6-sunburst": {
+      "usd_per_million_tokens": {"input_text": 5.00, "input_image": 8.00, "output_image": 30.00},
+      "source": "https://developers.openai.com/api/docs/pricing",
+      "read": "2026-12-12"
+    },
+    "gpt-image-2.6-flare": {
+      "usd_per_million_tokens": {"input_text": 5.00, "input_image": 8.00, "output_image": 30.00},
+      "source": "https://developers.openai.com/api/docs/pricing",
+      "read": "2026-12-12"
+    },
+    "gpt-image-2.5-sunburst": {
+      "usd_per_million_tokens": {"input_text": 5.00, "input_image": 8.00, "output_image": 30.00},
+      "source": "https://developers.openai.com/api/docs/pricing",
+      "read": "2026-12-12"
+    },
+    "gpt-image-2.5-flare": {
+      "usd_per_million_tokens": {"input_text": 5.00, "input_image": 8.00, "output_image": 30.00},
+      "source": "https://developers.openai.com/api/docs/pricing",
+      "read": "2026-12-12"
+    },
+    "gpt-image-2": {
+      "usd_per_million_tokens": {"input_text": 5.00, "input_image": 8.00, "output_image": 30.00},
+      "source": "https://developers.openai.com/api/docs/pricing",
+      "read": "2026-12-12"
+    }
+  },
+  "gemini": {
+    "gemini-nano-banana-3": {
+      "usd_per_million_tokens": {"input": 1.50, "output_text": 7.50, "output_image": 30.00},
+      "source": "https://aistudio.google.com/docs/pricing",
+      "read": "2026-12-12"
+    },
+    "gemini-nano-banana-2.1": {
+      "usd_per_million_tokens": {"input": 1.50, "output_text": 7.50, "output_image": 30.00},
+      "source": "https://aistudio.google.com/docs/pricing",
+      "read": "2026-12-12"
+    },
+    "gemini-3.1-flash-image": {
+      "usd_per_million_tokens": {"input": 0.50, "output_text": 3.00, "output_image": 60.00},
+      "source": "https://aistudio.google.com/docs/pricing",
+      "read": "2026-12-12"
+    },
+    "gemini-3.1-flash-lite-image": {
+      "usd_per_million_tokens": {"input": 0.25, "output_text": 1.50, "output_image": 30.00},
+      "source": "https://aistudio.google.com/docs/pricing",
+      "read": "2026-12-12"
+    },
+    "gemini-3-pro-image": {
+      "usd_per_million_tokens": {"input": 2.00, "output_text": 12.00, "output_image": 120.00},
+      "source": "https://aistudio.google.com/docs/pricing",
+      "read": "2026-12-12"
+    },
+    "gemini-2.5-flash-image": {
+      "usd_per_million_tokens": {"input": 0.30, "output_text": 2.50, "output_image": 30.00},
+      "source": "https://aistudio.google.com/docs/pricing",
+      "read": "2026-12-12"
+    }
+  }
+}

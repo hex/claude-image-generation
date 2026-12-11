@@ -222,6 +222,6 @@ if [[ -n "$REVISED_PROMPT" ]]; then
   echo "Revised prompt: ${REVISED_PROMPT}" >&2
 fi
 
-provider_finish "$OUTPUT"
+provider_finish "$OUTPUT" "$(echo "$BODY" | jq -c '.usage // null')"
 
 echo "$OUTPUT"
