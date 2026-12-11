@@ -223,7 +223,7 @@ ls "$work/cache/claude-image-generation/model-verdicts/"
 
 ```bash
 scripts/run-all.sh --mode generate --prompt "a small red paper boat on calm blue water" \
-  --output /tmp/cost-check.png --size-tier 1K
+  --output-base /tmp/cost-check --providers gemini,openai,xai,openrouter --size 1K
 run=$(ls -d "${IMAGE_GALLERY_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/claude-image-generation/gallery}"/runs/2* | tail -n 1)
 for f in "$run"/costs/*.json; do echo "== $f"; jq . "$f"; done
 python3 -c 'import importlib.util, json, pathlib, sys

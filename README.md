@@ -633,7 +633,8 @@ Delete the verdict directory to try the default again before the verdict expires
 | Quality tiers | N/A | auto / low / medium / high, plus xhigh / max on the 2.5 and 2.6 models | low / medium / auto (2.0 only) | Model-dependent |
 | Thinking mode | Yes (`--thinking-level`) | No | No | Model-dependent |
 | Search grounding | Yes (Google Search) | No | No | Model-dependent |
-| Pricing | Token-based | Token-based | Flat per-image | Per OpenRouter model |
+| Pricing | Token-based | Token-based | Per image (by resolution and quality on 2.0) | Per OpenRouter model |
+| Cost in the gallery | Estimated | Estimated | Reported | Reported |
 | Prompt revision | No | No | Yes (by chat model) | No |
 
 ## Plugin Components
@@ -645,6 +646,7 @@ Delete the verdict directory to try the default again before the verdict expires
 | Command | `commands/generate-image.md` | `/generate-image` slash command |
 | Status command | `commands/status.md` | `/claude-image-generation:status` slash command |
 | Status script | `scripts/check-status.sh` | Per provider: key set, key accepted, model in the live model list |
+| Price table | `scripts/image-prices.json` | Gemini and OpenAI token rates the gallery's cost estimates read (see [Frame Cost](#frame-cost)) |
 | Agent | `agents/image-generator.md` | Autonomous image generation |
 | Gemini script | `scripts/gemini.sh` | Gemini API call execution |
 | OpenAI script | `scripts/openai.sh` | OpenAI API call execution |
