@@ -78,7 +78,8 @@ const FRAME_SIZE_KEY = 'gallery-frame-size';
 // The frame size the Image size slider starts at: four frames and their gaps fit across the runs
 // column of a window 1440 pixels wide, 1160 pixels.
 const FRAME_SIZE_DEFAULT = 272;
-// The slider's least size and its step. Its greatest is the runs column's width, one frame across.
+// The slider's least size and its step. Its greatest stands for the runs column's width, one frame
+// across.
 const FRAME_SIZE_MIN = 96;
 const FRAME_SIZE_STEP = 16;
 // The largest saved size the page takes, wider than any runs column: a size saved in a wide window
@@ -1585,7 +1586,7 @@ loupeStage.addEventListener('gesturechange', event => {
 loupeStage.addEventListener('gestureend', () => { loupeGesture = null; });
 
 // A drag on an image too large for the stage pans it. The browser's own drag of the image stays
-// off while zoomed in, and the click that ends a drag leaves the loupe open.
+// off then, and the click that ends a drag leaves the loupe open.
 loupeImage.addEventListener('pointerdown', event => {
   if (event.button !== 0 || !loupe.classList.contains('pannable')) return;
   loupeImage.setPointerCapture(event.pointerId);

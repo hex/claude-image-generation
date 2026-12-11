@@ -523,7 +523,7 @@ wait
 - In step 2 no address and no text goes in; a rich-text document may take the image itself
 - In step 3 nothing goes in, and no copy of the button follows the pointer
 - In step 4 the first two drags each put a file of the image on the desktop, and the loupe stays open. With the image overflowing, the drag moves the image, and no copy of it follows the pointer
-- In step 5, in Safari and in Firefox, no address and no text goes into the TextEdit document. These two browsers have not been checked yet: an address there means a drag hands the page's token to other apps in that browser, and the README's drag sentence must say so
+- In step 5, in Safari and in Firefox, no address and no text goes into the TextEdit document. Nobody has checked these two browsers yet: an address there means a drag hands the page's token to other apps in that browser, and the README's drag sentence must say so
 
 ## 4. Edge Cases
 
