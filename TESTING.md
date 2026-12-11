@@ -510,8 +510,8 @@ wait
 
 **Expected:**
 
-- After step 1, at the left end every row of the wall is 96 pixels high, and the rows still fill the wall's width. Below 200 pixels a failed frame shows its status but no message, a frame at work no usual time, and no caption shows a model; at 200 pixels and up each comes back. At the right end a row is as high as the wall is wide, so a square image fills a row
-- In step 2 each key press changes the row height by 16 pixels, the last one up stopping at the width of the wall, and a screen reader reads the slider as `Image size` with its value in pixels; - and = do the same, and do nothing while the focus is in the prompt editor
+- After step 1, at the left end the last row of the wall is 96 pixels high and every other row grows to fill the wall's width, up to about 154 pixels (1.6 times 96). Below 200 pixels a failed frame shows its status but no message, a frame at work no usual time, and no caption shows a model; at 200 pixels and up each comes back. At the right end the slider's value is the wall's width: a square image that is not a run's first frame fills the wall's width, and a run's first square image falls short of it by the spine's room
+- In step 2 each key press moves the slider's value by 16 pixels and the rows' height follows it, the last one up stopping at the width of the wall, and a screen reader reads the slider as `Image size` with its value in pixels; - and = do the same, and do nothing while the focus is in the prompt editor
 - In step 3 the rows grow and shrink with the wheel and the pinch, the page itself does not zoom (the browser shows no zoom level), and the frame under the pointer stays in place on screen
 - After step 4 the rows and the slider keep the height from before the reload
 - In step 5 the rows follow the window down to the narrower width, = leaves them so, and they come back to the greater height when it widens again
