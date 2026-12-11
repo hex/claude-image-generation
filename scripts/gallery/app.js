@@ -106,6 +106,8 @@ const LOUPE_MS = 200;
 // How far the loupe zooms in: to this many times the image's actual size, one image pixel to eight
 // pixels of the screen.
 const LOUPE_ZOOM_MOST = 8;
+// How far Shift and an arrow key move an image larger than the loupe: a tenth of the room it has.
+const LOUPE_PAN_STEP = 0.1;
 // How long the note that a resend started stays under its run's line.
 const RESEND_NOTE_MS = 10000;
 // How long the note that says whether Copy prompt copied stays under its run's line.
@@ -1553,6 +1555,15 @@ function toggleFlip() {
   showLoupeView();
 }
 
+// Moves the view across an image larger than the stage, as scrolling would: right shows more of the
+// image's right side, down more of its foot. An image that fits stays where it is.
+function panLoupe(right, down) {
+  if (!loupe.classList.contains('pannable')) return;
+  loupeZoom.x -= right * loupeStage.clientWidth * LOUPE_PAN_STEP;
+  loupeZoom.y -= down * loupeStage.clientHeight * LOUPE_PAN_STEP;
+  showLoupeView();
+}
+
 // The wheel, and a pinch, over the stage zoom around the pointer; Safari sends a pinch as gesture
 // events, scale counting from the gesture's start, and a wheel event during one is its echo.
 loupeStage.addEventListener('wheel', event => {
@@ -1649,6 +1660,14 @@ const LOUPE_KEYS = {
   Tab: trapFocus,
 };
 
+// With Shift the arrow keys move around the image instead of to another one.
+const LOUPE_PAN_KEYS = {
+  ArrowLeft: () => panLoupe(-1, 0),
+  ArrowRight: () => panLoupe(1, 0),
+  ArrowUp: () => panLoupe(0, -1),
+  ArrowDown: () => panLoupe(0, 1),
+};
+
 loupe.addEventListener('keydown', event => {
   // Cmd+C (Ctrl+C off macOS) copies the image, or the text selected in the loupe when there is some.
   if (event.key.toLowerCase() === 'c' && (ON_MAC ? event.metaKey : event.ctrlKey) && !event.altKey && !event.shiftKey) {
@@ -1659,7 +1678,7 @@ loupe.addEventListener('keydown', event => {
     return;
   }
   if (event.metaKey || event.ctrlKey || event.altKey) return;
-  const action = LOUPE_KEYS[event.key];
+  const action = (event.shiftKey && LOUPE_PAN_KEYS[event.key]) || LOUPE_KEYS[event.key];
   if (!action) return;
   event.preventDefault();
   action(event);
