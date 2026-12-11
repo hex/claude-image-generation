@@ -484,6 +484,9 @@ wait
 1. Click an image, or tab to it and press Enter
 2. Press Left and Right, then Up and Down, then R, then Tab until the focus wraps
 3. Press Esc; open the loupe again and click outside the image
+4. Open the loupe on a PNG, press ⌘C (Ctrl+C off macOS), and in Preview click File > New from Clipboard. Then click the loupe's **Copy image** button (screen readers read `Copy image`) and do the same
+5. Open the loupe on a JPEG or WebP image (save one with `--output` ending in `.jpg` or `.webp`), press ⌘C, and paste into Preview the same way
+6. Select a few words of the loupe's prompt with the mouse, press ⌘C, and paste into a text editor
 
 **Expected:**
 
@@ -491,6 +494,10 @@ wait
 - Left and Right move across the run's providers that have an image; Up and Down move to the nearest run above or below with an image, the same provider's when it has one
 - R reveals the file in Finder (its folder on Linux), and Tab keeps the focus inside the loupe
 - Esc and a click outside the image each close it
+- After step 4, each time a note under the image reads `Copied` in grey for a few seconds, and Preview opens a new document with the image at its own pixel size. Nothing else goes on the clipboard: pasting into a text editor pastes nothing
+- After step 5 Preview shows the JPEG or WebP image too
+- After step 6 the paste is the selected words, and the clipboard holds no image
+- In a browser that refuses the clipboard (Safari with the page in the background, or a denied clipboard permission), the note reads `The browser did not allow copying the image.` in red
 
 ## 4. Edge Cases
 

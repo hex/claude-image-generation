@@ -694,6 +694,8 @@ body {
 }
 .print .provider { color: var(--ink); }
 .print > :not(.sr) ~ :not(.sr)::before { content: "\00b7"; margin-right: 6px; color: var(--ink-3); }
+/* A note that reports no error, as Copied does. */
+.loupe .note.said { color: var(--ink-2); }
 .loupe-prompt {
   margin: 8px 0 0;
   max-height: 72px;

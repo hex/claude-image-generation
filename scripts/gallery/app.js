@@ -18,6 +18,11 @@ const ICONS = {
   'pencil-simple': 'M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63ZM92.69,208H48V163.31l88-88L180.69,120ZM192,108.68,147.31,64l24-24L216,84.68Z',
   'x': 'M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z',
 };
+// Icons drawn for this page on the same 256 square, in the line weight of the ones above: two
+// overlapping squares for copy.
+const DRAWN_ICONS = {
+  'copy': 'M40,88H168V216H40ZM56,104V200H152V104ZM88,40H216V168H168V152H200V56H104V88H88Z',
+};
 
 // Providers' own marks as path data on a 24 by 24 square. Gemini's and OpenRouter's are read out of
 // Simple Icons 16.40.0 (icons/<slug>.svg: googlegemini, openrouter). OpenAI's is the Blossom from
@@ -85,6 +90,7 @@ const WHEEL_MOST = 25;
 const ON_MAC = /Mac/.test(navigator.platform);
 const REVEAL_LABEL = ON_MAC ? 'Reveal in Finder' : 'Show in folder';
 const RESEND_KEYS = ON_MAC ? '\u2318\u21a9' : 'Ctrl+\u21a9';
+const COPY_KEYS = ON_MAC ? '\u2318C' : 'Ctrl+C';
 const NO_RUNS = 'No image runs yet. Images from Claude Code show up here while they generate.';
 const TITLE = 'Gallery \u00b7 Image Generation';
 const LOUPE_MS = 200;
@@ -123,7 +129,7 @@ function el(tag, attrs, ...children) {
 }
 
 function icon(name) {
-  return pathIcon(ICONS[name], 256);
+  return pathIcon(ICONS[name] || DRAWN_ICONS[name], 256);
 }
 
 // A provider's mark, which app.css sizes to the text beside it, or null for a provider with none.
@@ -1313,7 +1319,11 @@ const loupeReveal = revealButton(() => loupeImage.getAttribute('src'), loupeNote
 const loupeFull = fullSizeLink('');
 const loupeClose = el('button', { type: 'button', class: 'act', 'aria-label': 'Close', 'data-key': 'close' }, icon('x'));
 loupeClose.addEventListener('click', closeLoupe);
-document.getElementById('loupe-actions').append(loupeReveal, loupeFull, loupeClose);
+const loupeCopy = el('button', { type: 'button', class: 'act', 'aria-label': 'Copy image', title: 'Copy image (' + COPY_KEYS + ')', 'data-key': 'copy-image' }, icon('copy'));
+loupeCopy.addEventListener('click', copyLoupeImage);
+// The note in the colour of an error again once the reveal button may write one into it.
+loupeReveal.addEventListener('click', () => loupeNote.classList.remove('said'));
+document.getElementById('loupe-actions').append(loupeCopy, loupeReveal, loupeFull, loupeClose);
 
 function framesWithImages(entry) {
   return inProviderOrder(entry.run.providers).filter(card => providerShown(card.name) && hasImage(entry, card));
@@ -1329,6 +1339,7 @@ function showInLoupe() {
   loupeFull.href = url;
   loupePrint.replaceChildren(...printParts(run, card));
   loupeNote.textContent = '';
+  loupeNote.classList.remove('said');
   loupePrompt.textContent = run.prompt;
 }
 
@@ -1375,6 +1386,47 @@ function stepStrips(direction) {
   }
 }
 
+// The loupe's image on the clipboard as a PNG, the image type every browser's clipboard takes: the
+// file's own pixels, as the server sends a PNG, and any other type drawn on a canvas and encoded as
+// PNG. clipboard.write starts within the key press or click, the PNG still on its way, since a
+// browser may refuse a write that starts after the gesture.
+function copyLoupeImage() {
+  const url = loupeImage.getAttribute('src');
+  if (!navigator.clipboard || !navigator.clipboard.write || typeof ClipboardItem === 'undefined') {
+    noteInLoupe(url, 'This browser cannot copy images.', false);
+    return;
+  }
+  navigator.clipboard.write([new ClipboardItem({ 'image/png': pngOf(url) })]).then(
+    () => noteInLoupe(url, 'Copied', true),
+    error => noteInLoupe(url, error.name === 'NotAllowedError'
+      ? 'The browser did not allow copying the image.'
+      : 'Could not copy the image: ' + error.message, false));
+}
+
+async function pngOf(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error('the server answered ' + response.status);
+  const blob = await response.blob();
+  if (blob.type === 'image/png') return blob;
+  const bitmap = await createImageBitmap(blob);
+  const canvas = el('canvas', { width: String(bitmap.width), height: String(bitmap.height) });
+  canvas.getContext('2d').drawImage(bitmap, 0, 0);
+  bitmap.close();
+  return new Promise((resolve, reject) => canvas.toBlob(
+    png => (png ? resolve(png) : reject(new Error('the browser could not encode it as PNG'))), 'image/png'));
+}
+
+// A note under the loupe's image about the image at url, for COPY_NOTE_MS, unless the loupe has
+// moved on from that image by the time it comes; said marks one that reports no error.
+function noteInLoupe(url, text, said) {
+  if (loupe.hidden || loupeImage.getAttribute('src') !== url) return;
+  loupeNote.textContent = text;
+  loupeNote.classList.toggle('said', said);
+  setTimeout(() => {
+    if (loupeNote.textContent === text) loupeNote.textContent = '';
+  }, COPY_NOTE_MS);
+}
+
 function trapFocus(event) {
   const stops = [...loupe.querySelectorAll('button, a[href]')];
   const at = stops.indexOf(document.activeElement);
@@ -1394,6 +1446,14 @@ const LOUPE_KEYS = {
 };
 
 loupe.addEventListener('keydown', event => {
+  // Cmd+C (Ctrl+C off macOS) copies the image, or the text selected in the loupe when there is some.
+  if (event.key.toLowerCase() === 'c' && (ON_MAC ? event.metaKey : event.ctrlKey) && !event.altKey && !event.shiftKey) {
+    const selection = getSelection();
+    if (!selection.isCollapsed && loupe.contains(selection.anchorNode)) return;
+    event.preventDefault();
+    copyLoupeImage();
+    return;
+  }
   if (event.metaKey || event.ctrlKey || event.altKey) return;
   const action = LOUPE_KEYS[event.key];
   if (!action) return;
