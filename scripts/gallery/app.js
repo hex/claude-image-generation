@@ -963,12 +963,16 @@ function shapeSelect(id, values, chosen) {
 
 // Puts the selected run's open editor in the inspector's editor slot in place of its prompt, or
 // brings the prompt back. A run's editor stays open while another run is selected, out of the page,
-// and comes back with what was typed when its run is selected again.
+// and comes back with what was typed when its run is selected again. An editor that leaves the slot
+// with the focus in it, as when its run leaves the page, leaves the focus on the slot, where the keys
+// do nothing, so the rest of what was being typed neither moves the selection nor resizes the rows.
 function placeEditor() {
   const entry = selection && strips.get(selection.runId);
   const editor = entry ? entry.editor : null;
+  const typing = inspectorEditor.contains(document.activeElement);
   if (editor && editor.node.parentNode !== inspectorEditor) inspectorEditor.replaceChildren(editor.node);
   else if (!editor && inspectorEditor.firstChild) inspectorEditor.replaceChildren();
+  if (typing && !inspectorEditor.contains(document.activeElement)) inspectorEditor.focus({ preventScroll: true });
   const prompt = inspectorTop.querySelector('.inspector-prompt');
   if (prompt) prompt.hidden = editor !== null;
   const button = inspectorTop.querySelector('.edit-prompt');
@@ -1398,12 +1402,13 @@ stripList.addEventListener('click', event => {
   if (node) select(cellOf(node));
 });
 // j and k select the first frame of the next older and the next newer run, while the focus is in no
-// text field, menu, slider, radio button or prompt editor and neither the loupe nor a dialog is open.
+// text field, menu, slider, radio button or prompt editor, nor on the editor's slot, and neither the
+// loupe nor a dialog is open.
 const RUN_KEYS = { j: 1, J: 1, k: -1, K: -1 };
 document.addEventListener('keydown', event => {
   const step = RUN_KEYS[event.key];
   if (!step || event.metaKey || event.ctrlKey || event.altKey || !loupe.hidden || confirmDialog.open) return;
-  if (event.target instanceof Element && event.target.closest('input, textarea, select, .editor')) return;
+  if (event.target instanceof Element && event.target.closest('input, textarea, select, .editor, #inspector-editor')) return;
   event.preventDefault();
   stepRun(step);
 });
@@ -1755,12 +1760,12 @@ document.addEventListener('keydown', event => {
 }, { capture: true });
 
 // - and = (or +) step the size down and up, as the slider's arrow keys do, while the focus is in
-// neither the prompt editor's text nor one of its menus and neither the loupe nor a dialog is open.
-// With Cmd or Ctrl they zoom the page.
+// neither the prompt editor's text nor one of its menus, nor on the editor's slot, and neither the
+// loupe nor a dialog is open. With Cmd or Ctrl they zoom the page.
 document.addEventListener('keydown', event => {
   const step = { '-': -1, '=': 1, '+': 1 }[event.key];
   if (!step || event.metaKey || event.ctrlKey || event.altKey || !loupe.hidden || confirmDialog.open) return;
-  if (event.target instanceof Element && event.target.closest('textarea, select')) return;
+  if (event.target instanceof Element && (event.target.closest('textarea, select') || event.target === inspectorEditor)) return;
   event.preventDefault();
   if (step > 0) frameSizeInput.stepUp();
   else frameSizeInput.stepDown();
