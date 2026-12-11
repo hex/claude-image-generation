@@ -442,17 +442,17 @@ wait
 2. Tab to the slider and press Left and Right. Then click an empty part of the page and press - and =, then + (Shift+=)
 3. Scroll down so a run sits partway down the window, point at it, hold Ctrl and turn the scroll wheel, then pinch on the trackpad. On macOS, hold Cmd and turn the wheel too
 4. Reload the page
-5. Drag the slider to its right end, narrow the window by half, then widen it again
+5. Drag the slider to its right end, narrow the window by half, press =, then widen it again
 6. Narrow the window to less than 720 pixels
 7. In the page's developer console, run `localStorage.setItem('gallery-frame-size', '50')` and reload, then the same with `'abc'`
 
 **Expected:**
 
 - After step 1, at the left end every frame is 96 pixels across, a run's frames sit side by side and wrap when they do not fit across. Below 200 pixels a failed frame shows its status and a small **Retry** but no message, a frame at work no usual time, and no caption shows a model; at 200 pixels and up each comes back. At the right end each run shows one frame per line, as wide as the runs. Every prompt stays cut to two lines at every size
-- In step 2 each key press changes the size by 16 pixels, and a screen reader reads the slider as `Image size` with its value in pixels; - and = do the same, and do nothing while the focus is in the prompt editor
+- In step 2 each key press changes the size by 16 pixels, the last one up stopping at the width of the runs, and a screen reader reads the slider as `Image size` with its value in pixels; - and = do the same, and do nothing while the focus is in the prompt editor
 - In step 3 the frames grow and shrink with the wheel and the pinch, the page itself does not zoom (the browser shows no zoom level), and the run under the pointer stays in place on screen
 - After step 4 the frames and the slider keep the size from before the reload
-- In step 5 the frames follow the window down to the narrower width and come back to the wider size when it widens again
+- In step 5 the frames follow the window down to the narrower width, = leaves them so, and they come back to the wider size when it widens again
 - After step 6 the slider still shows on the top line, under the project chips, and still works
 - After step 7 the page starts at 272 pixels both times
 

@@ -1000,6 +1000,14 @@ function widestFrame() {
   return Math.max(FRAME_SIZE_MIN, stripList.clientWidth);
 }
 
+// The slider's greatest value: its first step (FRAME_SIZE_STEP apart from FRAME_SIZE_MIN) at or past
+// the column's width, standing for that width. A browser moves a range's value onto a step no
+// greater than its max, so with the width itself as max the slider's right end would read a step
+// short of it.
+function sliderTop() {
+  return FRAME_SIZE_MIN + Math.ceil((widestFrame() - FRAME_SIZE_MIN) / FRAME_SIZE_STEP) * FRAME_SIZE_STEP;
+}
+
 function drawnFrameSize() {
   return Math.min(frameSize, widestFrame());
 }
@@ -1010,16 +1018,18 @@ function showFrameSize() {
   stripList.style.setProperty('--frame-size', drawn + 'px');
   stripList.classList.toggle('small-frames', drawn < SMALL_FRAME);
   // The greatest first: a lower one would pull the value down with it.
-  frameSizeInput.max = String(widestFrame());
-  frameSizeInput.value = String(drawn);
+  frameSizeInput.max = String(sliderTop());
+  frameSizeInput.value = String(drawn < widestFrame() ? drawn : sliderTop());
   frameSizeInput.setAttribute('aria-valuetext', Math.round(drawn) + ' pixels');
 }
 
-// Sets and saves a size, within what the column holds, keeping the run under the pointer (under,
-// for the wheel and a pinch) or else the first run on screen where it is.
+// Sets and saves a size, keeping the run under the pointer (under, for the wheel and a pinch) or else
+// the first run on screen where it is. A size at or past the column's width asks for frames as wide
+// as the column, which a larger size saved in a wider window gives already: that size stays.
 function resizeFrames(size, under) {
   const anchor = under ? { node: under, top: under.getBoundingClientRect().top } : scrollAnchor();
-  frameSize = Math.min(Math.max(size, FRAME_SIZE_MIN), widestFrame());
+  const widest = widestFrame();
+  frameSize = size >= widest ? Math.max(frameSize, widest) : Math.max(size, FRAME_SIZE_MIN);
   showFrameSize();
   rememberFrameSize();
   keepPlace(anchor);
