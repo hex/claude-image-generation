@@ -128,6 +128,28 @@ The server binds 127.0.0.1 only. It answers only requests whose Host header is `
 | `IMAGE_GALLERY_DIR` | `$XDG_STATE_HOME/claude-image-generation/gallery`, else `~/.local/state/claude-image-generation/gallery` | The server's files (`server.sock`, `server.lock`, `token`, `last-port`, `server.log`), the output of each resend under `resend-logs/`, and one folder per run under `runs/`. If a file of yours in that folder has the name `server.sock`, the gallery leaves it alone. The run then saves its images without the gallery and prints a line asking you to move the file. The run makes the default folder, and a folder you name that does not exist yet, readable by you only. A folder you name that already exists keeps its permissions. The run uses it only if you own it and its permission bits let no other user write to it. Otherwise images show as with `pane`, and stderr says so. For a symlink, the check looks at the folder it points to. The check does not read macOS ACLs. It also happens before the run writes to the folder, so another user who can write to the folder that holds yours, such as `/tmp`, can create or swap your folder or link after the check. Name a folder inside one that only you can write to, such as your home folder |
 | `IMAGE_GALLERY_NO_OPEN` | unset | `1` never opens the browser and prints no address |
 
+### Frame Cost
+
+The gallery gives each frame that saved an image a cost in US dollars, taken from the provider's own answer:
+
+| Provider | Cost | Read from the answer |
+|----------|------|----------------------|
+| Gemini | Estimated | `usageMetadata`: the prompt's tokens, the image and text tokens of the candidates and the thought tokens, at the rates in `scripts/image-prices.json` |
+| OpenAI | Estimated | `usage`: the text and image input tokens and the output tokens, at the rates in `scripts/image-prices.json` |
+| xAI | Reported | `usage.cost_in_usd_ticks`, xAI's charge for the request at 10,000,000,000 ticks to the dollar |
+| OpenRouter | Reported | `usage.cost`, OpenRouter's charge for the request in dollars |
+
+When a provider script saves an image, it writes `costs/<provider>.json` in the run's folder before it marks the frame complete: the model it asked for, the image's path and the answer's usage object as given (`null` when the answer had none). Each image replaces the provider's earlier record. The server prices that record whenever it reads the run, and gives the frame a `cost` in the page's snapshot:
+
+- `{"basis": "reported", "usd": 0.04}`: the provider's own charge.
+- `{"basis": "estimated", "usd": 0.0336}`: token counts times the table's rates, rounded to the millionth of a dollar.
+- `{"basis": "none", "usd": null, "reason": "no price for gemini model gemini-x in scripts/image-prices.json"}`: the answer came back, but it gives no cost the gallery can read. The reason says why: a model missing from the table, a count the usage lacks, or a provider that reported no charge. The gallery never puts a guessed price or a zero in its place.
+- `null`: no record names the image the frame shows. That is the case for a failed frame, for a frame of a run whose provider wrote no record (any run older than the cost feature, for one), and for a record the run could not write or the server could not read. A run prints `Could not record this image's cost for the gallery` on stderr when it cannot write one, and the server writes a line to `server.log` for a record it cannot read.
+
+An estimate uses the Standard paid-tier rates, not Batch, and counts only what the answer's usage counts. It leaves out Gemini's Google Search grounding fee (charged per search request beyond the free allowance) and any discount for cached input. The estimate prices OpenAI output tokens the answer does not break down as image output, the only output the pricing page prices for these models. An answer that counts text output tokens from OpenAI, or Gemini candidate tokens of a modality other than text or image, gets no estimate. Requests that failed, retried or went to a fallback model before the one that saved the image are not counted. For a request OpenRouter sends with your own provider key, `usage.cost` is what OpenRouter charges, and no doc confirms whether it includes the provider's own charge.
+
+The prices in `scripts/image-prices.json` go stale: providers change them without notice. Each entry names the pricing page its rates came from and the day someone read them there. To update a price, read that page, then change the entry's rates, `source` and `read` date. The rates are US dollars per million tokens of each kind the estimate reads: `input_text`, `input_image` and `output_image` for OpenAI, and `input`, `output_text` (text and thinking) and `output_image` for Gemini. A new model needs an entry of its own: a model missing from the table gets no estimate. Because the server prices at read time, an edit to the table changes the cost of every frame already in the gallery, older ones included, after the server restarts.
+
 ### Display Size
 
 Control the terminal image display dimensions (in pixels):
