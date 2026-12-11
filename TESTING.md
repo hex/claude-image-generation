@@ -399,7 +399,7 @@ wait
 
 - After step 3 the editor closes and a new run of the same project shows at the top with the edited prompt and only the chosen provider. Its image is in the first run's image folder as `image-<YYYYMMDD-HHMMSS>-<provider>.png`, and `stat -f %Lp <file>` (`stat -c %a <file>` on Linux) prints `600`. Claude gets no result from the resend. The new run's `meta.json` holds `"aspect_ratio": "16:9"` and `"size": "2K"` under `arguments`
 - When the resent run has not started within 15 seconds, the editor closes and a toast naming the run reads `The resend started and will appear in the gallery.` and fades after 10 seconds; the run shows once it starts
-- Step 4 starts nothing: the editor stays open, and an error toast naming the run reads `run <id>'s image folder <path> is gone`. It stays until you close it, click **Resend** again or close the editor
+- Step 4 starts nothing: the editor stays open, and an error toast naming the run reads `run <id>'s image folder <path> is gone`. It stays until you close it, click **Resend** again, close the editor or delete the run
 
 **Retry a failed frame:**
 
@@ -433,21 +433,21 @@ wait
 
 1. Open the page while the gallery server runs, with runs on it, and reload it
 2. Stop the server (`LC_ALL=C pkill -f 'gallery-server.py serve'`) and wait 10 seconds. Close the toast at the bottom right, wait 10 seconds more, then start a run from Claude Code
-3. Stop the server again. Click one frame's reveal button twice, then the reveal buttons of three other frames. Then click a finished run's trash button
-4. Cancel the dialog, open the loupe, press Tab until the focus reaches a toast's close button, press Enter, then press Esc
+3. Stop the server again. Click one frame's reveal button twice, then the reveal buttons of four other frames. Then click a finished run's trash button
+4. Cancel the dialog, open the loupe, click a toast's text, press Tab until the focus reaches a toast's close button, press Enter, then press Esc
 5. Click **Light**, then **Dark**, and look at the toasts each time
 6. Turn on System Settings > Accessibility > Display > Reduce motion, start the server with a run, and click **Copy prompt**
-7. With VoiceOver on, click **Copy prompt**, then stop the server and click a reveal button
+7. With VoiceOver on, click **Copy prompt**, then stop the server and click a reveal button, then open the loupe and press R
 
 **Expected:**
 
 - After step 1 no toast shows, and the top line has no word for the connection
 - In step 2 a toast reads `Reconnecting…` and stays; once closed it does not come back while the page keeps trying. When the run starts the server again, a toast reads `Live` and fades after 3 seconds, and the run shows
-- In step 3 each frame's toast names its provider and the start of its run's prompt over `Could not reach the gallery server.` in red. The second click on the first frame leaves one toast for that frame, not two. At most four toasts show, the oldest going first, and each stays until closed. With the delete dialog open, the toasts show above its dimmed backdrop, not dimmed themselves, and their close buttons work
-- In step 4 Tab reaches the toasts' close buttons and cycles back into the loupe; Enter closes that toast and the focus goes back to the loupe, and Esc closes the loupe
+- In step 3 `Reconnecting…` shows again, and each frame's toast names its provider and the start of its run's prompt over `Could not reach the gallery server.` in red. The second click on the first frame leaves one toast for that frame, not two. The fifth frame's toast takes the place of the first frame's, so four frames' toasts show, and `Reconnecting…` stays with them; each stays until closed. With the delete dialog open, the toasts show above its dimmed backdrop, not dimmed themselves, and their close buttons work
+- In step 4 the click on the toast leaves the loupe open. Tab reaches the toasts' close buttons and cycles back into the loupe; Enter closes that toast and the focus goes back to the loupe, and Esc closes the loupe
 - In step 5 the toasts follow the theme, their text readable in both
 - In step 6 the toast shows and goes at once, without sliding or fading
-- In step 7 VoiceOver reads `Copied the prompt.` once it finishes what it is reading, and the error at once
+- In step 7 VoiceOver reads `Copied the prompt.` once it finishes what it is reading, and each error at once, the one over the loupe too
 
 **Layout:**
 
@@ -522,7 +522,7 @@ wait
 - After step 4, each time a toast names the image's provider and run, reads `Copied the image.` and fades after 4 seconds, and Preview opens a new document with the image at its own pixel size. Nothing else goes on the clipboard: pasting into a text editor pastes nothing
 - After step 5 Preview shows the JPEG or WebP image too
 - After step 6 the paste is the selected words, and the clipboard holds no image
-- In a browser that refuses the clipboard (Safari with the page in the background, or a denied clipboard permission), an error toast reads `The browser did not allow copying the image.` in red and stays until you close it or copy again
+- In a browser that refuses the clipboard (Safari with the page in the background, or a denied clipboard permission), an error toast reads `The browser did not allow copying the image.` in red and stays until you close it or copy again, the image or a prompt
 - In step 7 the image grows and shrinks around the detail under the pointer, which stays under it; the page behind neither scrolls nor zooms. Zooming out stops at the fitted size, or at the actual size when that is smaller, and zooming in stops at 8 times the actual size. The caption and the loupe's buttons stay in view, and the zoomed image never covers them
 - In step 8, in the screenshot the image is as many pixels wide as the file (`sips -g pixelWidth <file>`). 0 and F fit the whole image again. While zoomed in, the pointer is a hand, a drag moves the image without leaving a gap at an edge the image overflows, and the loupe stays open when you let go; no ghost copy of the image follows the pointer. The `Copied the image.` toast leaves the image and the caption where they were
 - In step 9 each Shift and arrow key moves the view a tenth of the loupe that way, Shift+Right showing more of the image's right side, and stops at the image's edge with no gap. Right alone moves to the next provider's image, opened fitted. Fitted, Shift and Left do nothing

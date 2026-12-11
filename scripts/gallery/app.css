@@ -723,9 +723,9 @@ body {
 /* ── Toasts ────────────────────────────────────────────────────── */
 
 /* What the page reports, stacked in the window's bottom right corner, which the loupe's caption
-   leaves free in a wide window. They show above the loupe, and app.js moves them into the delete
-   dialog while it is open, so they show over its backdrop too. Errors stack over the rest. The stack
-   takes no clicks; its toasts do. */
+   leaves free in a wide window. app.js moves them into the loupe and the delete dialog while either
+   is open, so they show over the loupe and over the dialog's backdrop, and a screen reader finds them
+   in the open one. Errors stack over the rest. The stack takes no clicks; its toasts do. */
 .toasts {
   position: fixed;
   right: calc(16px + env(safe-area-inset-right));

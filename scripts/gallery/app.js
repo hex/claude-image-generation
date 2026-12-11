@@ -115,7 +115,8 @@ const LOUPE_PAN_STEP = 0.1;
 const RESEND_TOAST_MS = 10000;
 const COPY_TOAST_MS = 4000;
 const LIVE_TOAST_MS = 3000;
-// How long a toast takes to come in or go, and how many show at once: past that the oldest goes.
+// How long a toast takes to come in or go, and how many capped toasts show at once: past that the
+// oldest of them goes.
 const TOAST_MS = 160;
 const TOASTS_MOST = 4;
 // How much of a prompt a toast quotes to name its run.
@@ -333,9 +334,13 @@ async function post(url, button, source, unanswered = 'Could not reach the galle
   }
 }
 
+// sourceOf gives null once the image's run has left the page, and the click then does nothing.
 function revealButton(urlOf, sourceOf) {
   const button = el('button', { type: 'button', class: 'act', 'aria-label': REVEAL_LABEL, 'data-key': 'reveal' }, icon('folder-open'));
-  button.addEventListener('click', () => post(urlOf().replace(/^img\//, 'reveal/'), button, sourceOf()));
+  button.addEventListener('click', () => {
+    const source = sourceOf();
+    if (source) post(urlOf().replace(/^img\//, 'reveal/'), button, source);
+  });
   return button;
 }
 
@@ -850,7 +855,7 @@ async function resend(entry) {
     if (pending) toast('resend:' + entry.run.id, 'The resend started and will appear in the gallery.', { about: runLabel(entry.run), lasts: RESEND_TOAST_MS });
     return;
   }
-  toast('editor:' + entry.run.id, failure, { about: runLabel(entry.run), error: true });
+  toast('editor:' + entry.run.id, failure, { about: runLabel(entry.run), error: true, capped: false });
   readyToSend(editor);
   // Resend was disabled while the request was out, which drops the focus it had; it goes back to the
   // prompt, so Escape and another try work from the keyboard.
@@ -859,9 +864,9 @@ async function resend(entry) {
 
 // ── Toasts ───────────────────────────────────────────────────────
 
-// key -> { node, text, about, error, lasts, timer }, oldest first. A source shows one toast under its
-// own key: the connection, the server's version, a copy, a run ('run:', 'resend:' and 'editor:' and
-// its id) or a frame ('frame:' and its run's id and provider).
+// key -> { node, text, about, error, lasts, capped, timer }, oldest first. A source shows one toast
+// under its own key: the connection, the server's version, a copy, a run ('run:', 'resend:' and
+// 'editor:' and its id) or a frame ('frame:' and its run's id and provider).
 const toasts = new Map();
 
 // A run as a toast names it: its prompt cut short, or its project when it has none.
@@ -880,8 +885,10 @@ function frameSource(run, name) {
 // concerns, if any. An error goes in the alert list, anything else in the status list, which a screen
 // reader reads politely. lasts is how long it shows: a number of ms, after which it fades;
 // 'until closed', with a button that closes it; or 'until replaced', with no button, for a state
-// only its source can end. The same text again shows nothing new; a timed toast starts its time over.
-function toast(key, text, { about = '', error = false, lasts = 'until closed' } = {}) {
+// only its source can end. capped false keeps it out of the TOASTS_MOST that newer toasts push out,
+// for a state that holds until its source ends it: the connection, the server's version, a resend
+// editor's error. The same text again shows nothing new; a timed toast starts its time over.
+function toast(key, text, { about = '', error = false, lasts = 'until closed', capped = true } = {}) {
   const old = toasts.get(key);
   if (old && old.text === text && old.about === about && old.error === error && old.lasts === lasts) {
     restartToastTimer(key, old);
@@ -896,7 +903,7 @@ function toast(key, text, { about = '', error = false, lasts = 'until closed' } 
     close.addEventListener('click', () => dismissToast(key));
     node.append(close);
   }
-  const shown = { node, text, about, error, lasts, timer: 0 };
+  const shown = { node, text, about, error, lasts, capped, timer: 0 };
   if (old && old.error === error) {
     // In place, without coming in again; the focus stays on its button, when it had it.
     clearTimeout(old.timer);
@@ -914,10 +921,8 @@ function toast(key, text, { about = '', error = false, lasts = 'until closed' } 
   toasts.delete(key);
   toasts.set(key, shown);
   restartToastTimer(key, shown);
-  for (const oldest of toasts.keys()) {
-    if (toasts.size <= TOASTS_MOST) break;
-    dismissToast(oldest);
-  }
+  const pushable = [...toasts.keys()].filter(each => toasts.get(each).capped);
+  for (const oldest of pushable.slice(0, -TOASTS_MOST)) dismissToast(oldest);
 }
 
 function restartToastTimer(key, shown) {
@@ -1437,6 +1442,8 @@ function render(snapshot) {
     if (!seen.has(id)) {
       entry.node.remove();
       strips.delete(id);
+      // An open editor goes with its run, and its error with it.
+      dismissToast('editor:' + id);
     }
   }
   applyFilter();
@@ -1451,7 +1458,14 @@ function render(snapshot) {
 
 // ── Loupe ────────────────────────────────────────────────────────
 
-const loupeReveal = revealButton(() => loupeImage.getAttribute('src'), () => frameSource(strips.get(loupeAt.runId).run, loupeAt.name));
+// The loupe's frame as the source of a toast, or null in the moment the loupe fades out after its
+// run left the page.
+function loupeSource() {
+  const entry = strips.get(loupeAt.runId);
+  return entry ? frameSource(entry.run, loupeAt.name) : null;
+}
+
+const loupeReveal = revealButton(() => loupeImage.getAttribute('src'), loupeSource);
 const loupeFull = fullSizeLink('');
 const loupeClose = el('button', { type: 'button', class: 'act', 'aria-label': 'Close', 'data-key': 'close' }, icon('x'));
 loupeClose.addEventListener('click', closeLoupe);
@@ -1491,12 +1505,14 @@ function openLoupe(runId, name) {
   clearTimeout(loupeClosing);
   if (!loupe.hidden && loupe.classList.contains('open')) return;
   loupe.hidden = false;
+  loupe.append(toastRegion);
   loupe.focus();
   requestAnimationFrame(() => requestAnimationFrame(() => loupe.classList.add('open')));
 }
 
 // Back to the frame on screen when the loupe closed, which may not be the one it opened on.
 function closeLoupe() {
+  document.body.append(toastRegion);
   loupe.classList.remove('open');
   loupeGesture = null;
   const entry = strips.get(loupeAt.runId);
@@ -1535,7 +1551,9 @@ function stepStrips(direction) {
 // browser may refuse a write that starts after the gesture.
 function copyLoupeImage() {
   const url = loupeImage.getAttribute('src');
-  const about = frameSource(strips.get(loupeAt.runId).run, loupeAt.name).about;
+  const source = loupeSource();
+  if (!source) return;
+  const about = source.about;
   const failed = text => toast('copy', text, { about, error: true });
   if (!navigator.clipboard || !navigator.clipboard.write || typeof ClipboardItem === 'undefined') {
     failed('This browser cannot copy images.');
@@ -1711,9 +1729,9 @@ new ResizeObserver(() => {
   if (!loupe.hidden) showLoupeView();
 }).observe(loupeStage);
 
-// The toasts' buttons are stops too, since a toast shows over the loupe.
+// The toasts' buttons are stops too: the toasts are in the loupe while it is open.
 function trapFocus(event) {
-  const stops = [...loupe.querySelectorAll('button, a[href]'), ...toastRegion.querySelectorAll('button')];
+  const stops = [...loupe.querySelectorAll('button, a[href]')];
   const at = stops.indexOf(document.activeElement);
   const next = event.shiftKey ? (at <= 0 ? stops.length - 1 : at - 1) : (at + 1) % stops.length;
   stops[next].focus();
@@ -1746,12 +1764,11 @@ const LOUPE_PAN_KEYS = {
   ArrowDown: () => panLoupe(0, 1),
 };
 
-// The loupe's keys work from a toast's button too, while a toast shows over the loupe.
-function loupeKey(event) {
+loupe.addEventListener('keydown', event => {
   // Cmd+C (Ctrl+C off macOS) copies the image, or the text selected in the loupe or a toast when there is some.
   if (event.key.toLowerCase() === 'c' && (ON_MAC ? event.metaKey : event.ctrlKey) && !event.altKey && !event.shiftKey) {
     const selection = getSelection();
-    if (!selection.isCollapsed && (loupe.contains(selection.anchorNode) || toastRegion.contains(selection.anchorNode))) return;
+    if (!selection.isCollapsed && loupe.contains(selection.anchorNode)) return;
     event.preventDefault();
     copyLoupeImage();
     return;
@@ -1761,15 +1778,10 @@ function loupeKey(event) {
   if (!action) return;
   event.preventDefault();
   action(event);
-}
-
-loupe.addEventListener('keydown', loupeKey);
-toastRegion.addEventListener('keydown', event => {
-  if (!loupe.hidden) loupeKey(event);
 });
 
 loupe.addEventListener('click', event => {
-  if (!event.target.closest('.loupe-image, .loupe-caption, .loupe-actions')) closeLoupe();
+  if (!event.target.closest('.loupe-image, .loupe-caption, .loupe-actions, .toast')) closeLoupe();
 });
 
 // ── Wiring ───────────────────────────────────────────────────────
@@ -1782,8 +1794,8 @@ confirmCancel.addEventListener('click', () => confirmDialog.close());
 confirmDialog.addEventListener('cancel', event => {
   if (deleting && deleting.busy) event.preventDefault();
 });
-// The toasts move into the dialog while it is open: the rest of the page is inert then, under the
-// dialog's backdrop.
+// The toasts move into the dialog while it is open, as into the loupe: the rest of the page is
+// inert then, under the dialog's backdrop.
 confirmDialog.addEventListener('close', () => {
   deleting = null;
   document.body.append(toastRegion);
@@ -1836,7 +1848,7 @@ function outlivedServer(snapshot) {
     return false;
   }
   if (reloadOnce(snapshot.version)) location.reload();
-  else toast('version', 'The gallery server is now version ' + snapshot.version + ': reload the page', { error: true, lasts: 'until replaced' });
+  else toast('version', 'The gallery server is now version ' + snapshot.version + ': reload the page', { error: true, lasts: 'until replaced', capped: false });
   return true;
 }
 
@@ -1869,7 +1881,7 @@ let connectionSaid = null;
 function sayConnection(text, options) {
   if (text === connectionSaid) return;
   connectionSaid = text;
-  toast('connection', text, options);
+  toast('connection', text, { ...options, capped: false });
 }
 
 function connect() {
