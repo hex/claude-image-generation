@@ -1635,6 +1635,20 @@ function promptSection(run) {
     tools.childElementCount ? tools : null);
 }
 
+const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 4 });
+
+// What a finished frame cost: the charge its provider reported, an estimate from the answer's token
+// counts, why there is neither, or nothing recorded (runs from before costs were kept).
+function costFact(cost) {
+  if (cost === null || cost === undefined) return 'Not recorded';
+  switch (cost.basis) {
+    case 'reported': return dollars.format(cost.usd);
+    case 'estimated': return '\u2248 ' + dollars.format(cost.usd) + ' (estimate)';
+    case 'none': return el('span', { title: cost.reason, text: 'Unknown' });
+    default: throw new Error('unknown cost basis "' + cost.basis + '"');
+  }
+}
+
 // The inspector's lower part: the frame's facts, then the run's state, how long ago a live run last
 // moved, and Delete run. A run with no frames has only the run's facts.
 function inspectorFacts(entry, card, file) {
@@ -1648,6 +1662,7 @@ function inspectorFacts(entry, card, file) {
     ['Provider', card ? el('span', { class: 'provider' }, providerMark(card.name), providerName(card.name)) : null],
     ['Model', card && card.model ? card.model : null],
     ['Time', secs && (secs.textContent || secs.dataset.since) ? secs : null],
+    ['Cost', card && card.state === 'complete' ? costFact(card.cost) : null],
     ['Pixels', imaged ? el('span', { class: 'pixels', text: pixelSizes.get(imageUrl(run, card)) || '\u2026' }) : null],
     ['Shape', shape || null],
     ['Started', Number.isNaN(started.getTime()) ? null : el('time', { datetime: run.started_at, text: fullStamp.format(started) })],
