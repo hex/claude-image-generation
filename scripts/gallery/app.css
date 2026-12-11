@@ -280,6 +280,8 @@ body {
 }
 .by-day .strip[data-state="working"] .plate::after { content: "Working"; color: var(--signal); }
 .by-day .strip[data-state="failed"] .plate::after { content: "Failed"; color: var(--fail); }
+/* Day mode has no spines, so a run's retry offer stands before its first frame while it lasts. */
+.day-offer { flex: none; }
 .day-rows::after, .strips::after { content: ""; flex: 100000 1 0px; }
 .strip, .strip > article, .frames { display: contents; }
 /* The browser numbers an ol's items itself; a run's frames are a list with no numbers. */

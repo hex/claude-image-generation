@@ -655,18 +655,19 @@ function swap(old, next) {
   }
 }
 
-// A run: its spine, the slot that stands in for a frame while the run has none, and its frames. The
-// spine stands over the wall, so it is never redrawn with a frame. A click on the spine selects the
-// run's first frame in view.
+// A run: its spine, its retry offer for Day mode, the slot that stands in for a frame while the run
+// has none, and its frames. The spine stands over the wall, so it is never redrawn with a frame. A
+// click on the spine selects the run's first frame in view.
 function newStrip(run) {
   const frameList = el('ol', { class: 'frames' });
   const node = el('li', { class: 'strip', 'data-id': run.id });
   const spine = el('button', { type: 'button', class: 'spine', tabindex: '-1', 'data-key': 'spine' });
+  const dayOffer = el('div', { class: 'day-offer', hidden: '' });
   const slot = el('div', { class: 'run-slot', hidden: '' },
     el('button', { type: 'button', class: 'plate', 'data-key': 'pick', tabindex: '-1' }, el('span', { class: 'gone', text: 'No frames' })));
-  const entry = { run, node, headKey: '', spine, spineAt: { left: 0, top: 0, height: 0 }, slot, frameList,
+  const entry = { run, node, headKey: '', spine, spineAt: { left: 0, top: 0, height: 0 }, dayOffer, slot, frameList,
     frames: new Map(), roundSeen: new Map(), editor: null, film: newFilmItem(run) };
-  node.append(el('article', { 'aria-label': runLabel(run) }, spine, slot, frameList));
+  node.append(el('article', { 'aria-label': runLabel(run) }, spine, dayOffer, slot, frameList));
   spine.addEventListener('click', () => selectRun(entry, {}));
   entry.film.pick.addEventListener('click', () => selectRun(entry, { scroll: 'run', focus: 'film' }));
   updateStrip(entry, run);
@@ -681,6 +682,7 @@ function updateStrip(entry, run) {
   if (headKey !== entry.headKey) {
     entry.headKey = headKey;
     drawSpine(entry, run, state);
+    drawDayOffer(entry, run);
     if (entry.editor && !run.resendable) closeEditor(entry);
   }
   const seen = new Set();
@@ -907,6 +909,19 @@ function drawSpine(entry, run, state) {
     when ? el('time', { class: 'when', datetime: run.started_at, text: when }) : null,
     el('span', { class: 'words', text: run.prompt ? run.prompt.replace(/\s+/g, ' ').trim() : run.session || run.id }),
   ].filter(Boolean));
+}
+
+// The run's retry offer in Day mode, where no spine shows: the inspector's Retry failed button with
+// its time left, before the run's first frame, so the offer is seen and pressed without selecting the
+// run. arrangeRuns shows it in Day mode alone. A button that had the focus hands it to its successor,
+// or, once the offer has closed, to the selected frame.
+function drawDayOffer(entry, run) {
+  const next = el('div', { class: 'day-offer' }, run.retry && run.retry.length ? retryOffer(run) : null);
+  const focused = entry.dayOffer.contains(document.activeElement);
+  next.hidden = entry.dayOffer.hidden;
+  swap(entry.dayOffer, next);
+  entry.dayOffer = next;
+  if (focused && !next.contains(document.activeElement)) focusSelected();
 }
 
 // ── Resending ────────────────────────────────────────────────────
@@ -2106,7 +2121,9 @@ function arrangeRuns() {
   const tails = new Map();
   let previous = null;
   for (const run of runs) {
-    const node = strips.get(run.id).node;
+    const entry = strips.get(run.id);
+    const node = entry.node;
+    entry.dayOffer.hidden = grouping !== 'day' || !entry.dayOffer.firstChild;
     if (grouping === 'run') {
       placeAfter(stripList, node, previous);
       previous = node;

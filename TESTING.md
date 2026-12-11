@@ -494,6 +494,7 @@ wait
 1. Select a frame and switch **Group** from **Run** to **Day**. Check the local day headings, the absence of spines and the same selection in the wall and inspector.
 2. Scroll to an older frame and start a run from another session. Check that the older frame stays in place and the new run appears under Today with Working on its frames.
 3. Reload and check that **Day** stays selected. Switch to **Run** and check that spines return and the current frame stays in view.
+4. Switch to **Day** again and select a frame of an older run. With one provider's API key unset, as in **Retry a failed frame**, run `/generate-image a paper kite` with the page open. Check that a **Retry failed** button stands before the new run's first frame with its time left counting down, while the inspector still shows the older run. Press Tab from the rail until the focus reaches that button, then press Enter, and check that the failed provider runs again and the button goes once the offer closes. Switch to **Run** during an offer and check that the button leaves the wall and the spine shows the offer.
 
 **Selection and inspector:**
 
