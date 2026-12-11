@@ -1418,7 +1418,7 @@ function renderInspector() {
   const card = entry && selection.name !== null ? entry.run.providers.find(candidate => candidate.name === selection.name) : null;
   const file = card && entry.run.files.find(candidate => candidate.provider === card.name);
   const key = entry
-    ? JSON.stringify([entry.run.id, entry.headKey, entry.run.aspect_ratio, entry.run.size, card, card && hasImage(entry, card), file ? file.path : null])
+    ? JSON.stringify([entry.run.id, entry.headKey, entry.run.aspect_ratio, entry.run.size, Boolean(entry.run.updated_ms), card, card && hasImage(entry, card), file ? file.path : null])
     : JSON.stringify(['none', runs.length > 0]);
   if (key !== inspectorKey) {
     inspectorKey = key;
@@ -1950,6 +1950,19 @@ function keepPlace(anchor) {
   if (moved) window.scrollBy(0, moved);
 }
 
+// The current run's item and where it stands along the filmstrip, so it stays put when runs land
+// before it. Nothing to keep at the strip's start: there a new run shows itself.
+function filmPlace() {
+  const entry = film.scrollLeft > 0 && filmShows !== null ? strips.get(filmShows) : undefined;
+  return entry ? { node: entry.film.node, left: entry.film.node.getBoundingClientRect().left } : null;
+}
+
+function keepFilmPlace(place) {
+  if (!place || !place.node.isConnected || place.node.hidden) return;
+  const moved = place.node.getBoundingClientRect().left - place.left;
+  if (moved) film.scrollLeft += moved;
+}
+
 function showFresh(count) {
   unseen += count;
   fresh.textContent = unseen + ' new';
@@ -1966,6 +1979,7 @@ function clearFresh() {
 
 function render(snapshot) {
   const anchor = scrollAnchor();
+  const filmAnchor = filmPlace();
   runs = snapshot.runs;
   const selected = selectedSession();
   const seen = new Set();
@@ -2001,6 +2015,7 @@ function render(snapshot) {
   applyFilter();
   renderRail();
   keepPlace(anchor);
+  keepFilmPlace(filmAnchor);
   if (loupeAt && !loupe.hidden && !strips.has(loupeAt.runId)) closeLoupe();
   if (landed && anchor) showFresh(landed);
   firstSnapshot = false;
