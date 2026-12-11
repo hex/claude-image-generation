@@ -1416,17 +1416,20 @@ stripList.addEventListener('dblclick', event => {
   const node = event.target.closest('.frame');
   if (node) openCell(cellOf(node));
 });
-stripList.addEventListener('keydown', event => {
-  if (!(event.target instanceof Element) || !event.target.matches('.plate')) return;
+// The arrow keys, Home and End move the selection on from a frame, or from the selected frame while
+// the focus is on the runs themselves, where it goes after a delete or a closed toast.
+document.getElementById('strips').addEventListener('keydown', event => {
+  const onRuns = event.target === event.currentTarget;
+  if (!onRuns && !(event.target instanceof Element && event.target.matches('.plate'))) return;
   if (event.metaKey || event.ctrlKey || event.altKey) return;
-  const node = event.target.closest('.frame, .run-slot');
-  if (event.key === 'Enter' || event.key === ' ') {
+  const node = onRuns ? selectedNode() : event.target.closest('.frame, .run-slot');
+  if (!onRuns && (event.key === 'Enter' || event.key === ' ')) {
     event.preventDefault();
     if (!event.repeat) openCell(cellOf(node));
     return;
   }
   const move = !event.shiftKey && WALL_MOVES[event.key];
-  if (!move) return;
+  if (!move || !node) return;
   event.preventDefault();
   const cells = shownCells();
   const next = move(cells, cells.indexOf(node));
