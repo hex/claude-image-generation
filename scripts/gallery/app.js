@@ -1561,8 +1561,8 @@ function promptSection(run) {
     tools.childElementCount ? tools : null);
 }
 
-// The inspector's lower part: the frame's facts, then the run's state and the run's actions. A run
-// with no frames has only the run's facts.
+// The inspector's lower part: the frame's facts, then the run's state, how long ago a live run last
+// moved, and the run's actions. A run with no frames has only the run's facts.
 function inspectorFacts(entry, card, file) {
   const run = entry.run;
   const state = runState(run);
@@ -1577,7 +1577,6 @@ function inspectorFacts(entry, card, file) {
     ['Pixels', imaged ? el('span', { class: 'pixels', text: pixelSizes.get(imageUrl(run, card)) || '\u2026' }) : null],
     ['Shape', shape || null],
     ['Started', Number.isNaN(started.getTime()) ? null : el('time', { datetime: run.started_at, text: fullStamp.format(started) })],
-    ['Updated', run.updated_ms ? el('span', { class: 'recency' }) : null],
     ['Project', el('span', { title: run.cwd || '', text: run.session || run.id })],
     ['File', file ? el('span', { class: 'file', title: file.path, text: file.path.split('/').pop() }) : null],
   ];
@@ -1595,7 +1594,8 @@ function inspectorFacts(entry, card, file) {
     el('section', { class: 'inspector-section', 'aria-labelledby': 'inspector-facts-title' },
       el('h3', { id: 'inspector-facts-title', class: 'section-title', text: 'Details' }), facts),
     el('section', { class: 'inspector-section', 'aria-labelledby': 'inspector-run-title' },
-      el('h3', { id: 'inspector-run-title', class: 'section-title' }, 'Run ', el('span', { class: 'state ' + state, text: RUN_STATES[state].word })),
+      el('h3', { id: 'inspector-run-title', class: 'section-title' }, 'Run ', el('span', { class: 'state ' + state, text: RUN_STATES[state].word }),
+        run.updated_ms ? el('span', { class: 'recency' }) : null),
       actions.childElementCount ? actions : null),
   ];
 }

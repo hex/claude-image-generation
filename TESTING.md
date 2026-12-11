@@ -326,17 +326,17 @@ wait
 
 **Delete run:**
 
-1. Click the trash button at the end of a finished run's top line (its tooltip reads `Delete run`)
+1. Select a frame of a finished run and click **Delete run…** in the inspector
 2. Check the dialog: the title `Delete this run?`, a body such as `Removes it from the gallery and deletes 3 images from disk. This can’t be undone.`, each image file's path listed under it, and the focus on **Cancel**
 3. Click **Cancel**, check the run and its files are still there, then open the dialog again and click **Delete**
 
-**Expected:** The dialog closes, the run leaves the page, and the listed files no longer exist on disk. A run still generating has no trash button.
+**Expected:** The dialog closes, the run leaves the page, the frame that takes its place in the wall takes the selection, and the listed files no longer exist on disk. A run still generating has no **Delete run…**.
 
 **Kept files:**
 
 1. Run a provider script with an output name that has no `-<provider>` suffix: `bash scripts/gemini.sh --mode generate --prompt "a green leaf" --output "$PWD/generated.png"`
-2. Click that run's trash button
-3. Click the trash button on the first run from the setup, whose image the edit run used
+2. Select that run's frame and click **Delete run…**
+3. Click **Delete run…** for the first run from the setup, whose image the edit run used
 
 **Expected:**
 
@@ -345,12 +345,12 @@ wait
 
 **Delete a frame:**
 
-1. Hover over an image of a finished run, or tab to it, and click the trash button beside the reveal and full-size buttons (screen readers read `Delete the Gemini image`)
+1. Select a Gemini image of a finished run and click **Delete image…** in the inspector
 2. Check the dialog: the title `Delete the Gemini image?`, the body `Removes it from this run and deletes 1 image from disk. This can’t be undone.`, the file's path listed under it, and the focus on **Cancel**
 3. Click **Delete**
 4. Quit Claude Code and stop the gallery server (`LC_ALL=C pkill -f 'gallery-server.py serve'`), then start a new run so the page opens again
 
-**Expected:** After step 3 the frame shows Deleted, the run's other frames keep their images, and the file no longer exists on disk. After step 4 the frame still shows Deleted. The run's own trash button no longer lists that file. An image of a run still generating has no trash button.
+**Expected:** After step 3 the frame shows Deleted, the run's other frames keep their images, and the file no longer exists on disk. After step 4 the frame still shows Deleted. The run's **Delete run…** dialog no longer lists that file. A frame of a run still generating has no **Delete image…**.
 
 **Delete project…:**
 
@@ -363,34 +363,35 @@ wait
 **Gone images and Clear gone runs:**
 
 1. Run `/generate-image a tin robot` in a project and wait for it to finish, then move its images out of their folder: `mkdir -p /tmp/away && mv <output base>-*.png /tmp/away/`
-2. Click the run's trash button, check the dialog, and click **Cancel**
+2. Select one of the run's frames, click **Delete run…**, check the dialog, and click **Cancel**
 3. Click **Clear 1 gone run…** on the top line and check the dialog
 4. With the dialog open, move one image back (`mv /tmp/away/<file> <folder>/`), then click **Clear**
 
 **Expected:**
 
-- Within a second of step 1, each of the run's frames turns into a short bar reading `moved or deleted` with its trash button, and the provider and time under it; the run still reads Done, and the top line shows **Clear 1 gone run…**. With a project picked in the rail, the button counts only that project's gone runs
+- Within a second of step 1, each of the run's frames turns into a tile at its shape reading `moved or deleted`, with the provider and time at its top, and the inspector offers **Delete image…** for it; the run still reads Done, and the top line shows **Clear 1 gone run…**. With a project picked in the rail, the button counts only that project's gone runs
 - Step 2's body reads `Removes it from the gallery. Its images are already gone, so it only removes the gallery entry. This can’t be undone.`, and the list shows each path as `<path>: already gone`
 - Step 3's title reads `Clear 1 gone run?`, the body `Removes it from the gallery and deletes no image file. This can’t be undone.`, the list shows the run's prompt, the focus is on **Cancel**, and the other button reads **Clear**
 - After step 4 the run leaves the page and the image moved back stays in its folder. A run whose providers all failed never counts toward the button and keeps its **Retry**
-- With `chmod 0` on the folder of another finished run's images, within a second each of its frames reads `can’t be shown`, the run does not count toward **Clear gone runs…**, and its trash dialog lists each file as `<path>: kept, Permission denied`, none as already gone. Put the folder's mode back afterwards
+- With `chmod 0` on the folder of another finished run's images, within a second each of its frames reads `can’t be shown`, the run does not count toward **Clear gone runs…**, and its **Delete run…** dialog lists each file as `<path>: kept, Permission denied`, none as already gone. Put the folder's mode back afterwards
 
 **Prompt and editor:**
 
-1. Run `/generate-image` with a prompt long enough to fill more than two lines on the page
-2. Click the prompt, then click it again. Tab to it and press Enter, then Space
+1. Run `/generate-image` with a prompt of three lines or more, and select one of its frames
+2. Select a few words of the prompt in the inspector with the mouse and press ⌘C (Ctrl+C off macOS)
 3. Click **Copy prompt** and paste into a text editor
-4. Click **Edit prompt**
+4. Click **Edit prompt**, type a few words, select a frame of another run, then a frame of the first run again
 
 **Expected:**
 
-- Step 2 opens the whole prompt in place and cuts it back to two lines, by mouse and by keyboard; a screen reader reads the prompt as a button, expanded or collapsed
-- After step 3 a toast at the window's bottom right names the run by the start of its prompt, reads `Copied the prompt.` and fades after 4 seconds, and the paste is the whole prompt
-- After step 4 the editor shows the prompt from its first line, grown to fit it up to 16 lines, scrolling past that, and grows or shrinks as you type
+- After step 1 the inspector shows the whole prompt with its line breaks, and the run's spine shows its first words
+- After step 2 the clipboard holds the selected words
+- After step 3 a toast at the bottom right of the wall names the run by the start of its prompt, reads `Copied the prompt.` and fades after 4 seconds, and the paste is the whole prompt
+- In step 4 the editor opens in the prompt's place in the inspector, showing the prompt from its first line, grown to fit it up to 16 lines, scrolling past that, and grows or shrinks as you type. Selecting the other run takes the editor away, and selecting the first run again brings it back with what you typed
 
 **Edit prompt and Resend:**
 
-1. Click **Edit prompt** on a run that `/generate-image` made. The prompt opens in an editor, with an **Aspect ratio** and a **Size** menu set to the run's own (**Provider default** when it recorded none), and a button per provider with the run's own providers pressed
+1. Select a frame of a run that `/generate-image` made and click **Edit prompt** in the inspector. The prompt opens in an editor, with an **Aspect ratio** and a **Size** menu set to the run's own (**Provider default** when it recorded none), and a button per provider with the run's own providers pressed
 2. Clear the prompt, then turn every provider off, and check that each disables **Resend**
 3. Change the prompt, pick `16:9` and `2K`, leave one provider on, and click **Resend** (or press ⌘↩, Ctrl+↩ off macOS)
 4. Rename the folder the run's images are in, click **Edit prompt** and **Resend** again, then rename the folder back
@@ -404,17 +405,17 @@ wait
 **Retry a failed frame:**
 
 1. Unset one provider's API key in the shell that starts Claude Code (`unset XAI_API_KEY`), start it, and run `/generate-image a paper boat`. Close the gallery page while it runs, so the run makes no **Retry failed** offer
-2. Open the page again and check the run's xAI frame: `xai exited 1 before reporting a result; its error output says why` with a **Retry** button under it. Tab to the button: a screen reader reads `Retry xAI, button`
+2. Open the page again and select the run's xAI frame: it reads `xai exited 1 before reporting a result; its error output says why`, and the inspector shows that text with a **Retry** button. Tab to the button: a screen reader reads `Retry xAI, button`
 3. Create the file the frame would save, `touch <output base>-xai.png`, and click **Retry**
-4. Run `rm <output base>-xai.png`. Give the gallery server the key: stop it (`LC_ALL=C pkill -f 'gallery-server.py serve'`), start Claude Code with the key set, and run `/generate-image a paper cup`, which starts the server again. Then click **Retry** on the first run's xAI frame twice in quick succession
-5. Click the run's trash button
+4. Run `rm <output base>-xai.png`. Give the gallery server the key: stop it (`LC_ALL=C pkill -f 'gallery-server.py serve'`), start Claude Code with the key set, and run `/generate-image a paper cup`, which starts the server again. Then select the first run's xAI frame and click **Retry** in the inspector twice in quick succession
+5. Click **Delete run…** in the inspector
 
 **Expected:**
 
 - Step 3 starts nothing: an error toast reads `xAI · “a paper boat”` over `<output base>-xai.png already exists, and nothing is overwritten`, and stays until you close it or click **Retry** again
 - After step 4 the frame shows Generating, then the image, in the same run, and `<output base>-xai.png` exists with mode `600`. The second click either finds no button or shows an error toast, naming the frame, that the run is still generating and that stays until you close it, and `resend-logs/` gains one log, not two
 - Step 5's dialog lists `<output base>-xai.png` with the run's other images, and **Delete** deletes it
-- A run whose process died while a provider was generating, a run still working, and a run from a single provider script show no **Retry** on their failed frames
+- A run whose process died while a provider was generating, a run still working, and a run from a single provider script show no **Retry** in the inspector for their failed frames
 
 **A server of another version:**
 
@@ -433,11 +434,11 @@ wait
 
 1. Open the page while the gallery server runs, with runs on it, and reload it
 2. Stop the server (`LC_ALL=C pkill -f 'gallery-server.py serve'`) and wait 10 seconds. Close the toast at the bottom right, wait 10 seconds more, then start a run from Claude Code
-3. Stop the server again. Click one frame's reveal button twice, then the reveal buttons of four other frames. Then click a finished run's trash button
+3. Stop the server again. Select a frame and click **Reveal in Finder** in the inspector twice, then do the same for four other frames. Then click **Delete run…** for a finished run
 4. Cancel the dialog, open the loupe, click a toast's text, press Tab until the focus reaches a toast's close button, press Enter, then press Esc
 5. Click **Light**, then **Dark**, and look at the toasts each time
 6. Turn on System Settings > Accessibility > Display > Reduce motion, start the server with a run, and click **Copy prompt**
-7. With VoiceOver on, click **Copy prompt**, then stop the server and click a reveal button, then open the loupe and press R
+7. With VoiceOver on, click **Copy prompt**, then stop the server and click **Reveal in Finder**, then open the loupe and press R
 
 **Expected:**
 
@@ -451,16 +452,57 @@ wait
 
 **Layout:**
 
-1. Run `/generate-image a glass bird, with xAI only`, then `/generate-image a clay bowl, with OpenAI and OpenRouter only`
-2. Narrow the window until a four-provider run's frames no longer fit across, then widen it again
+1. Run `/generate-image a glass bird, with xAI only`, then `/generate-image a clay bowl, with OpenAI and OpenRouter only`, then `/generate-image a wide banner, aspect ratio 21:9`
+2. Reload the page
+3. Narrow the window to less than 900 pixels, then to less than 720 pixels, then widen it again
 
-**Expected:** The xAI run shows one frame at the left edge, and the second run shows OpenAI then OpenRouter from the left, each frame the same size as a frame of a four-provider run. Once they no longer fit across, a run's frames wrap onto another line, starting at the left, and keep their size. Each caption, and each toggle under Providers, shows the provider's mark before its name in the text's color, in light and in dark: the four-pointed star for Gemini, the Blossom for OpenAI, the SpaceX X with its swoosh for xAI, and the arrows for OpenRouter.
+**Expected:**
+
+- The page shows the rail on the left, the wall in the middle, the inspector on the right and the filmstrip along the wall's foot. The wall's rows hold the frames of several runs, newest run first, and each row fills the wall's width edge to edge
+- Each frame has its image's shape: the 21:9 run's frames are wide and short, and a square image is square. A slim spine stands at the left of each run's first frame, with the run's state mark, its start time and the first words of its prompt; pointing at a frame lights its run's spine. The xAI run shows one frame, and the second run shows OpenAI then OpenRouter
+- Before an image loads, its frame takes the shape the run asked for, and once it loads, its own. After step 2 the wall lays out at once at the images' shapes, with no frame changing shape as its image loads
+- A frame with an image shows nothing but the image; pointing at it shows the caption over its foot. Each caption, and each toggle under Providers, shows the provider's mark before its name in the text's color, in light and in dark: the four-pointed star for Gemini, the Blossom for OpenAI, the SpaceX X with its swoosh for xAI, and the arrows for OpenRouter
+- In step 3, below 900 pixels the inspector docks along the window's foot and the filmstrip stands over it; below 720 pixels the filmstrip hides and the rail turns into rows of chips
+
+**Selection and inspector:**
+
+1. Click a frame of a finished run, then press Right, Left, Down, Up, End and Home
+2. Press Tab from the rail until the focus reaches the wall, then press Tab once more
+3. Select a frame with an image and check the inspector, then a failed frame, then a frame at work
+4. Double-click a frame; close the loupe with Esc. Press Enter on the selected frame, press Right in the loupe, and press Space
+5. Click the inspector's preview, then **Open**; close the loupe each time
+6. Click a run's spine
+
+**Expected:**
+
+- In step 1 the click selects the frame: a ring in the signal color surrounds it, its run's spine stands out, and the inspector shows it, without the loupe opening. Right and Left move to the next and the previous frame in the wall's order, across runs; Down and Up move to the nearest frame across in the row below and above; End and Home go to the last and the first frame. A frame the keys reach off screen scrolls just into view, clear of the filmstrip
+- In step 2 the wall takes one Tab stop, the selected frame, and the next Tab goes to the filmstrip's current run
+- In step 3 the inspector shows the frame large at its shape, then **Open**, **Reveal in Finder**, **Full size** and **Delete image…**, the run's whole prompt with **Copy prompt** and **Edit prompt**, and **Details** with the provider, model, seconds, pixel size, project and file name. For the failed frame it shows the status, the whole error text, selectable, and **Retry** when the server offers it. For the frame at work its time counts up, and the **Run** heading reads Working and `Updated N s ago`, counting up
+- In step 4 the double-click and Enter open the loupe; Esc selects the double-clicked frame again, and Space selects the frame the loupe moved to, with the focus on it
+- In step 5 each opens the loupe on the selected frame
+- In step 6 the run's first frame takes the selection
+
+**Filmstrip:**
+
+1. With ten runs or more on the page, click a run in the filmstrip
+2. Press Right, then Left, then Tab away and back
+3. Click a frame, then press J three times, then K
+4. Scroll the wall far down, then press K until the first run is selected
+5. Turn the mouse wheel over the filmstrip
+
+**Expected:**
+
+- In step 1 the wall scrolls to that run and selects its first frame, and the filmstrip outlines the run's button. Each button shows a small square thumbnail per frame, a dot for a frame at work, a cross for a failed frame, hatching for a stopped one and a dash for a gone image, over the run's state (none for Done) and its start time
+- In step 2 Right and Left select the next and the previous run's first frame and keep the focus in the filmstrip. The filmstrip takes one Tab stop, the current run's button
+- In step 3 J selects the first frame of the next run, scrolling the wall to it when off screen, and K the previous run's; the current run's button stays in view in the filmstrip. J and K do nothing while the focus is in the prompt editor, the slider or a radio button
+- In step 4 the wall scrolls back up with each step
+- In step 5 the filmstrip scrolls sideways when it holds more runs than it shows
 
 **Image size:**
 
 1. With runs that include a failed frame and a frame at work on the page, drag **Image size** at the end of the top line to its left end, then to its right end, then back to the middle
 2. Tab to the slider and press Left and Right. Then click an empty part of the page and press - and =, then + (Shift+=)
-3. Scroll down so a run sits partway down the window, point at it, hold Ctrl and turn the scroll wheel, then pinch on the trackpad. On macOS, hold Cmd and turn the wheel too
+3. Scroll down so a frame sits partway down the window, point at it, hold Ctrl and turn the scroll wheel, then pinch on the trackpad. On macOS, hold Cmd and turn the wheel too
 4. Reload the page
 5. Drag the slider to its right end, narrow the window by half, press =, then widen it again
 6. Narrow the window to less than 720 pixels
@@ -468,11 +510,11 @@ wait
 
 **Expected:**
 
-- After step 1, at the left end every frame is 96 pixels across, a run's frames sit side by side and wrap when they do not fit across. Below 200 pixels a failed frame shows its status and a small **Retry** but no message, a frame at work no usual time, and no caption shows a model; at 200 pixels and up each comes back. At the right end each run shows one frame per line, as wide as the runs. Every prompt stays cut to two lines at every size
-- In step 2 each key press changes the size by 16 pixels, the last one up stopping at the width of the runs, and a screen reader reads the slider as `Image size` with its value in pixels; - and = do the same, and do nothing while the focus is in the prompt editor
-- In step 3 the frames grow and shrink with the wheel and the pinch, the page itself does not zoom (the browser shows no zoom level), and the run under the pointer stays in place on screen
-- After step 4 the frames and the slider keep the size from before the reload
-- In step 5 the frames follow the window down to the narrower width, = leaves them so, and they come back to the wider size when it widens again
+- After step 1, at the left end every row of the wall is 96 pixels high, and the rows still fill the wall's width. Below 200 pixels a failed frame shows its status but no message, a frame at work no usual time, and no caption shows a model; at 200 pixels and up each comes back. At the right end a row is as high as the wall is wide, so a square image fills a row
+- In step 2 each key press changes the row height by 16 pixels, the last one up stopping at the width of the wall, and a screen reader reads the slider as `Image size` with its value in pixels; - and = do the same, and do nothing while the focus is in the prompt editor
+- In step 3 the rows grow and shrink with the wheel and the pinch, the page itself does not zoom (the browser shows no zoom level), and the frame under the pointer stays in place on screen
+- After step 4 the rows and the slider keep the height from before the reload
+- In step 5 the rows follow the window down to the narrower width, = leaves them so, and they come back to the greater height when it widens again
 - After step 6 the slider still shows on the top line, under the project chips, and still works
 - After step 7 the page starts at 272 pixels both times
 
@@ -486,7 +528,7 @@ wait
 
 **Expected:**
 
-- After step 1 the xAI toggle's box empties and its name dims, and a screen reader reads it as a toggle button that is not pressed. Every xAI frame hides, the frames after it move left, a run of xAI alone hides, and the counts in the rail and on the top line drop by the runs that hid. Tab shows a focus ring on each toggle
+- After step 1 the xAI toggle's box empties and its name dims, and a screen reader reads it as a toggle button that is not pressed. Every xAI frame hides, in the wall and in the filmstrip, the rows close up, a run of xAI alone hides, and the counts in the rail and on the top line drop by the runs that hid. Tab shows a focus ring on each toggle
 - After step 2 the page reads `Every provider is turned off. Turn one on under Providers to see its runs.`
 - After step 3 the page shows the same project with xAI still off
 - Step 4's bodies end `It includes the images of xAI, which the provider filter hides. This can’t be undone.` and `It includes the frames of xAI, which the provider filter hides. This can’t be undone.`, and the files the project's dialog lists include the xAI images. **Clear N gone runs…** counts the same as with every provider on. The project with no xAI run gets no such sentence, and with every provider on, neither sentence shows
@@ -501,9 +543,9 @@ wait
 
 **Loupe:**
 
-1. Click an image, or tab to it and press Enter
+1. Double-click an image, or select it and press Enter
 2. Press Left and Right, then Up and Down, then R, then Tab until the focus wraps
-3. Press Esc; open the loupe again and click outside the image
+3. Press Esc; open the loupe again and press Space; open it again and click outside the image
 4. Open the loupe on a PNG, press ⌘C (Ctrl+C off macOS), and in Preview click File > New from Clipboard. Then click the loupe's **Copy image** button (screen readers read `Copy image`) and do the same
 5. Open the loupe on a JPEG or WebP image (save one with `--output` ending in `.jpg` or `.webp`), press ⌘C, and paste into Preview the same way
 6. Select a few words of the loupe's prompt with the mouse, press ⌘C, and paste into a text editor
@@ -518,7 +560,7 @@ wait
 - The loupe shows the image large, a line with its provider, model and seconds, and the run's whole prompt
 - Left and Right move across the run's providers that have an image; Up and Down move to the nearest run above or below with an image, the same provider's when it has one
 - R reveals the file in Finder (its folder on Linux), and Tab keeps the focus inside the loupe
-- Esc and a click outside the image each close it
+- Esc, Space and a click outside the image each close it and select the frame the loupe showed
 - After step 4, each time a toast names the image's provider and run, reads `Copied the image.` and fades after 4 seconds, and Preview opens a new document with the image at its own pixel size. Nothing else goes on the clipboard: pasting into a text editor pastes nothing
 - After step 5 Preview shows the JPEG or WebP image too
 - After step 6 the paste is the selected words, and the clipboard holds no image
@@ -531,15 +573,15 @@ wait
 
 **Drag out:**
 
-1. In Chrome or Arc, drag a frame's image onto the desktop. Then run `xattr -l` and `mdls -name kMDItemWhereFroms` on the new file
+1. In Chrome or Arc, drag a frame's image from the wall onto the desktop, then the inspector's preview. Then run `xattr -l` and `mdls -name kMDItemWhereFroms` on the new file
 2. In Chrome or Arc, drag a frame's image into a TextEdit document, then into a Notes note
-3. In Chrome or Arc, hover over a frame, and drag its **Open full size** button into the TextEdit document. Then open the loupe and do the same with the loupe's **Open full size** button
+3. In Chrome or Arc, select a frame, and drag the inspector's **Full size** button into the TextEdit document. Then open the loupe and do the same with the loupe's **Open full size** button
 4. In Chrome or Arc, open the loupe on an image smaller than the loupe on both sides (a 512 px image in a full-screen window), drag it onto the desktop, then zoom in with the scroll wheel a little, with the image still inside the loupe, and drag it onto the desktop again. Then zoom in until the image overflows the loupe and drag it
-5. Copy the page's address from Chrome or Arc into Safari, drag a frame's image into a plain-text TextEdit document (**Format > Make Plain Text**), then drag a frame's **Open full size** button into it. Then do the same in Firefox
+5. Copy the page's address from Chrome or Arc into Safari, drag a frame's image into a plain-text TextEdit document (**Format > Make Plain Text**), then drag the inspector's **Full size** button into it. Then do the same in Firefox
 
 **Expected:**
 
-- After step 1 a file of the image appears on the desktop, named like `0.jpg`, and `cmp` finds it equal to the file the frame shows (**Reveal in Finder** on the frame shows it). `xattr -l` shows `com.apple.quarantine` as `0081;<hex time>;Chrome;`, its last field (the id of a quarantine event, under which macOS keeps a download's address) empty, and `mdls` prints `kMDItemWhereFroms = (null)`
+- After step 1 each drag puts a file of the image on the desktop, named like `0.jpg`, and `cmp` finds it equal to the file the frame shows (the inspector's **Reveal in Finder** shows it). `xattr -l` shows `com.apple.quarantine` as `0081;<hex time>;Chrome;`, its last field (the id of a quarantine event, under which macOS keeps a download's address) empty, and `mdls` prints `kMDItemWhereFroms = (null)`
 - In step 2 no address and no text goes in; a rich-text document may take the image itself
 - In step 3 nothing goes in, and no copy of the button follows the pointer
 - In step 4 the first two drags each put a file of the image on the desktop, and the loupe stays open. With the image overflowing, the drag moves the image, and no copy of it follows the pointer

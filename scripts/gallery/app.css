@@ -767,6 +767,7 @@ div.preview { cursor: default; }
   margin: 0 0 6px;
   font-size: 12px; font-weight: 600; color: var(--ink-3);
 }
+.section-title .recency { font-weight: 400; font-variant-numeric: tabular-nums; }
 /* The prompt in full, its line breaks kept, selectable to copy by hand. */
 .inspector-prompt {
   max-height: 40vh; overflow-y: auto;
