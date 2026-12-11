@@ -1,8 +1,8 @@
 'use strict';
 
-// The gallery: one section per image run, newest first, its providers' frames packed from the left.
-// Every value from a run goes into the page as text (textContent) or as an attribute set through
-// the DOM, never as HTML. Strips are kept by run id and frames by provider name, so a
+// The gallery as a wall: every frame of every run, newest run first, in justified rows, each run
+// marked by a spine that opens its card. Every value from a run goes into the page as text
+// (textContent) or as an attribute set through the DOM, never as HTML. Strips are kept by run id and frames by provider name, so a
 // snapshot rebuilds only the parts that changed and an image already shown never reloads.
 
 // The version of the server that served this script, which that server writes in here.
@@ -76,17 +76,22 @@ const SIZE_TIERS = ['1K', '2K', '4K'];
 const THEME_KEY = 'gallery-theme';
 const PROVIDERS_OFF_KEY = 'gallery-providers-off';
 const FRAME_SIZE_KEY = 'gallery-frame-size';
-// The frame size the Image size slider starts at: four frames and their gaps fit across the runs
-// column of a window 1440 pixels wide, 1160 pixels.
+const SHAPES_KEY = 'gallery-image-shapes';
+// How many images' shapes the browser keeps: more than the server's 200 runs of four.
+const SHAPES_MOST = 1000;
+// The widest and the tallest shape a frame lays out at, width over height and its inverse: an
+// image of a more extreme shape letterboxes onto the matte.
+const RATIO_MOST = 4;
+// The row height the Image size slider starts at (the slider's "size", as the saved key says).
 const FRAME_SIZE_DEFAULT = 272;
-// The slider's least size and its step. Its greatest stands for the runs column's width, one frame
-// across.
+// The slider's least height and its step. Its greatest stands for the runs column's width, one
+// square image across.
 const FRAME_SIZE_MIN = 96;
 const FRAME_SIZE_STEP = 16;
 // The largest saved size the page takes, wider than any runs column: a size saved in a wide window
 // comes back whole when the window is wide again.
 const FRAME_SIZE_MOST = 8192;
-// Frames drawn smaller than this show less text: a failed frame only its status, no model line.
+// Rows lower than this show less text: a failed frame only its status, no model line, no prompt.
 const SMALL_FRAME = 200;
 // A wheel event multiplies a size by e to the minus its pixels times a rate, counting at most so
 // many pixels. A pinch arrives as a wheel event with ctrlKey set, as Ctrl+wheel does, in small
@@ -123,11 +128,16 @@ const TOASTS_MOST = 4;
 const RUN_LABEL_CHARS = 40;
 // The lines the editor's prompt grows to with its text before it scrolls.
 const EDITOR_ROWS = 16;
+// How long the pointer rests on a spine before the first card opens, how long a card waits for the
+// pointer to come back before it closes, and the room between a spine and its card.
+const CARD_DELAY_MS = 300;
+const CARD_GRACE_MS = 200;
+const CARD_GAP = 6;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const dayAndClock = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
-// run id -> { run, node, head, headKey, recency, frameList, frames: Map(provider -> { key, node }), roundSeen, editor }
+// run id -> { run, node, head, headKey, spine, spineAt, card, slot, frameList, frames: Map(provider -> { key, node }), roundSeen, editor }
 const strips = new Map();
 let runs = [];
 let railKey = '';
@@ -396,7 +406,10 @@ function imagePlate(run, card, frame) {
   if (card.gone === null) return barPlate(run, card, frame, 'can\u2019t be shown');
   const url = imageUrl(run, card);
   const image = el('img', { alt: providerName(card.name) + ' image for: ' + run.prompt, loading: 'lazy', decoding: 'async' });
-  image.addEventListener('load', () => image.classList.add('shown'), { once: true });
+  image.addEventListener('load', () => {
+    image.classList.add('shown');
+    learnShape(url, image, frame.node);
+  }, { once: true });
   image.addEventListener('error', () => frame.plate.replaceChildren(...gonePlate(run, card, frame)), { once: true });
   image.src = url;
   const view = el('button', { type: 'button', class: 'view', 'data-key': 'view' }, image);
@@ -478,6 +491,7 @@ function errorPlate(run, card, frame) {
       const open = frame.node.classList.toggle('expanded');
       more.setAttribute('aria-expanded', String(open));
       more.textContent = open ? 'Show less' : 'Full error';
+      layWall();
     });
     parts.push(el('pre', { class: 'full-error', text: error.full }));
     foot.append(more);
@@ -527,9 +541,12 @@ function printParts(run, card) {
   ].filter(Boolean);
 }
 
+// A frame: its plate at the frame's shape, and its caption, on the plate of a frame without an image
+// and in the veil of one with an image, under the run's prompt.
 function frameNode(run, card, entry) {
   const plate = el('div', { class: 'plate' });
   const node = el('li', { class: 'frame', 'data-state': card.state });
+  node.style.setProperty('--ratio', String(frameRatio(run, card)));
   const frame = { node, plate, entry };
   const state = frameState(run, card);
   plate.append(...state.plate(run, card, frame));
@@ -537,7 +554,9 @@ function frameNode(run, card, entry) {
     el('span', { class: 'provider' }, providerMark(card.name), providerName(card.name)),
     state.secs(run, card, entry),
     card.model ? el('span', { class: 'model', text: card.model }) : null);
-  node.append(plate, caption);
+  const imaged = card.state === 'complete' && card.image && card.gone !== null && !card.gone;
+  const veil = imaged ? el('div', { class: 'veil' }, run.prompt ? el('p', { class: 'frame-prompt', 'aria-hidden': 'true', text: run.prompt }) : null, caption) : caption;
+  node.append(el('div', { class: 'tile' }, plate, veil));
   return node;
 }
 
@@ -664,11 +683,19 @@ function swap(old, next) {
   }
 }
 
+// A run: its spine, its card (which holds the head and the editor), the slot its spine stands in
+// while it shows no frame, and its frames. The spine and the card stand over the wall, so neither is
+// ever redrawn with a frame, and what the editor holds stays put.
 function newStrip(run) {
   const frameList = el('ol', { class: 'frames' });
   const node = el('li', { class: 'strip', 'data-id': run.id });
-  const entry = { run, node, head: null, headKey: '', frameList, frames: new Map(), roundSeen: new Map(), editor: null, promptOpen: false };
-  node.append(el('article', run.prompt ? { 'aria-labelledby': 'prompt-' + run.id } : { 'aria-label': run.session || run.id }, frameList));
+  const spine = el('button', { type: 'button', class: 'spine', 'aria-expanded': 'false', 'aria-controls': 'card-' + run.id, 'data-key': 'spine' });
+  const runCard = el('div', { class: 'card slab', id: 'card-' + run.id, role: 'group' });
+  const slot = el('div', { class: 'run-slot', 'aria-hidden': 'true', hidden: '' });
+  const entry = { run, node, head: null, headKey: '', spine, spineAt: { left: 0, top: 0, height: 0 }, card: runCard, slot, frameList,
+    frames: new Map(), roundSeen: new Map(), editor: null, promptOpen: false };
+  node.append(el('article', run.prompt ? { 'aria-labelledby': 'prompt-' + run.id } : { 'aria-label': run.session || run.id }, spine, runCard, slot, frameList));
+  wireCard(entry);
   updateStrip(entry, run);
   return entry;
 }
@@ -681,9 +708,10 @@ function updateStrip(entry, run) {
   if (headKey !== entry.headKey) {
     const head = headNode(run);
     if (entry.head) swap(entry.head, head);
-    else entry.frameList.before(head);
+    else entry.card.prepend(head);
     entry.head = head;
     entry.headKey = headKey;
+    drawSpine(entry, run, state);
     showPrompt(entry);
     if (entry.editor && !run.resendable) closeEditor(entry);
     else showEditing(entry);
@@ -713,6 +741,223 @@ function updateStrip(entry, run) {
     }
   }
 }
+
+// ── Wall ─────────────────────────────────────────────────────────
+
+// The shapes of the images this browser has loaded, width over height, by image address (img/,
+// the run, the provider and the image's number: no token), kept across reloads so a wall drawn again
+// lays out at once. The newest SHAPES_MOST are kept.
+const shapes = savedShapes();
+// Frames whose image just told its shape, waiting for the next animation frame to take it.
+const shapesToApply = new Map();
+// The run card on show, { entry, pinned }, or null. It shows while the pointer is on its spine or
+// on it, and while the focus is in either; a click on the spine or an open editor pins it, until a
+// click elsewhere, Esc or another run's card.
+let shownCard = null;
+let cardTimer = 0;
+// The run whose spine took the focus back on Esc: its card stays shut until the focus leaves.
+let cardQuiet = null;
+
+// A browser that blocks site data throws on any use of localStorage; one whose saved shapes do not
+// parse starts with none. Either way the wall lays out from the shapes the runs asked for until
+// each image loads.
+function savedShapes() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SHAPES_KEY) || '{}');
+    if (typeof saved !== 'object' || saved === null || Array.isArray(saved)) return new Map();
+    return new Map(Object.entries(saved).filter(([, ratio]) => typeof ratio === 'number' && ratio > 0 && Number.isFinite(ratio)));
+  } catch (error) {
+    if (!(error instanceof DOMException) && !(error instanceof SyntaxError)) throw error;
+    return new Map();
+  }
+}
+
+function rememberShapes() {
+  for (const url of [...shapes.keys()].slice(0, -SHAPES_MOST)) shapes.delete(url);
+  try {
+    localStorage.setItem(SHAPES_KEY, JSON.stringify(Object.fromEntries(shapes)));
+  } catch (error) {
+    if (!(error instanceof DOMException)) throw error;
+  }
+}
+
+// A run's aspect ratio, "16:9", as width over height, or null when it recorded none.
+function askedRatio(text) {
+  const match = /^([0-9]+(?:\.[0-9]+)?):([0-9]+(?:\.[0-9]+)?)$/.exec(text || '');
+  return match && Number(match[1]) > 0 && Number(match[2]) > 0 ? Number(match[1]) / Number(match[2]) : null;
+}
+
+function boundedRatio(ratio) {
+  return Math.min(RATIO_MOST, Math.max(1 / RATIO_MOST, ratio));
+}
+
+// The shape a frame lays out at: its image's own once this browser has seen it, else the run's
+// aspect ratio, else square. A frame that shows text instead of an image is at least square, so the
+// text has room.
+function frameRatio(run, card) {
+  const learned = card.image ? shapes.get(imageUrl(run, card)) : undefined;
+  const ratio = boundedRatio(learned || askedRatio(run.aspect_ratio) || 1);
+  const pending = card.state === 'waiting' || card.state === 'querying' || card.state === 'retrying';
+  const imaged = card.state === 'complete' && card.image && card.gone !== null && !card.gone;
+  return pending || imaged ? ratio : Math.max(1, ratio);
+}
+
+// Takes the shape an image showed once it loaded, for its frame and for the next time.
+function learnShape(url, image, node) {
+  const ratio = image.naturalWidth / image.naturalHeight;
+  if (!(ratio > 0 && Number.isFinite(ratio))) return;
+  shapes.delete(url);
+  shapes.set(url, ratio);
+  if (!shapesToApply.size) requestAnimationFrame(applyShapes);
+  shapesToApply.set(node, boundedRatio(ratio));
+}
+
+// Every shape learned since the last frame in one layout, keeping in place what is on screen.
+function applyShapes() {
+  const anchor = scrollAnchor();
+  for (const [node, ratio] of shapesToApply) node.style.setProperty('--ratio', String(ratio));
+  shapesToApply.clear();
+  rememberShapes();
+  layWall();
+  keepPlace(anchor);
+}
+
+// A run's first frame the filters show, or null when they show none.
+function leadOf(entry) {
+  for (const node of entry.frameList.children) if (!node.hidden) return node;
+  return null;
+}
+
+// Gives each run in view its lead, the frame (or the slot of a run that shows none) that holds its
+// spine, then stands each spine in its lead's room, as tall as the lead. All the classes first, then
+// all the reads, then all the writes: one layout.
+function layWall() {
+  const leads = [];
+  for (const entry of strips.values()) {
+    if (entry.node.hidden) continue;
+    const lead = leadOf(entry);
+    entry.slot.hidden = lead !== null;
+    for (const node of entry.frameList.children) node.classList.toggle('lead', node === lead);
+    leads.push([entry, lead || entry.slot]);
+  }
+  const list = stripList.getBoundingClientRect();
+  const boxes = leads.map(([entry, lead]) => [entry, lead.getBoundingClientRect()]);
+  for (const [entry, box] of boxes) {
+    entry.spineAt = { left: box.left - list.left, top: box.top - list.top, height: box.height };
+    entry.spine.style.left = entry.spineAt.left + 'px';
+    entry.spine.style.top = entry.spineAt.top + 'px';
+    entry.spine.style.height = entry.spineAt.height + 'px';
+  }
+  if (shownCard) placeCard();
+}
+
+// The spine's contents: the state's mark, the retry offer with its time left while it is open, when
+// the run started (which the page's clock keeps current) and the start of the prompt, which the
+// stylesheet cuts to the spine's length. Its name says the same in words.
+function drawSpine(entry, run, state) {
+  const offered = Boolean(run.retry && run.retry.length);
+  const when = relative(run.started_at);
+  entry.spine.className = 'spine ' + state + (offered ? ' offer' : '');
+  entry.spine.setAttribute('aria-label', RUN_STATES[state].word + ' run ' + runLabel(run) + (offered ? ', retry offered' : ''));
+  entry.spine.replaceChildren(
+    el('span', { class: 'dot', 'aria-hidden': 'true' }),
+    offered ? el('span', { class: 'spine-offer' }, 'Retry ',
+      run.retry_seconds && run.retry_ends_ms ? el('span', { class: 'left', 'data-ends': String(run.retry_ends_ms), text: timeLeft(run.retry_ends_ms) }) : null) : null,
+    when ? el('time', { class: 'when', datetime: run.started_at, text: when }) : null,
+    el('span', { class: 'words', text: run.prompt ? run.prompt.replace(/\s+/g, ' ').trim() : run.session || run.id }));
+  entry.card.setAttribute('aria-label', runLabel(run));
+}
+
+function inCard(entry, node) {
+  return node instanceof Node && (entry.spine.contains(node) || entry.card.contains(node));
+}
+
+// A card stays open while pinned, while its run's editor is open, or while the keyboard's focus is
+// in it or on its spine.
+function cardHeld(entry) {
+  const focused = document.activeElement;
+  return shownCard.pinned || entry.editor !== null || (inCard(entry, focused) && focused.matches(':focus-visible'));
+}
+
+function showCard(entry, pin) {
+  const pinned = pin || (shownCard !== null && shownCard.entry === entry && shownCard.pinned);
+  if (shownCard && shownCard.entry !== entry) hideCard();
+  clearTimeout(cardTimer);
+  shownCard = { entry, pinned };
+  entry.card.classList.add('open');
+  entry.spine.setAttribute('aria-expanded', 'true');
+  placeCard();
+}
+
+function hideCard() {
+  if (!shownCard) return;
+  clearTimeout(cardTimer);
+  shownCard.entry.card.classList.remove('open');
+  shownCard.entry.spine.setAttribute('aria-expanded', 'false');
+  shownCard = null;
+}
+
+// The card beside its spine, at the spine's top, kept inside the wall's width; when that would run
+// past the window's foot, its foot level with the spine's.
+function placeCard() {
+  const { spine, card: box, spineAt } = shownCard.entry;
+  const left = spineAt.left + spine.offsetWidth + CARD_GAP;
+  box.style.left = Math.max(0, Math.min(left, stripList.clientWidth - box.offsetWidth)) + 'px';
+  const below = spine.getBoundingClientRect().top + box.offsetHeight > innerHeight;
+  box.style.top = Math.max(0, below ? spineAt.top + spineAt.height - box.offsetHeight : spineAt.top) + 'px';
+}
+
+// The first card the pointer asks for opens after CARD_DELAY_MS, the next at once while one shows.
+// While a card is pinned, or its run's editor is open, only a click or the focus opens another run's.
+function hoverCard(entry) {
+  clearTimeout(cardTimer);
+  if (shownCard && (shownCard.entry === entry || shownCard.pinned || shownCard.entry.editor)) return;
+  cardTimer = setTimeout(() => showCard(entry, false), shownCard ? 0 : CARD_DELAY_MS);
+}
+
+function leaveCard(entry, to) {
+  clearTimeout(cardTimer);
+  if (inCard(entry, to)) return;
+  cardTimer = setTimeout(() => {
+    if (shownCard && shownCard.entry === entry && !cardHeld(entry)) hideCard();
+  }, CARD_GRACE_MS);
+}
+
+function wireCard(entry) {
+  for (const part of [entry.spine, entry.card]) {
+    part.addEventListener('pointerenter', () => hoverCard(entry));
+    part.addEventListener('pointerleave', event => leaveCard(entry, event.relatedTarget));
+    part.addEventListener('focusin', () => {
+      if (cardQuiet !== entry) showCard(entry, false);
+    });
+    part.addEventListener('focusout', event => {
+      if (inCard(entry, event.relatedTarget)) return;
+      if (cardQuiet === entry) cardQuiet = null;
+      if (shownCard && shownCard.entry === entry && !shownCard.pinned && entry.editor === null) hideCard();
+    });
+    // Esc in the editor closes the editor first (its own handler); then Esc closes the card.
+    part.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || event.defaultPrevented || !shownCard || shownCard.entry !== entry) return;
+      event.preventDefault();
+      cardQuiet = entry;
+      hideCard();
+      entry.spine.focus();
+    });
+  }
+  entry.spine.addEventListener('click', () => {
+    cardQuiet = null;
+    if (shownCard && shownCard.entry === entry && shownCard.pinned) hideCard();
+    else showCard(entry, true);
+  });
+}
+
+// A press anywhere but the card, its spine, a toast or the delete dialog closes a card whose run has
+// no editor open.
+document.addEventListener('pointerdown', event => {
+  if (!shownCard || shownCard.entry.editor || inCard(shownCard.entry, event.target)) return;
+  if (event.target instanceof Element && event.target.closest('.toasts, .confirm')) return;
+  hideCard();
+}, { capture: true });
 
 // ── Resending ────────────────────────────────────────────────────
 
@@ -766,6 +1011,7 @@ function openEditor(entry) {
   entry.editor = editor;
   readyToSend(editor);
   showEditing(entry);
+  showCard(entry, true);
   // Sized once it is on the page, which gives it a scroll height; it opens at the prompt's start.
   fitPrompt(prompt);
   prompt.focus();
@@ -1031,6 +1277,8 @@ function applyFilter() {
   clearGone.hidden = !gone;
   clearGone.textContent = 'Clear ' + counted(gone, 'gone run') + '\u2026';
   runCount.textContent = shown + (shown === 1 ? ' run' : ' runs');
+  if (shownCard && shownCard.entry.node.hidden) hideCard();
+  layWall();
 }
 
 // What the page says when no run is in view: there are none yet, every provider is off, the project
@@ -1107,7 +1355,8 @@ function drawnFrameSize() {
   return Math.min(frameSize, widestFrame());
 }
 
-// Draws every frame at the size asked for, no wider than the column, and sets the slider to it.
+// Draws every row at the height asked for, no higher than the column is wide, and sets the slider to
+// it.
 function showFrameSize() {
   const drawn = drawnFrameSize();
   stripList.style.setProperty('--frame-size', drawn + 'px');
@@ -1116,11 +1365,13 @@ function showFrameSize() {
   frameSizeInput.max = String(sliderTop());
   frameSizeInput.value = String(drawn < widestFrame() ? drawn : sliderTop());
   frameSizeInput.setAttribute('aria-valuetext', Math.round(drawn) + ' pixels');
+  layWall();
 }
 
-// Sets and saves a size, keeping the run under the pointer (under, for the wheel and a pinch) or else
-// the first run on screen where it is. A size at or past the column's width asks for frames as wide
-// as the column, which a larger size saved in a wider window gives already: that size stays.
+// Sets and saves a size, keeping the frame under the pointer (under, for the wheel and a pinch) or
+// else the first frame on screen where it is. A size at or past the column's width asks for rows as
+// high as the column is wide, which a larger size saved in a wider window gives already: that size
+// stays.
 function resizeFrames(size, under) {
   const anchor = under ? { node: under, top: under.getBoundingClientRect().top } : scrollAnchor();
   const widest = widestFrame();
@@ -1156,7 +1407,7 @@ runsArea.addEventListener('wheel', event => {
   if (!event.ctrlKey && !(ON_MAC && event.metaKey)) return;
   event.preventDefault();
   if (runsGesture !== null && !runsGesture.target.isConnected) runsGesture = null;
-  if (runsGesture === null) resizeFrames(drawnFrameSize() * wheelFactor(event), event.target.closest('.strip'));
+  if (runsGesture === null) resizeFrames(drawnFrameSize() * wheelFactor(event), event.target.closest('.frame, .run-slot'));
 }, { passive: false });
 runsArea.addEventListener('gesturestart', event => {
   event.preventDefault();
@@ -1165,7 +1416,7 @@ runsArea.addEventListener('gesturestart', event => {
 runsArea.addEventListener('gesturechange', event => {
   event.preventDefault();
   if (runsGesture === null) return;
-  resizeFrames(runsGesture.size * event.scale, event.target.closest('.strip'));
+  resizeFrames(runsGesture.size * event.scale, event.target.closest('.frame, .run-slot'));
 });
 runsArea.addEventListener('gestureend', () => { runsGesture = null; });
 // Ctrl or Cmd, which a zoom of the runs by the wheel starts with, ends a pinch whose gestureend never
@@ -1385,14 +1636,15 @@ async function deleteListed() {
 
 // ── Keeping your place ───────────────────────────────────────────
 
-// The first strip on screen and where it stands, so content you are looking at stays put when
-// runs land above it. Nothing to keep at the top of the page: there a new run shows itself.
+// The first frame on screen and where it stands, so what you are looking at stays put when runs
+// land above it or rows above it change. A run lays out no box of its own, so the anchor is a frame
+// (or the slot of a run with none); a hidden one has an empty box. Nothing to keep at the top of the
+// page: there a new run shows itself.
 function scrollAnchor() {
   if (window.scrollY <= 0) return null;
-  for (const node of stripList.children) {
-    if (node.hidden) continue;
+  for (const node of stripList.querySelectorAll('.frame, .run-slot')) {
     const box = node.getBoundingClientRect();
-    if (box.bottom > 0) return { node, top: box.top };
+    if (box.height > 0 && box.bottom > 0) return { node, top: box.top };
   }
   return null;
 }
@@ -1440,6 +1692,7 @@ function render(snapshot) {
   }
   for (const [id, entry] of strips) {
     if (!seen.has(id)) {
+      if (shownCard && shownCard.entry === entry) hideCard();
       entry.node.remove();
       strips.delete(id);
       // An open editor goes with its run, and its error with it.
