@@ -103,6 +103,13 @@ gemini_image() {
     gemini gemini-nano-banana-3 '{"promptTokenCount":12,"candidatesTokenCount":1150}'
   assert_cost '{"basis": "none", "reason": "the response'"'"'s usageMetadata counts AUDIO candidate tokens, which have no price here", "usd": null}' \
     gemini gemini-nano-banana-3 '{"candidatesTokenCount":1150,"candidatesTokensDetails":[{"modality":"IMAGE","tokenCount":1120},{"modality":"AUDIO","tokenCount":30}]}'
+  # Gemini leaves out a count of zero; a count given as null is no count at all.
+  assert_cost '{"basis": "none", "reason": "the response'"'"'s usageMetadata gives no count of its input tokens", "usd": null}' \
+    gemini gemini-nano-banana-3 '{"promptTokenCount":null,"candidatesTokenCount":1120,"candidatesTokensDetails":[{"modality":"IMAGE","tokenCount":1120}]}'
+  assert_cost '{"basis": "none", "reason": "the response'"'"'s usageMetadata gives no count of its output_image tokens", "usd": null}' \
+    gemini gemini-nano-banana-3 '{"promptTokenCount":12,"candidatesTokensDetails":[{"modality":"IMAGE","tokenCount":null}]}'
+  assert_cost '{"basis": "none", "reason": "the response'"'"'s usageMetadata gives no count of its candidate tokens", "usd": null}' \
+    gemini gemini-nano-banana-3 '{"promptTokenCount":12,"candidatesTokenCount":null}'
 }
 
 @test "cost: xai's reported cost in USD ticks becomes dollars" {

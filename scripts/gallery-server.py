@@ -545,11 +545,11 @@ def wrong_kind(name, value, wanted):
     return ValueError("its %s is %s, not %s" % (subject, shown(value), wanted))
 
 
-def whole_count(value, name, missing=None):
-    """A count as a response gives it, from 0 to MAX_COUNT, or missing when the response leaves it out
+def whole_count(value, name):
+    """A count as a response gives it, from 0 to MAX_COUNT, or None when the response leaves it out
     (absent or null). Raises ValueError naming the count for any other value."""
     if value is None:
-        return missing
+        return None
     if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= MAX_COUNT:
         raise wrong_kind(name, value, "a whole count")
     return value
@@ -592,6 +592,12 @@ def openai_tokens(usage):
     return tokens
 
 
+def gemini_count(usage, key, name):
+    """A count a Gemini usageMetadata, or one of its details, gives under key: 0 when it leaves the key
+    out, as the API does for a count of zero, and None when it gives null (whole_count)."""
+    return whole_count(usage[key], name) if key in usage else 0
+
+
 def gemini_tokens(usage):
     """(kind, count) for each count a Gemini usageMetadata gives, kinds named as the price table names
     them, or the reason it cannot give them. The API leaves out a count of zero. Thoughts are priced
@@ -599,27 +605,32 @@ def gemini_tokens(usage):
     ValueError for a value of the wrong kind."""
     if usage_object(usage, None) is None:
         return "the response reported no usageMetadata"
-    tokens = [("input", whole_count(usage.get("promptTokenCount"), "promptTokenCount", 0)),
-              ("output_text", whole_count(usage.get("thoughtsTokenCount"), "thoughtsTokenCount", 0))]
+    tokens = [("input", gemini_count(usage, "promptTokenCount", "promptTokenCount")),
+              ("output_text", gemini_count(usage, "thoughtsTokenCount", "thoughtsTokenCount"))]
     details = usage.get("candidatesTokensDetails")
     if details is None:
-        candidates = whole_count(usage.get("candidatesTokenCount"), "candidatesTokenCount", 0)
+        candidates = gemini_count(usage, "candidatesTokenCount", "candidatesTokenCount")
+        if candidates is None:
+            return "the response's usageMetadata gives no count of its candidate tokens"
         if candidates != 0:
             return "the response's usageMetadata does not split its %s candidate tokens by modality" % candidates
-        return tokens
-    if not isinstance(details, list):
-        raise wrong_kind("candidatesTokensDetails", details, "a list")
-    for i, detail in enumerate(details):
-        name = "candidatesTokensDetails[%d]" % i
-        if not isinstance(detail, dict):
-            raise wrong_kind(name, detail, "an object")
-        modality = detail.get("modality")
-        if not isinstance(modality, str):
-            raise wrong_kind(name + ".modality", modality, "a string")
-        kind = {"TEXT": "output_text", "IMAGE": "output_image"}.get(modality)
-        if kind is None:
-            return "the response's usageMetadata counts %s candidate tokens, which have no price here" % modality
-        tokens.append((kind, whole_count(detail.get("tokenCount"), name + ".tokenCount", 0)))
+    else:
+        if not isinstance(details, list):
+            raise wrong_kind("candidatesTokensDetails", details, "a list")
+        for i, detail in enumerate(details):
+            name = "candidatesTokensDetails[%d]" % i
+            if not isinstance(detail, dict):
+                raise wrong_kind(name, detail, "an object")
+            modality = detail.get("modality")
+            if not isinstance(modality, str):
+                raise wrong_kind(name + ".modality", modality, "a string")
+            kind = {"TEXT": "output_text", "IMAGE": "output_image"}.get(modality)
+            if kind is None:
+                return "the response's usageMetadata counts %s candidate tokens, which have no price here" % modality
+            tokens.append((kind, gemini_count(detail, "tokenCount", name + ".tokenCount")))
+    for kind, n in tokens:
+        if n is None:
+            return "the response's usageMetadata gives no count of its %s tokens" % kind
     return tokens
 
 
