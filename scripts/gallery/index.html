@@ -12,8 +12,16 @@
 <a class="skip" href="#strips">Skip to the runs</a>
 <nav class="rail" aria-label="Projects">
   <div class="brand">
-    <span class="mark" aria-hidden="true"></span>
-    <span><span class="brand-name">Image Generation</span><span class="brand-sub">Gallery</span></span>
+    <svg class="mark" viewBox="0 0 22 22" width="22" height="22" aria-hidden="true">
+      <rect class="m-ink" x="2" y="2.5" width="10.5" height="6" rx="1"/>
+      <rect class="m-ink" x="14" y="2.5" width="6" height="6" rx="1"/>
+      <rect class="m-ink" x="2" y="10" width="4" height="4.5" rx="1"/>
+      <rect class="m-pick" x="7.5" y="10" width="7" height="4.5" rx="1"/>
+      <rect class="m-ink" x="16" y="10" width="4" height="4.5" rx="1"/>
+      <rect class="m-ink" x="2" y="16" width="7.5" height="3.5" rx="1"/>
+      <rect class="m-ink" x="11" y="16" width="9" height="3.5" rx="1"/>
+    </svg>
+    <span><span class="brand-name">Gallery</span><span class="brand-sub">Image Generation</span></span>
   </div>
   <ul id="sessions" class="sessions"></ul>
   <section class="providers" aria-labelledby="providers-title">
@@ -29,11 +37,25 @@
 </nav>
 <main id="strips" class="canvas" tabindex="-1">
   <h1 class="sr">Gallery</h1>
-  <p class="top"><span id="here" class="here"></span><span id="run-count"></span><button id="clear-gone" class="clear-gone" type="button" hidden></button><button id="delete-project" class="delete-project" type="button" hidden>Delete project…</button><label class="frame-size">Image size<input id="frame-size" type="range"></label></p>
+  <div class="top"><span id="here" class="here"></span><span id="run-count"></span><button id="clear-gone" class="clear-gone" type="button" hidden></button><button id="delete-project" class="delete-project" type="button" hidden>Delete project…</button><div class="wall-group"><span id="group-label">Group</span><fieldset class="group" aria-labelledby="group-label">
+    <label><input type="radio" name="group" value="run" checked>Run</label>
+    <label><input type="radio" name="group" value="day">Day</label>
+  </fieldset></div><label class="frame-size">Image size<input id="frame-size" type="range"></label></div>
   <button id="fresh" class="fresh slab" type="button" hidden></button>
   <p id="empty" class="empty" hidden></p>
   <ol id="strip-list" class="strips"></ol>
+  <section id="film" class="film" aria-labelledby="film-title">
+    <h2 id="film-title" class="sr">Runs</h2>
+    <ol id="film-list" class="film-list"></ol>
+  </section>
 </main>
+<aside class="inspector" aria-labelledby="inspector-title">
+  <h2 id="inspector-title" class="pane-title">Inspector</h2>
+  <div id="inspector-top" class="inspector-top"><p class="inspector-empty">Nothing to inspect yet. Images show here as they generate.</p></div>
+  <div id="inspector-editor" class="inspector-editor" tabindex="-1"></div>
+  <div id="inspector-bottom" class="inspector-bottom"></div>
+  <p class="hints"><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> move the selection. <kbd>J</kbd> and <kbd>K</kbd> go to the next and the previous run. <kbd>Space</kbd>, <kbd>Enter</kbd> or a double-click opens the loupe. <kbd>−</kbd> and <kbd>=</kbd> change the image size.</p>
+</aside>
 <dialog id="confirm" class="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-body">
   <h2 id="confirm-title"></h2>
   <p id="confirm-body" aria-live="polite"></p>

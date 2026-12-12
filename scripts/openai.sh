@@ -265,6 +265,6 @@ echo "Format: ${OUTPUT_FORMAT}" >&2
 echo "Size: ${SIZE}" >&2
 echo "Quality: ${QUALITY}" >&2
 
-provider_finish "$OUTPUT"
+provider_finish "$OUTPUT" "$(echo "$BODY" | jq -c '.usage // null')"
 
 echo "$OUTPUT"

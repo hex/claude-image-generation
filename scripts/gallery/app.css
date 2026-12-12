@@ -1,7 +1,10 @@
-/* The image gallery: each image run is a section on a plain canvas, parted from the next by a
-   hairline, with its state, folder and time over the prompt and one square plate per provider,
-   packed from the left. Light and dark come from one set of tokens: light-dark() picks a value by the
-   color-scheme, which follows the system under Auto and is fixed by the rail's Light and Dark. */
+/* The image gallery as a reference board: the rail of projects on the left; in the middle a wall,
+   where every frame of every run flows in one set of justified rows, each image at its own shape and
+   every row filled edge to edge, newest first, a run marked only by a slim spine at the left of its
+   first frame (its state, time and first words), and a filmstrip of every run along its foot; on the
+   right the inspector, with the selected frame large, its prompt, facts and actions. Light and dark come from one set of tokens: light-dark() picks
+   a value by the color-scheme, which follows the system under Auto and is fixed by the rail's Light
+   and Dark. */
 :root {
   color-scheme: light dark;
   --canvas: light-dark(#f4f4f2, #121213);
@@ -21,6 +24,10 @@
   --hatch: light-dark(rgb(0 0 0 / .055), rgb(255 255 255 / .045));
   --ease-power2: cubic-bezier(.33, 1, .68, 1);
   --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  /* The inspector's width, which the new-run chip and the toasts keep clear of, and the height of
+     the inspector docked along the window's foot in a narrow window (none in a wide one). */
+  --inspector: 340px;
+  --dock: 0px;
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
@@ -36,7 +43,7 @@ body {
   margin: 0;
   min-height: 100vh;
   display: grid;
-  grid-template-columns: 200px minmax(0, 1fr);
+  grid-template-columns: 200px minmax(0, 1fr) var(--inspector);
   background: var(--canvas);
   color: var(--ink);
   font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
@@ -65,7 +72,7 @@ body {
 
 :focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
 
-/* Anything floating above the runs -- a frame's buttons, the new-run chip, the loupe -- is one
+/* Anything floating above the runs -- the new-run chip, the loupe, a toast -- is one
    slab: a translucent ground that samples what is behind it, a hairline and a soft shadow. */
 .slab {
   background: color-mix(in srgb, var(--canvas) 84%, transparent);
@@ -89,21 +96,17 @@ body {
   overscroll-behavior: contain;
 }
 
-/* The plugin's name over the page's, beside a mark of two tiles: one plate full, one half lit. */
+/* The page's name over the plugin's, beside a mark of the wall: three justified rows, one frame picked. */
 .brand {
   display: flex; align-items: center; gap: 10px;
   padding: 0 10px 18px; margin-bottom: 8px;
   border-bottom: 1px solid var(--rule);
 }
-.mark {
-  flex: none; width: 22px; height: 22px; padding: 3px;
-  display: grid; grid-template-columns: 1fr 1fr; gap: 2px;
-  border-radius: 6px; background: var(--ink);
-}
-.mark::before, .mark::after { content: ""; border-radius: 2px; background: var(--canvas); }
-.mark::after { opacity: .55; }
-.brand-name { display: block; font-size: 13px; font-weight: 650; line-height: 1.2; }
-.brand-sub { display: block; font-size: 12px; line-height: 1.3; color: var(--ink-3); }
+.mark { flex: none; width: 22px; height: 22px; }
+.mark .m-ink { fill: var(--ink); }
+.mark .m-pick { fill: var(--signal); }
+.brand-name { display: block; font-size: 15px; font-weight: 700; line-height: 1.15; letter-spacing: -.01em; }
+.brand-sub { display: block; margin-top: 2px; font-size: 9.5px; font-weight: 600; line-height: 1.3; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
 
 .sessions {
   list-style: none;
@@ -145,7 +148,7 @@ body {
 .sessions > li:hover .rail-delete, .rail-delete:focus-visible { opacity: 1; }
 .sessions > li:hover:has(.rail-delete) .count, .sessions > li:has(.rail-delete:focus-visible) .count { visibility: hidden; }
 .rail-delete:hover { background: var(--rule); color: var(--fail); }
-.rail-delete svg, .trash svg { width: 15px; height: 15px; }
+.rail-delete svg { width: 15px; height: 15px; }
 
 /* A dot beside a project with a run at work, nothing otherwise. */
 .lamp { width: 6px; height: 6px; border-radius: 50%; }
@@ -177,7 +180,7 @@ body {
 .toggle-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Auto, Light and Dark as one segmented control at the foot of the rail. */
-.theme {
+.theme, .group {
   margin: auto 0 0;
   padding: 2px;
   min-width: 0;
@@ -188,7 +191,7 @@ body {
   border-radius: 8px;
   background: var(--matte);
 }
-.theme label {
+.theme label, .group label {
   position: relative;
   padding: 5px 0;
   border-radius: 6px;
@@ -197,19 +200,23 @@ body {
   font-weight: 600;
   color: var(--ink-2);
 }
-.theme input { position: absolute; inset: 0; margin: 0; opacity: 0; }
-.theme label:has(input:checked) { background: var(--raise); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
-.theme label:has(input:focus-visible) { outline: 2px solid var(--signal); outline-offset: 1px; }
+.theme input, .group input { position: absolute; inset: 0; margin: 0; opacity: 0; }
+.theme label:has(input:checked), .group label:has(input:checked) { background: var(--raise); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
+.theme label:has(input:focus-visible), .group label:has(input:focus-visible) { outline: 2px solid var(--signal); outline-offset: 1px; }
 
 /* ── Runs ──────────────────────────────────────────────────────── */
 
-.canvas { min-width: 0; padding: 26px 40px 80px; }
+/* The wall's column, at least as tall as the window, its parts stacked: the filmstrip at its foot,
+   even under a short wall. Its foot keeps the room a docked inspector covers, so the filmstrip,
+   standing over that inspector, ends level with the last row. */
+.canvas { min-width: 0; display: flex; flex-direction: column; padding: 14px 16px var(--dock); }
+.canvas > * { flex: none; }
 .canvas:focus { outline: none; }
 
 /* Where you are, how many runs it holds, the buttons that act on them and the Image size slider. */
 .top {
   display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
-  min-height: 28px; margin: 0 0 22px;
+  min-height: 28px; margin: 0 0 12px;
   font-size: 12.5px; color: var(--ink-3);
 }
 .top > span:not(:empty) ~ span:not(:empty)::before { content: "\00b7"; margin-right: 8px; }
@@ -231,29 +238,120 @@ body {
 }
 .clear-gone:hover { background: var(--matte); }
 .here { color: var(--ink); font-weight: 600; }
-/* The Image size slider, at the end of the top line: the one size every frame is drawn at. */
-.frame-size { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+/* The Image size slider, at the end of the top line: the height of every row of the wall. */
+.wall-group { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.group { grid-template-columns: repeat(2, 1fr); margin: 0; }
+.group label { padding-inline: 8px; }
+.frame-size { display: inline-flex; align-items: center; gap: 8px; }
 .frame-size input { width: 120px; margin: 0; accent-color: var(--signal); }
 
 .empty { margin: 0; padding: 24px 0; color: var(--ink-3); }
 
-.strips { list-style: none; margin: 0; padding: 0; }
-
-.strip { padding: 0 0 30px; }
-.strip:not([hidden]) ~ .strip { padding-top: 24px; border-top: 1px solid var(--rule); }
-
-.head { margin-bottom: 16px; }
-.head > p { margin: 0; }
-
-/* The run's line: its state, folder and time parted by middots, then the retry offer. */
-.line {
-  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
-  min-height: 28px; margin-bottom: 6px;
-  font-size: 12.5px; color: var(--ink-2);
+/* The wall: one flex line that wraps. A run, its article and its list of frames lay out no box of
+   their own, so their spines' slots and frames are all items of this one line. Each frame grows in
+   proportion to its shape (app.js sets --ratio, width over height, on it), so every frame of a row
+   ends up the same height and the row fills the width; the filler after the last item takes the last
+   row's spare room, so that row keeps the slider's height. A row grows at most to 1.6 times that
+   height, every frame of it at once, so a row of few frames does not balloon. */
+.strips {
+  --gap: 6px;
+  --spine: 24px;
+  /* The room at the left of a run's first frame that its spine stands in. */
+  --lead: calc(var(--spine) + 4px);
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--gap);
 }
-.fact + .fact::before { content: "\00b7"; margin-right: 8px; color: var(--ink-3); }
-.fact time, .recency { font-variant-numeric: tabular-nums; }
+.strips { margin-bottom: 24px; }
+.strips.small-frames { --gap: 4px; }
+.strips.by-day { display: block; --lead: 0px; }
+.by-day::after, .by-day .spine, .day:not(:has(.strip:not([hidden]))) { display: none; }
+.day h2 { margin: 0; padding: 12px 0 6px; font-size: 15px; }
+.day-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--gap); }
+.by-day .strip[data-state="working"] .plate::after,
+.by-day .strip[data-state="failed"] .plate::after {
+  position: absolute; bottom: 4px; right: 4px; z-index: 1; padding: 1px 5px;
+  background: var(--raise); font-size: 11px; font-weight: 600; pointer-events: none;
+}
+.by-day .strip[data-state="working"] .plate::after { content: "Working"; color: var(--signal); }
+.by-day .strip[data-state="failed"] .plate::after { content: "Failed"; color: var(--fail); }
+/* Day mode has no spines, so a run's retry offer stands in its first frame's room while it lasts, a
+   slim upright button where the spine stands in Run mode. app.js places it, as tall as that frame. */
+.by-day .strip:has(> article > .day-offer:not([hidden])) { --lead: calc(var(--spine) + 4px); }
+.day-offer { position: absolute; z-index: 2; width: var(--spine); }
+.day-offer .offer, .day-offer .retry { width: 100%; height: 100%; }
+.day-offer .retry, .day-offer .retry:has(.left) {
+  min-height: 0;
+  padding: 8px 0;
+  justify-content: center;
+  gap: 6px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--signal) 22%, var(--matte));
+  font-size: 11px;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+}
+.day-offer .retry:hover { background: var(--ink); color: var(--canvas); }
+.day-offer .left { padding: 0; background: none; color: inherit; }
+.day-rows::after, .strips::after { content: ""; flex: 100000 1 0px; }
+.strip, .strip > article, .frames { display: contents; }
+/* The browser numbers an ol's items itself; a run's frames are a list with no numbers. */
+.frames { list-style: none; }
 
+/* A run that has no frames keeps a slot of its own for its spine: a square plate saying so, which
+   selects the run as a frame does. */
+.run-slot {
+  --ratio: 1;
+  flex: 0 0 calc(var(--frame-size) + var(--lead));
+  padding-left: var(--lead);
+}
+
+/* The spine: a slim button at the left of a run's first frame, as tall as that frame, its state's
+   mark, any retry offer with its time left, then when the run started and the start of its prompt,
+   read top to bottom. app.js places it; a click selects the run's first frame. It stands out while
+   its run holds the selection or the pointer is on one of the run's frames. */
+.spine {
+  position: absolute;
+  z-index: 2;
+  width: var(--spine);
+  padding: 8px 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 3px;
+  background: var(--matte);
+  color: var(--ink-2);
+  font: 600 11px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+  cursor: default;
+}
+.spine:hover, .strip.current .spine, .strip:has(.tile:hover) .spine { background: var(--ink); color: var(--canvas); }
+.spine .dot { flex: none; width: 7px; height: 7px; border-radius: 50%; }
+/* Working a ring, done a disc, failed a diamond, stopped a square: the shape says the state, not
+   the color alone. */
+.spine.working .dot { box-shadow: inset 0 0 0 2px var(--signal); }
+.spine.done .dot { background: var(--done); }
+.spine.failed .dot { background: var(--fail); border-radius: 1px; transform: rotate(45deg); }
+.spine.stopped .dot { background: var(--ink-3); border-radius: 1px; }
+.spine.offer { background: color-mix(in srgb, var(--signal) 22%, var(--matte)); color: var(--ink); }
+.spine-offer { flex: none; color: var(--signal); }
+.spine:hover .spine-offer, .strip.current .spine-offer, .strip:has(.tile:hover) .spine-offer { color: inherit; }
+.spine .when { flex: none; font-variant-numeric: tabular-nums; }
+.spine .left { padding: 0; background: none; color: inherit; font-weight: inherit; }
+.spine .words { min-width: 0; min-height: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+
+/* A run's state, as the inspector's Run heading says it: a dot and a word, the stopped state's dot a
+   square, so the word and the shape say it, not the color alone. */
 .state { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
 .state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .state.working { color: var(--signal); }
@@ -261,36 +359,18 @@ body {
 .state.failed { color: var(--fail); }
 .state.stopped { color: var(--ink-3); }
 .state.stopped::before { border-radius: 1px; }
-.folder { color: var(--ink); font-weight: 500; }
 
-/* The prompt, two lines and an ellipsis until a click opens the whole of it in place, its line breaks
-   kept; the loupe shows it whole too. The clamp is the stylesheet's alone, so a live run's prompt
-   holds its height through every update. */
-.prompt {
-  max-width: 700px;
-  font-size: 17px; line-height: 1.4; font-weight: 500;
-  overflow-wrap: anywhere;
-  text-wrap: pretty;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-}
-.prompt[aria-expanded="true"] { -webkit-line-clamp: unset; white-space: pre-line; }
-.prompt:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; border-radius: 2px; }
-
-.head > .problem { margin-top: 6px; font: 12px/1.4 var(--mono); color: var(--fail); }
-
-/* The run's one action while its retry offer is open: a pill with the time left on it. */
-.offer { display: inline-flex; align-items: center; gap: 8px; margin-left: 4px; }
+/* The run's retry offer while it is open: a pill with the time left on it. */
+.offer { display: inline-flex; align-items: center; gap: 8px; }
 .retry {
   display: inline-flex; align-items: center; gap: 8px;
+  min-height: 28px;
   padding: 4px 12px;
   border: 1px solid var(--rule-strong);
   border-radius: 999px;
   background: var(--raise);
   color: var(--ink);
-  font: inherit; font-weight: 600;
+  font: inherit; font-size: 12.5px; font-weight: 600;
   cursor: default;
 }
 .retry:has(.left) { padding-right: 6px; }
@@ -305,35 +385,8 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* The run's delete button, last on its line; a run at work has none. */
-.trash {
-  display: grid; place-items: center;
-  width: 28px; height: 28px; padding: 0;
-  border: 0; border-radius: 999px;
-  background: none; color: var(--ink-3);
-  cursor: default;
-}
-.trash:hover { background: var(--matte); color: var(--fail); }
-
-/* Edit prompt, on the line of a run that can be resent: it opens the editor in the prompt's place.
-   Copy prompt, beside it on every run with a prompt, wears the same pill. */
-.edit-prompt, .copy-prompt {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 4px 12px 4px 10px;
-  border: 1px solid var(--rule-strong);
-  border-radius: 999px;
-  background: var(--raise);
-  color: var(--ink);
-  font: inherit; font-weight: 600;
-  cursor: default;
-}
-.edit-prompt svg { width: 14px; height: 14px; }
-.copy-prompt { padding-left: 12px; }
-.edit-prompt:hover, .copy-prompt:hover { background: var(--matte); }
-
 /* The editor: the prompt to resend, a chip per provider, Cancel and Resend, and what a resend does. */
-.head:has(+ .editor) { margin-bottom: 0; }
-.editor { max-width: 700px; margin: 0 0 16px; }
+.editor { margin: 0; }
 .editor-prompt {
   display: block; box-sizing: border-box;
   width: 100%; min-height: 92px;
@@ -419,51 +472,51 @@ body {
 
 /* ── Frames ────────────────────────────────────────────────────── */
 
-/* Every frame is the size the Image size slider sets (app.js), whatever the run's providers; a
-   run's frames fill a line from the left in provider order and wrap onto the next when they do not
-   fit across. Small frames sit closer together. */
-.frames {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, var(--frame-size));
-  gap: 16px;
-  align-items: start;
+/* A frame's width: its shape times the row height, grown with the row (see .strips). A run's first
+   frame also holds the room its spine stands in. The keys that move the selection and the filmstrip
+   scroll a frame clear of whatever covers the window's foot. */
+.frame {
+  --ratio: 1;
+  min-width: 0;
+  flex: var(--ratio) 1 calc(var(--ratio) * var(--frame-size));
+  max-width: calc(var(--ratio) * var(--frame-size) * 1.6);
 }
-.small-frames .frames { gap: 10px; }
-.frame { min-width: 0; }
+.frame.lead {
+  padding-left: var(--lead);
+  flex-basis: calc(var(--ratio) * var(--frame-size) + var(--lead));
+  max-width: calc(var(--ratio) * var(--frame-size) * 1.6 + var(--lead));
+}
+.frame, .run-slot { scroll-margin: 12px 0 calc(var(--dock) + var(--film-height, 0px) + 12px); }
+.tile { position: relative; }
 
-/* Every frame is the same square, whatever shape its image is, on the matte. */
+/* The plate is the image's own shape, on the matte: one button whatever the frame shows, which
+   selects the frame. The selected frame wears a ring in the signal color; keyboard focus draws the
+   usual ring around that. */
 .plate {
   position: relative;
-  aspect-ratio: 1;
+  width: 100%;
+  aspect-ratio: var(--ratio);
   display: grid;
   place-items: center;
-  border-radius: 4px;
-  background: var(--matte);
-  overflow: hidden;
-}
-
-.view {
-  display: block;
-  width: 100%;
-  height: 100%;
   padding: 0;
   border: 0;
-  background: none;
-  cursor: zoom-in;
+  border-radius: 3px;
+  background: var(--matte);
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  overflow: hidden;
+  cursor: default;
 }
-.view:focus-visible { outline: none; }
-.plate:has(> .view:focus-visible) { outline: 2px solid var(--signal); outline-offset: 2px; }
-.view img {
+.selected .plate { box-shadow: 0 0 0 2px var(--signal); }
+.plate img, .preview img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
   opacity: 0;
 }
-.view img.shown { opacity: 1; }
+.plate img.shown, .preview img.shown { opacity: 1; }
 
 /* A frame at work: what it is doing, and its usual time or its retry, in the middle. */
 .pending { padding: 0 10px; text-align: center; }
@@ -483,31 +536,30 @@ body {
   background: var(--signal);
   clip-path: inset(0 calc(100% - var(--at) * 100%) 0 0);
 }
-.frame[data-state="retrying"] .bar {
+[data-state="retrying"] .bar {
   background: repeating-linear-gradient(90deg, var(--signal) 0 6px, transparent 6px 10px);
 }
 
-.frame[data-state="interrupted"] .plate {
+.frame[data-state="interrupted"] .plate, .preview[data-state="interrupted"] {
   background: repeating-linear-gradient(135deg, var(--hatch) 0 7px, transparent 7px 14px), var(--matte);
 }
 .stopped-label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--ink-3); }
 .stopped-label::before { content: ""; width: 8px; height: 8px; border-radius: 1px; background: currentColor; }
 
-/* A frame's delete button, on a run that is not working. */
-.strip[data-state="working"] .frame-delete { display: none; }
-
 /* A frame whose image was deleted from the gallery: the empty plate, saying so. */
 .deleted-label { font-size: 13px; font-weight: 600; color: var(--ink-3); }
 
-/* A failed frame: the status and any error code in red, the message as text, the whole file on
-   demand. */
-.frame[data-state="error"] .plate {
+/* A failed frame: the status and any error code in red, then the message as text, under the
+   caption. Its Retry and the whole error file are in the inspector. */
+.frame[data-state="error"] .plate, .preview[data-state="error"] {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  padding: 16px;
+  padding: 34px 14px 12px;
+  text-align: left;
 }
-.code { margin: 0 0 10px; font: 600 11px/1.2 var(--mono); letter-spacing: .02em; color: var(--fail); overflow-wrap: anywhere; }
+.failure { display: block; min-width: 0; }
+.code { display: block; margin: 0 0 10px; font: 600 11px/1.2 var(--mono); letter-spacing: .02em; color: var(--fail); overflow-wrap: anywhere; }
 .message {
   margin: 0;
   font-size: 13px;
@@ -519,94 +571,63 @@ body {
   overflow: hidden;
 }
 .message.quiet { color: var(--ink-3); }
-.full-error {
-  display: none;
+.small-frames .frame[data-state="error"] .plate { padding: 24px 8px 8px; justify-content: center; align-items: center; }
+.small-frames .code { margin: 0; text-align: center; }
+.small-frames .message { display: none; }
+
+/* A frame whose image is no longer on disk, or that the server cannot show, and a run's slot with no
+   frames: the plate says so, the caption giving the provider and the time. */
+.frame.missing .plate, .run-slot .plate { padding: 8px; }
+.frame.missing .caption .model { display: none; }
+.gone { margin: 0; font-size: 12px; color: var(--ink-3); text-align: center; }
+
+/* The provider and its seconds, then the model: at the top of a frame without an image, always
+   showing; in the veil of a frame with one. The caption takes no clicks, so a click or drag goes to
+   the image under it. */
+.caption {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
   margin: 0;
-  font: 11px/1.45 var(--mono);
-  color: var(--ink);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  -webkit-user-select: text; user-select: text;
-  cursor: text;
-}
-/* The foot of a failed frame: Retry, when the server offers it, then "Full error". */
-.error-foot {
+  padding: 7px 9px;
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
-  margin-top: auto;
-  padding-top: 10px;
-}
-.more {
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--ink-2);
-  text-decoration: underline;
-  text-decoration-color: var(--rule-strong);
-  text-underline-offset: 3px;
-  cursor: default;
-}
-/* Open, the square holds as a minimum and grows with the text. Small frames keep their squares
-   closed, as a frame opened at a larger size is once the slider makes it small. */
-.strips:not(.small-frames) .frame.expanded .plate { overflow: visible; }
-.strips:not(.small-frames) .frame.expanded .message { display: none; }
-.strips:not(.small-frames) .frame.expanded .full-error { display: block; }
-.small-frames .frame[data-state="error"] .plate { padding: 10px; justify-content: center; align-items: center; }
-.small-frames .code { margin: 0; text-align: center; }
-.small-frames .message, .small-frames .more, .small-frames .full-error { display: none; }
-.small-frames .error-foot { margin-top: 8px; padding-top: 0; }
-.small-frames .error-foot .retry { padding: 2px 10px; font-size: 12px; }
-
-/* A frame whose image is no longer on disk, or that the server cannot show: a short bar that says
-   so, its delete always showing, the caption under it giving the provider and the time. */
-.frame.missing .plate {
-  aspect-ratio: auto;
-  min-height: 36px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0 4px 0 12px;
-}
-.frame.missing .actions { position: static; opacity: 1; pointer-events: auto; }
-.frame.missing .caption .model { display: none; }
-.gone { margin: 0; font-size: 12px; color: var(--ink-3); }
-
-/* Under each frame: the provider and its seconds, then the model. */
-.caption {
-  margin-top: 8px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
   column-gap: 8px;
-  font-size: 13px;
+  font-size: 12px;
+  color: var(--ink-2);
+  pointer-events: none;
 }
-.provider { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.provider { min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A provider's own mark before its name, in the text's color: the page keeps color for state. */
 .provider-mark { width: 1em; height: 1em; margin-right: 5px; vertical-align: -.125em; }
-.secs { font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.secs { font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .frame[data-state="error"] .secs { color: var(--fail); font-weight: 600; }
-.caption .model { grid-column: 1 / -1; font-size: 12px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.small-frames .caption { font-size: 12px; }
+.caption .model { flex-basis: 100%; min-width: 0; font-size: 12px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.small-frames .caption { padding: 5px 7px; font-size: 11px; }
 .small-frames .caption .model { display: none; }
 
-/* A frame's buttons, on hover or keyboard focus, in the bottom-right corner of its image. */
-.actions {
+/* Over an image, while the pointer is on it: the caption on a dark scrim along the image's foot. The
+   selected image stays clear; the inspector gives the same facts. It takes no clicks either. */
+.veil {
   position: absolute;
-  right: 6px;
-  bottom: 6px;
-  display: flex;
-  gap: 2px;
-  padding: 2px;
-  border-radius: 8px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 32px 10px 8px;
+  border-radius: 0 0 3px 3px;
+  background: linear-gradient(transparent, rgb(0 0 0 / .66));
+  color: #fff;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 100ms ease;
 }
-.plate:hover .actions, .plate:focus-within .actions { opacity: 1; pointer-events: auto; }
+.tile:hover .veil { opacity: 1; }
+.veil .caption { position: static; padding: 0; color: inherit; }
+.veil .secs, .veil .caption .model { color: rgb(255 255 255 / .78); }
+/* An image that fails to load turns its frame into the missing tile: the caption stays, plainly. */
+.frame.missing .veil { opacity: 1; background: none; color: var(--ink-2); }
+.frame.missing .veil .secs { color: var(--ink-2); }
 
 .act {
   display: inline-flex;
@@ -627,11 +648,12 @@ body {
 .act:disabled { opacity: .5; }
 .act svg { width: 14px; height: 14px; }
 
-/* How many runs landed above while you were scrolled down; a click goes up to them. */
+/* How many runs landed above while you were scrolled down; a click goes up to them. It is centred
+   on the wall. */
 .fresh {
   position: fixed;
   top: 10px;
-  left: calc(200px + (100vw - 200px) / 2);
+  left: calc(200px + (100vw - 200px - var(--inspector)) / 2);
   transform: translateX(-50%);
   z-index: 20;
   height: 26px;
@@ -641,6 +663,206 @@ body {
   font: 600 12px/1 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
   cursor: default;
+}
+
+/* ── Filmstrip ─────────────────────────────────────────────────── */
+
+/* Every run in view, newest first, along the foot of the wall and standing there as the wall scrolls:
+   a button per run holding a small thumbnail per frame over the run's state and when it started. The
+   current run's button is outlined in the text's color; the focus draws the usual ring, which the
+   list's padding keeps inside the strip. It stands over a docked inspector in a narrower window. */
+.film {
+  --thumb: 40px;
+  position: sticky;
+  bottom: var(--dock);
+  z-index: 5;
+  margin: auto -16px 0;
+  padding: 6px 12px calc(8px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--rule);
+  background: var(--canvas);
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+}
+.film-list { list-style: none; margin: 0; padding: 4px; display: flex; gap: 6px; width: max-content; }
+.film-pick {
+  display: flex; flex-direction: column; gap: 5px;
+  padding: 5px;
+  border: 2px solid transparent; border-radius: 9px;
+  background: none; color: var(--ink-3);
+  font: inherit; font-size: 11.5px; line-height: 16px; text-align: left;
+  cursor: default;
+  touch-action: manipulation;
+}
+.film-pick:hover { background: color-mix(in srgb, var(--matte) 55%, transparent); color: var(--ink-2); }
+.film-pick[aria-current="true"] { border-color: var(--ink); background: var(--raise); color: var(--ink); }
+.film-thumbs { display: flex; gap: 3px; }
+.thumb {
+  width: var(--thumb);
+  height: var(--thumb);
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  background: var(--matte);
+  color: var(--ink-3);
+  overflow: hidden;
+}
+.thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* A frame without an image: a dot while it works (a ring while it retries), a cross when it failed,
+   hatching when it stopped, a dash when its image is gone or cannot be shown, the matte alone when
+   it was deleted. The run's state word under them says the same in words. */
+.thumb[data-state="waiting"]::after,
+.thumb[data-state="querying"]::after,
+.thumb[data-state="retrying"]::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--signal); }
+.thumb[data-state="retrying"]::after { background: none; box-shadow: inset 0 0 0 2px var(--signal); }
+.thumb[data-state="error"] { color: var(--fail); }
+.thumb svg { width: 40%; height: 40%; max-width: 18px; max-height: 18px; }
+.thumb[data-state="interrupted"] { background: repeating-linear-gradient(135deg, var(--hatch) 0 5px, transparent 5px 10px), var(--matte); }
+.thumb.missing::after { content: ""; width: 30%; height: 2px; border-radius: 1px; background: currentColor; }
+.film-line { display: flex; align-items: center; gap: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.film-state { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
+.film-state:empty { display: none; }
+.film-state::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.film-state.working { color: var(--signal); }
+.film-state.done { color: var(--done); }
+.film-state.failed { color: var(--fail); }
+.film-state.stopped { color: var(--ink-3); }
+.film-state.stopped::before { border-radius: 1px; }
+
+/* ── Inspector ─────────────────────────────────────────────────── */
+
+/* The selected frame, on the right and as tall as the window, scrolling on its own: its preview, its
+   actions, any error in full, the prompt and its editor, the frame's facts and the run's actions. */
+.inspector {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: 0 16px 20px;
+  border-left: 1px solid var(--rule);
+  background: var(--canvas);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.pane-title {
+  position: sticky; top: 0; z-index: 2;
+  display: flex; align-items: center;
+  min-height: 48px; margin: 0 -16px 12px; padding: 0 16px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--canvas);
+  font-size: 12px; font-weight: 600; color: var(--ink-3);
+}
+.inspector-empty { margin: 12px 0; font-size: 13px; color: var(--ink-3); }
+
+/* The selected frame large, at its shape: the image fitted, or what its plate shows. */
+.preview {
+  --ratio: 1;
+  position: relative;
+  flex: none;
+  width: 100%;
+  aspect-ratio: var(--ratio);
+  max-height: 46vh;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: var(--matte);
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  overflow: hidden;
+  cursor: zoom-in;
+}
+div.preview { cursor: default; }
+
+/* The inspector's buttons: an icon, a label and, when a key does the same, the key. */
+.tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.tool {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 28px; padding: 4px 10px;
+  border: 1px solid var(--rule-strong); border-radius: 6px;
+  background: var(--raise); color: var(--ink);
+  font: inherit; font-size: 12.5px; font-weight: 600;
+  text-decoration: none;
+  cursor: default;
+}
+.tool:hover { background: var(--matte); }
+.tool:disabled { opacity: .5; }
+.tool svg { width: 14px; height: 14px; }
+.tool kbd { font: inherit; font-weight: 500; color: var(--ink-3); }
+.tool.danger { color: var(--fail); }
+.tool[aria-expanded="true"] { background: var(--matte); }
+/* The selected frame's tools under the preview share the inspector's width in two equal columns, each
+   button filling its cell with its contents centred; a last one alone in its row takes the whole row. */
+.inspector-top > .tools[role="group"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.inspector-top > .tools[role="group"] > .tool { justify-content: center; min-width: 0; text-align: center; }
+.inspector-top > .tools[role="group"] > .tool:last-child:nth-child(odd) { grid-column: 1 / -1; }
+
+.inspector-section { margin-top: 18px; }
+.section-title {
+  display: flex; align-items: center; gap: 8px;
+  margin: 0 0 6px;
+  font-size: 12px; font-weight: 600; color: var(--ink-3);
+}
+.section-title .recency { font-weight: 400; font-variant-numeric: tabular-nums; }
+/* The prompt in full, its line breaks kept, selectable to copy by hand. */
+.inspector-prompt {
+  max-height: 40vh; overflow-y: auto;
+  margin: 0;
+  font-size: 14px; line-height: 1.45; font-weight: 500;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-user-select: text; user-select: text;
+  cursor: text;
+}
+.inspector-prompt.quiet { font-weight: 400; color: var(--ink-3); }
+/* What went wrong reading the run, as the server said it. */
+.problem {
+  margin: 6px 0 0;
+  font: 12px/1.4 var(--mono); color: var(--fail);
+  overflow-wrap: anywhere;
+  -webkit-user-select: text; user-select: text;
+}
+.inspector-editor:not(:empty) { margin-top: 10px; }
+.inspector-editor:focus { outline: none; }
+
+/* A failed frame's whole error file, as written, selectable to copy. */
+.error-detail { margin-top: 12px; }
+.error-detail .code { margin-bottom: 6px; }
+.full-error {
+  max-height: 220px; overflow: auto;
+  margin: 0; padding: 8px 10px;
+  border-radius: 4px;
+  background: var(--matte);
+  font: 11px/1.45 var(--mono);
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-user-select: text; user-select: text;
+  cursor: text;
+}
+
+/* The frame's facts as label and value, the values cut to the line, a long one whole in its tooltip. */
+.facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 14px;
+  margin: 0;
+  font-size: 12.5px;
+}
+.facts dt { color: var(--ink-3); }
+.facts dd { min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.facts .provider { display: inline; }
+
+/* The keys the wall answers to, at the inspector's foot. */
+.hints { margin: auto 0 0; padding-top: 18px; font-size: 11.5px; line-height: 1.7; color: var(--ink-3); text-wrap: pretty; }
+.hints kbd {
+  padding: 0 4px;
+  border: 1px solid var(--rule-strong); border-radius: 3px;
+  font: 500 11px/1.4 var(--mono);
+  color: var(--ink-2);
 }
 
 /* ── Loupe ─────────────────────────────────────────────────────── */
@@ -765,11 +987,18 @@ body {
   cursor: text;
 }
 .toast-close { flex: none; }
+/* On the page, out of the loupe and the delete dialog, the toasts stand over the wall, clear of the
+   inspector beside it and of what covers the window's foot. */
+body > .toasts {
+  right: calc(var(--inspector) + 16px + env(safe-area-inset-right));
+  bottom: calc(var(--dock) + var(--film-height, 0px) + 16px + env(safe-area-inset-bottom));
+}
 
 /* ── Motion: the image developing, the loupe, the wait rule, the toasts ── */
 
 @media (prefers-reduced-motion: no-preference) {
-  .view img { transition: opacity 140ms linear; }
+  .plate img, .preview img { transition: opacity 140ms linear; }
+  .veil { transition: opacity 100ms ease; }
   .bar { animation: wait var(--usual) linear var(--delay) both; }
   @keyframes wait {
     from { clip-path: inset(0 100% 0 0); }
@@ -780,11 +1009,30 @@ body {
   .toast { transition: opacity 160ms var(--ease-power2), transform 160ms var(--ease-power2); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .actions { transition: none; }
+  .veil { transition: none; }
   .loupe-frame { transform: none; }
 }
 
-/* ── Narrow windows: the rail becomes rows of project and provider chips over the runs ── */
+/* ── Narrower windows: the inspector docked along the foot of the window, then the rail as rows of
+   project and provider chips over the wall ── */
+
+@media (max-width: 900px) {
+  :root { --inspector: 0px; --dock: 40vh; }
+  body { grid-template-columns: 200px minmax(0, 1fr); }
+  .inspector {
+    position: fixed;
+    top: auto; left: 200px; right: 0; bottom: 0;
+    z-index: 30;
+    height: var(--dock);
+    padding-bottom: calc(14px + env(safe-area-inset-bottom));
+    border-left: 0;
+    border-top: 1px solid var(--rule-strong);
+    box-shadow: 0 -10px 28px -14px rgb(0 0 0 / .35);
+  }
+  .pane-title { min-height: 36px; margin-bottom: 10px; }
+  .preview { max-height: 20vh; }
+  .hints { display: none; }
+}
 
 @media (max-width: 720px) {
   body { display: block; }
@@ -812,7 +1060,9 @@ body {
   .provider-toggles { flex-direction: row; gap: 6px; overflow-x: auto; padding: 4px; margin: -4px; }
   .provider-toggles > li { flex: none; }
   .provider-toggle { width: auto; grid-template-columns: auto auto auto; gap: 6px; padding: 3px 10px; background: var(--matte); }
-  .canvas { padding: 16px 16px 48px; }
+  .canvas { padding: 12px 10px var(--dock); }
+  .film { display: none; }
+  .inspector { left: 0; }
   .fresh { left: 50%; }
   .loupe { padding: 44px 12px 12px; }
 }

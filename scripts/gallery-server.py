@@ -8,16 +8,18 @@
     gallery-server.py clients --root DIR                 print how many pages are connected
 
 Each run is a directory DIR/runs/<run-id> written by display.sh in the tmux pane's layout:
-meta.json, the status log, errors/<provider>.txt, active/<name>.<pid> tokens, .done and the
-retry-offer / .retry pair.
+meta.json, the status log, errors/<provider>.txt, costs/<provider>.json, active/<name>.<pid> tokens,
+.done and the retry-offer / .retry pair.
 """
 
 import argparse
 import contextlib
+import decimal
 import fcntl
 import hmac
 import http.server
 import json
+import math
 import os
 import re
 import secrets
@@ -276,6 +278,13 @@ def hold_run(run_dir, pid):
     write_private(active / ("run-all.%d" % pid), started + "\n")
 
 
+def is_regular_file(path):
+    """True when path names a regular file, a symlink not followed. Anything else in a run is never
+    opened: reading a directory raises, and reading a FIFO would block the scan for good. Raises
+    FileNotFoundError when nothing is there."""
+    return stat.S_ISREG(os.lstat(str(path)).st_mode)
+
+
 def run_is_held(run_dir):
     """True while any process holding a token on the run is still alive. A token is named
     <name>.<pid> and holds its process's start time; a dot name is one still being written."""
@@ -288,10 +297,9 @@ def run_is_held(run_dir):
         pid = token.rsplit(".", 1)[-1]
         if token.startswith(".") or not pid.isdigit():
             continue
-        # Only a regular file is a token. Anything else under the name is skipped before it is
-        # opened: reading a directory raises, and reading a FIFO would block the scan for good.
+        # Only a regular file is a token. Anything else under the name is skipped before it is opened.
         try:
-            if not stat.S_ISREG(os.lstat(str(active / token)).st_mode):
+            if not is_regular_file(active / token):
                 continue
             started = " ".join(read_text(active / token).split())
         except FileNotFoundError:
@@ -470,6 +478,260 @@ def retry_refusal(run_id, meta, providers, unreadable, held, name):
     return None
 
 
+# ── Cost ──────────────────────────────────────────────────────────────
+
+# The price table the estimates read: for each provider and model, USD per million tokens of each
+# kind, the page the rates were read from and the day they were read.
+PRICES_FILE = SCRIPT.parent / "image-prices.json"
+# Longer than any record a provider script writes: a model, an image path and a usage object.
+COST_RECORD_LIMIT = 64 * 1024
+# xAI reports its charge in ticks, 10,000,000,000 to the dollar.
+XAI_TICKS_PER_USD = 10 ** 10
+
+
+def read_prices(path):
+    """The price table, its rates read as Decimals so an estimate adds them exactly."""
+    with open(str(path), encoding="utf-8") as f:
+        return json.load(f, parse_float=decimal.Decimal)
+
+
+PRICES = read_prices(PRICES_FILE)
+
+
+def parse_cost_record(text):
+    """A cost record as display_pane_cost writes it: the model the provider script asked for, the
+    absolute path of the image it saved and the response's usage object as given, null when it gave
+    none. Raises ValueError saying why the text is not one."""
+    try:
+        record = json.loads(text, parse_float=decimal.Decimal)
+        if not isinstance(record, dict):
+            raise ValueError("it holds %s, not an object" % json.dumps(record, default=str)[:80])
+    except RecursionError:
+        # Some Python versions read JSON by recursing, and raise this for nesting past the recursion
+        # limit: 3.11 for 1,000 deep.
+        raise ValueError("it nests deeper than Python reads") from None
+    except decimal.DecimalException:
+        # Decimal refuses a number whose exponent is past its limit, such as 1e9999999999999999999.
+        raise ValueError("it holds a number too large or small to read") from None
+    for key in ("model", "image"):
+        if not isinstance(record.get(key), str):
+            raise ValueError("its %s is %s, not a string" % (key, json.dumps(record.get(key), default=str)[:80]))
+    if "usage" not in record:
+        raise ValueError("it has no usage")
+    return record
+
+
+# The largest count, of tokens or of xAI's ticks, the gallery reads. A larger one is no count a
+# response means, and the bound keeps an estimate's Decimal arithmetic exact.
+MAX_COUNT = 2 ** 53 - 1
+
+
+def shown(value):
+    """A usage value as a log line names it: a list or an object by its kind alone, anything else as it
+    reads in the record, cut to 80 characters."""
+    if isinstance(value, list):
+        return "a list"
+    if isinstance(value, dict):
+        return "an object"
+    if isinstance(value, decimal.Decimal):
+        return str(value)[:80]
+    return json.dumps(value)[:80]
+
+
+def wrong_kind(name, value, wanted):
+    """The ValueError for a usage value that is there but is not the kind the gallery reads: the usage
+    itself when name is None, else the value of that name in it."""
+    subject = "usage" if name is None else "usage's " + name
+    return ValueError("its %s is %s, not %s" % (subject, shown(value), wanted))
+
+
+def whole_count(value, name):
+    """A count as a response gives it, from 0 to MAX_COUNT, or None when the response leaves it out
+    (absent or null). Raises ValueError naming the count for any other value."""
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= MAX_COUNT:
+        raise wrong_kind(name, value, "a whole count")
+    return value
+
+
+def usage_object(value, name):
+    """A usage object, or one inside it, as a response gives it, or None when the response leaves it
+    out. Raises ValueError for anything else."""
+    if value is not None and not isinstance(value, dict):
+        raise wrong_kind(name, value, "an object")
+    return value
+
+
+def no_cost(reason):
+    """A frame whose response came back but whose cost cannot be told, and why."""
+    return {"basis": "none", "usd": None, "reason": reason}
+
+
+def openai_tokens(usage):
+    """(kind, count) for each count an OpenAI Images API usage object gives, kinds named as the price
+    table names them, or the reason it cannot give them. Output tokens it does not break down are
+    image tokens: the pricing page prices no other output for these models. Raises ValueError for a
+    value of the wrong kind."""
+    if usage_object(usage, None) is None:
+        return "the response reported no usage"
+    inputs = usage_object(usage.get("input_tokens_details"), "input_tokens_details")
+    if inputs is None:
+        return "the response's usage has no input_tokens_details"
+    tokens = [("input_text", whole_count(inputs.get("text_tokens"), "input_tokens_details.text_tokens")),
+              ("input_image", whole_count(inputs.get("image_tokens"), "input_tokens_details.image_tokens"))]
+    outputs = usage_object(usage.get("output_tokens_details"), "output_tokens_details")
+    if outputs is not None:
+        tokens += [("output_text", whole_count(outputs.get("text_tokens"), "output_tokens_details.text_tokens")),
+                   ("output_image", whole_count(outputs.get("image_tokens"), "output_tokens_details.image_tokens"))]
+    else:
+        tokens.append(("output_image", whole_count(usage.get("output_tokens"), "output_tokens")))
+    for kind, n in tokens:
+        if n is None:
+            return "the response's usage gives no count of its %s tokens" % kind
+    return tokens
+
+
+def gemini_count(usage, key, name):
+    """A count a Gemini usageMetadata, or one of its details, gives under key: 0 when it leaves the key
+    out, as the API does for a count of zero, and None when it gives null (whole_count)."""
+    return whole_count(usage[key], name) if key in usage else 0
+
+
+def gemini_tokens(usage):
+    """(kind, count) for each count a Gemini usageMetadata gives, kinds named as the price table names
+    them, or the reason it cannot give them. The API leaves out a count of zero. Thoughts are priced
+    as text output. The tool-use prompt, which search grounding fills, is not charged as input. Raises
+    ValueError for a value of the wrong kind."""
+    if usage_object(usage, None) is None:
+        return "the response reported no usageMetadata"
+    tokens = [("input", gemini_count(usage, "promptTokenCount", "promptTokenCount")),
+              ("output_text", gemini_count(usage, "thoughtsTokenCount", "thoughtsTokenCount"))]
+    details = usage.get("candidatesTokensDetails")
+    if details is None:
+        candidates = gemini_count(usage, "candidatesTokenCount", "candidatesTokenCount")
+        if candidates is None:
+            return "the response's usageMetadata gives no count of its candidate tokens"
+        if candidates != 0:
+            return "the response's usageMetadata does not split its %s candidate tokens by modality" % candidates
+    else:
+        if not isinstance(details, list):
+            raise wrong_kind("candidatesTokensDetails", details, "a list")
+        for i, detail in enumerate(details):
+            name = "candidatesTokensDetails[%d]" % i
+            if not isinstance(detail, dict):
+                raise wrong_kind(name, detail, "an object")
+            modality = detail.get("modality")
+            if not isinstance(modality, str):
+                raise wrong_kind(name + ".modality", modality, "a string")
+            kind = {"TEXT": "output_text", "IMAGE": "output_image"}.get(modality)
+            if kind is None:
+                return "the response's usageMetadata counts %s candidate tokens, which have no price here" % modality
+            tokens.append((kind, gemini_count(detail, "tokenCount", name + ".tokenCount")))
+    for kind, n in tokens:
+        if n is None:
+            return "the response's usageMetadata gives no count of its %s tokens" % kind
+    return tokens
+
+
+def estimate(provider, model, tokens, prices):
+    """The cost of tokens (openai_tokens, gemini_tokens) at the table's rates for the model, rounded to
+    the millionth of a dollar with a half rounding up, or no_cost saying why there is none."""
+    if isinstance(tokens, str):
+        return no_cost(tokens)
+    entry = prices.get(provider, {}).get(model)
+    if entry is None:
+        return no_cost("no price for %s model %s in scripts/image-prices.json" % (provider, model))
+    rates = entry["usd_per_million_tokens"]
+    millionths = decimal.Decimal(0)
+    for kind, n in tokens:
+        if n == 0:
+            continue
+        if kind not in rates:
+            return no_cost("scripts/image-prices.json has no %s price for %s's %s tokens" % (provider, model, kind))
+        millionths += n * rates[kind]
+    return charge("estimated", millionths.quantize(decimal.Decimal(1), rounding=decimal.ROUND_HALF_UP) / 10 ** 6)
+
+
+def charge(basis, usd):
+    """A frame's cost of usd dollars, a Decimal, on this basis, or no_cost when usd is not a finite
+    amount of zero or more: the snapshot is JSON, which has no Infinity, and no charge is negative.
+    The sign is read from the Decimal, since a float rounds an amount just below zero to -0.0."""
+    if usd < 0:
+        return no_cost("the response reported a negative cost, %s dollars" % usd)
+    # abs drops the sign of a negative zero, a charge of zero that would read as -$0.00. It takes the
+    # float: Decimal's abs rounds to its context, and a number past its exponent limit raises Overflow.
+    dollars = abs(float(usd))
+    if not math.isfinite(dollars):
+        return no_cost("the response reported a cost too large to be a number of dollars")
+    return {"basis": basis, "usd": dollars}
+
+
+def openai_cost(record, prices):
+    return estimate("openai", record["model"], openai_tokens(record["usage"]), prices)
+
+
+def gemini_cost(record, prices):
+    return estimate("gemini", record["model"], gemini_tokens(record["usage"]), prices)
+
+
+def xai_cost(record, prices):
+    """xAI's own charge for the request, which its usage gives in ticks."""
+    usage = usage_object(record["usage"], None)
+    ticks = whole_count(usage.get("cost_in_usd_ticks"), "cost_in_usd_ticks") if usage is not None else None
+    if ticks is None:
+        return no_cost("the response reported no cost")
+    return charge("reported", decimal.Decimal(ticks) / XAI_TICKS_PER_USD)
+
+
+def openrouter_cost(record, prices):
+    """OpenRouter's own charge for the request, which its usage gives in dollars."""
+    usage = usage_object(record["usage"], None)
+    usd = usage.get("cost") if usage is not None else None
+    if usd is None:
+        return no_cost("the response reported no cost")
+    if isinstance(usd, bool) or not isinstance(usd, (int, decimal.Decimal)):
+        raise wrong_kind("cost", usd, "a number of dollars")
+    return charge("reported", decimal.Decimal(usd))
+
+
+# How each provider's usage becomes a frame's cost: the charge the provider reports, or an estimate
+# from the token counts it reports and the price table.
+FRAME_COSTS = {"openai": openai_cost, "gemini": gemini_cost, "xai": xai_cost, "openrouter": openrouter_cost}
+
+
+def frame_cost(provider, record, prices):
+    """A frame's cost from its cost record (parse_cost_record): {"basis": "reported" or "estimated",
+    "usd": dollars}, or no_cost saying why there is none. Raises ValueError when the record's usage
+    holds a value of the wrong kind."""
+    cost = FRAME_COSTS.get(provider)
+    if cost is None:
+        return no_cost("the gallery reads no cost from %s's responses" % provider)
+    return cost(record, prices)
+
+
+def card_cost(run_dir, name, image):
+    """The cost of the image a provider's card shows (frame_cost), or None when the card shows no image
+    or no cost record names that image: the provider wrote none for it, or a later record took its
+    place. A record that cannot be read or priced leaves None as well, with a line on stderr."""
+    if image is None or not PROVIDER.match(name):
+        return None
+    path = run_dir / "costs" / ("%s.json" % name)
+    try:
+        if not is_regular_file(path):
+            raise ValueError("it is not a regular file")
+        record = parse_cost_record(read_text(path, COST_RECORD_LIMIT))
+        if record["image"] != image["path"]:
+            return None
+        return frame_cost(name, record, PRICES)
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError) as e:
+        print("image gallery: run %s's cost record for %s does not parse (%s); its frame shows no cost" % (run_dir.name, name, e),
+              file=sys.stderr, flush=True)
+        return None
+
+
 def read_run(run_dir, held):
     """The page's view of one run, held saying whether a process holds it. Raises RunRejected or OSError
     when the directory is not one."""
@@ -515,8 +777,9 @@ def read_run(run_dir, held):
             state = "interrupted"
         error = None
         if state == "error":
+            error_path = run_dir / "errors" / ("%s.txt" % p["name"])
             try:
-                error = read_text(run_dir / "errors" / ("%s.txt" % p["name"]), ERROR_TEXT_LIMIT)
+                error = read_text(error_path, ERROR_TEXT_LIMIT) if is_regular_file(error_path) else ""
             except FileNotFoundError:
                 error = ""
         image = None
@@ -527,6 +790,7 @@ def read_run(run_dir, held):
             "name": p["name"], "state": state, "model": p["model"], "ms": p["ms"],
             "attempt": p["attempt"], "round": p["round"], "error": error, "image": image,
             "retryable": retry_refusal(run_dir.name, meta, providers, unreadable, held, p["name"]) is None,
+            "cost": card_cost(run_dir, p["name"], image),
         })
     return {
         "id": run_dir.name,
@@ -861,7 +1125,9 @@ class Gallery:
         mark_gone(runs)
         for run in runs:
             run["gone"] = self.run_gone(run)
-        snapshot = json.dumps({"instance": self.instance, "version": self.version, "runs": runs})
+        # A value JSON cannot carry, such as an Infinity, raises here rather than reach the page, whose
+        # JSON.parse would refuse every snapshot.
+        snapshot = json.dumps({"instance": self.instance, "version": self.version, "runs": runs}, allow_nan=False)
         if snapshot != self.snapshot:
             with self.changed:
                 self.snapshot = snapshot

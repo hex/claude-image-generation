@@ -625,6 +625,26 @@ display_pane_error() {
   printf '%s' "$message" > "$DISPLAY_PANE_DIR/errors/${provider}.txt"
 }
 
+# Records what a provider's response said about the cost of the image it saved, for the gallery to
+# price: the model asked for, the image's absolute path and the response's usage object as given
+# (JSON; null when the response had none). Each completion replaces the provider's last record, so a
+# later round never shows an earlier one's cost. The record is written under a dot name and renamed
+# into place, so the gallery never reads one half written.
+# Usage: display_pane_cost <provider> <model> <path> <usage json>
+display_pane_cost() {
+  if [[ -z "${DISPLAY_PANE_DIR:-}" || ! -d "${DISPLAY_PANE_DIR:-}" ]]; then
+    echo "display_pane_cost: DISPLAY_PANE_DIR is not set or not a directory" >&2
+    return 1
+  fi
+  local provider="$1" model="$2" path="$3" usage="$4" record
+  __absolute_path path "$path" || return 1
+  record=$(jq -cn --arg model "$model" --arg image "$path" --argjson usage "$usage" \
+    '{model: $model, image: $image, usage: $usage}') || return 1
+  mkdir -p "$DISPLAY_PANE_DIR/costs" || return 1
+  printf '%s\n' "$record" > "$DISPLAY_PANE_DIR/costs/.${provider}.json" || return 1
+  mv -f "$DISPLAY_PANE_DIR/costs/.${provider}.json" "$DISPLAY_PANE_DIR/costs/${provider}.json"
+}
+
 # Returns current epoch in milliseconds. macOS `date` lacks %N so we route
 # through perl, which ships on every macOS and Linux distro by default.
 __pane_now_ms() {
@@ -740,7 +760,10 @@ display_pane_fail() {
 # Convenience for provider scripts. Reads PROVIDER_NAME and MODEL from the
 # caller's scope. provider_die emits the error event then exits with code 1.
 # provider_finish emits the complete event and falls back to direct terminal
-# display when running outside a streaming pane.
+# display when running outside a streaming pane. Given the response's usage
+# object as JSON, it records that first (display_pane_cost), so the cost is in
+# place when the complete event names the image.
+# Usage: provider_finish <output> [usage json]
 provider_die() {
   local msg="$*" retries=0
   declare -F retry_attempts >/dev/null && retries=$(retry_attempts)
@@ -754,6 +777,12 @@ provider_die() {
 
 provider_finish() {
   local output="$1"
+  if [[ -n "${DISPLAY_PANE_DIR:-}" && $# -ge 2 ]]; then
+    # The image is saved and paid for, so a cost that cannot be recorded costs the frame only its
+    # cost: the gallery shows none for it.
+    display_pane_cost "${PROVIDER_NAME:-unknown}" "${MODEL:-}" "$output" "$2" \
+      || echo "Could not record this image's cost for the gallery" >&2
+  fi
   # A run that retried and then succeeded must not leave its count file behind for the next
   # curl_with_retry call under this PID to find and misreport.
   declare -F retry_attempts >/dev/null && retry_attempts >/dev/null

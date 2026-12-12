@@ -248,6 +248,6 @@ if [[ -n "$TEXT_RESPONSE" && "$TEXT_RESPONSE" != "null" ]]; then
   echo "Description: ${TEXT_RESPONSE}" >&2
 fi
 
-provider_finish "$OUTPUT"
+provider_finish "$OUTPUT" "$(echo "$BODY" | jq -c '.usageMetadata // null')"
 
 echo "$OUTPUT"

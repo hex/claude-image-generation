@@ -267,6 +267,6 @@ save_image "$OUTPUT" <<< "$IMAGE_DATA"
 echo "Image saved to: ${OUTPUT}" >&2
 echo "Model: ${MODEL}" >&2
 
-provider_finish "$OUTPUT"
+provider_finish "$OUTPUT" "$(echo "$BODY" | jq -c '.usage // null')"
 
 echo "$OUTPUT"
