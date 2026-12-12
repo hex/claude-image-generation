@@ -627,7 +627,7 @@ function retryOffer(run) {
   const left = run.retry_seconds && run.retry_ends_ms
     ? el('span', { class: 'left', 'data-ends': String(run.retry_ends_ms), text: timeLeft(run.retry_ends_ms) })
     : null;
-  const button = el('button', { type: 'button', class: 'retry', 'data-key': 'retry', 'aria-label': 'Retry failed: ' + run.retry.map(providerName).join(', ') },
+  const button = el('button', { type: 'button', class: 'retry', 'data-key': 'retry', 'aria-label': 'Retry failed: ' + run.retry.map(providerName).join(', ') + ' \u00b7 ' + runLabel(run) },
     el('span', { text: 'Retry failed' }), left);
   button.addEventListener('click', () => post('retry/' + encodeURIComponent(run.id), button, { key: 'run:' + run.id, about: runLabel(run) }));
   return el('span', { class: 'offer' }, button);
@@ -872,25 +872,28 @@ function leadOf(entry) {
 }
 
 // Gives each run in view its lead, the frame (or the slot of a run that shows none) that holds its
-// spine, then stands each spine in its lead's room, as tall as the lead. All the classes first, then
-// all the reads, then all the writes: one layout.
+// spine, then stands each spine in its lead's room, as tall as the lead. In Day mode only a run whose
+// retry offer shows has a room, and the offer stands in it: inside the lead, the row cannot wrap
+// between them. All the classes first, then all the reads, then all the writes: one layout.
 function layWall() {
   const leads = [];
   for (const entry of strips.values()) {
     if (entry.node.hidden) continue;
     const lead = leadOf(entry);
     entry.slot.hidden = lead !== null;
-    for (const node of entry.frameList.children) node.classList.toggle('lead', grouping === 'run' && node === lead);
-    if (grouping === 'run') leads.push([entry, lead || entry.slot]);
+    const roomy = grouping === 'run' || !entry.dayOffer.hidden;
+    for (const node of entry.frameList.children) node.classList.toggle('lead', roomy && node === lead);
+    if (roomy) leads.push([entry, lead || entry.slot]);
   }
   if (!leads.length) return;
   const list = stripList.getBoundingClientRect();
   const boxes = leads.map(([entry, lead]) => [entry, lead.getBoundingClientRect()]);
   for (const [entry, box] of boxes) {
     entry.spineAt = { left: box.left - list.left, top: box.top - list.top, height: box.height };
-    entry.spine.style.left = entry.spineAt.left + 'px';
-    entry.spine.style.top = entry.spineAt.top + 'px';
-    entry.spine.style.height = entry.spineAt.height + 'px';
+    const stand = grouping === 'run' ? entry.spine : entry.dayOffer;
+    stand.style.left = entry.spineAt.left + 'px';
+    stand.style.top = entry.spineAt.top + 'px';
+    stand.style.height = entry.spineAt.height + 'px';
   }
 }
 
@@ -912,8 +915,8 @@ function drawSpine(entry, run, state) {
 }
 
 // The run's retry offer in Day mode, where no spine shows: the inspector's Retry failed button with
-// its time left, before the run's first frame, so the offer is seen and pressed without selecting the
-// run. arrangeRuns shows it in Day mode alone. A button that had the focus hands it to its successor,
+// its time left, in the room of the run's first frame where the spine stands in Run mode (layWall), so
+// the offer is seen and pressed without selecting the run. arrangeRuns shows it in Day mode alone. A button that had the focus hands it to its successor,
 // or, once the offer has closed, to the selected frame.
 function drawDayOffer(entry, run) {
   const next = el('div', { class: 'day-offer' }, run.retry && run.retry.length ? retryOffer(run) : null);

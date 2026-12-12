@@ -280,8 +280,26 @@ body {
 }
 .by-day .strip[data-state="working"] .plate::after { content: "Working"; color: var(--signal); }
 .by-day .strip[data-state="failed"] .plate::after { content: "Failed"; color: var(--fail); }
-/* Day mode has no spines, so a run's retry offer stands before its first frame while it lasts. */
-.day-offer { flex: none; }
+/* Day mode has no spines, so a run's retry offer stands in its first frame's room while it lasts, a
+   slim upright button where the spine stands in Run mode. app.js places it, as tall as that frame. */
+.by-day .strip:has(> article > .day-offer:not([hidden])) { --lead: calc(var(--spine) + 4px); }
+.day-offer { position: absolute; z-index: 2; width: var(--spine); }
+.day-offer .offer, .day-offer .retry { width: 100%; height: 100%; }
+.day-offer .retry, .day-offer .retry:has(.left) {
+  min-height: 0;
+  padding: 8px 0;
+  justify-content: center;
+  gap: 6px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--signal) 22%, var(--matte));
+  font-size: 11px;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+}
+.day-offer .retry:hover { background: var(--ink); color: var(--canvas); }
+.day-offer .left { padding: 0; background: none; color: inherit; }
 .day-rows::after, .strips::after { content: ""; flex: 100000 1 0px; }
 .strip, .strip > article, .frames { display: contents; }
 /* The browser numbers an ol's items itself; a run's frames are a list with no numbers. */
