@@ -10,6 +10,10 @@ setup() {
   MOCK_DIR="${BATS_TMPDIR}/retry_mocks_$$"
   mkdir -p "$MOCK_DIR"
   export IMAGE_RETRY_DELAY=0
+  # curl_with_retry leaves its count in $TMPDIR/image-retry.<pid>, and these tests call it with no
+  # provider to read the count back. In MOCK_DIR the files go with the test, so no later process
+  # that reuses one of those PIDs on this machine reads them as its own retries.
+  export TMPDIR="$MOCK_DIR"
 }
 
 teardown() {
