@@ -388,8 +388,8 @@ def read_meta(run_dir):
 
 def check_arguments(arguments):
     """Raises RunRejected naming the field unless arguments is what run-all.sh records of how it was
-    started: its mode, its output base and input images as absolute paths, a string of extra
-    arguments for each provider, and the aspect ratio and size tier it was given, each left out when
+    started: its mode, its output base and input images as absolute paths, extra arguments for each
+    provider as a string or a list of words, and the aspect ratio and size tier it was given, each left out when
     it was given none. A run that recorded none has no arguments field at all."""
     def bad(field, value, wanted):
         return RunRejected("meta.json's arguments.%s is %s, not %s" % (field, json.dumps(value)[:80], wanted))
@@ -405,10 +405,15 @@ def check_arguments(arguments):
         raise bad("input_images", images, "a list of absolute paths")
     if arguments["mode"] == "edit" and not images:
         raise bad("input_images", images, "at least one image for edit mode")
+
+    def valid_extra(extra):
+        return isinstance(extra, str) or (isinstance(extra, list) and all(
+            isinstance(word, str) and "\0" not in word for word in extra))
+
     extras = arguments.get("extras")
     if (not isinstance(extras, dict) or sorted(extras) != sorted(RESEND_PROVIDERS)
-            or not all(isinstance(value, str) for value in extras.values())):
-        raise bad("extras", extras, "a string for each of %s" % ", ".join(RESEND_PROVIDERS))
+            or not all(valid_extra(value) for value in extras.values())):
+        raise bad("extras", extras, "a string or list of words for each of %s" % ", ".join(RESEND_PROVIDERS))
     if "aspect_ratio" in arguments and not is_aspect_ratio(arguments["aspect_ratio"]):
         raise bad("aspect_ratio", arguments["aspect_ratio"], "a ratio such as 16:9")
     if "size" in arguments and arguments["size"] not in SIZE_TIERS:
@@ -421,8 +426,11 @@ SHAPE_FLAGS = {"aspect_ratio": ("--aspect-ratio",), "size": ("--image-size", "--
 
 
 def extra_words(extra):
-    """The words run-all.sh hands a provider for its extra arguments: `read -ra` reads the first line
-    and splits it on spaces and tabs."""
+    """The words run-all.sh hands a provider for its extra arguments: a list, as a provider script run
+    on its own records them, word for word; a string, as run-all.sh records its --<provider>-extra,
+    split as `read -ra` reads its first line, on spaces and tabs."""
+    if isinstance(extra, list):
+        return extra
     return [word for word in re.split(r"[ \t]+", extra.split("\n", 1)[0]) if word]
 
 
@@ -459,8 +467,8 @@ def is_aspect_ratio(value):
 
 def retry_refusal(run_id, meta, providers, unreadable, held, name):
     """Why the failed frame of provider name cannot run again in its run, or None when it can: only once
-    the run has ended, with no frame still at work when it did, only in a run run-all.sh started and
-    recorded its arguments for, and only when the frame's last record is an error. providers and
+    the run has ended, with no frame still at work when it did, only in a run that
+    recorded its arguments, and only when the frame's last record is an error. providers and
     unreadable are what fold_status made of the run's status log; held, whether a process holds the run."""
     if unreadable is not None:
         return "run %s's status log is unreadable (%s), so how its frames ended is unknown" % (run_id, unreadable)
@@ -1034,7 +1042,7 @@ def resent_extras(arguments, shape):
                 next(words, None)
             else:
                 kept.append(word)
-        extras[name] = " ".join(kept) if dropped else extra
+        extras[name] = kept if isinstance(extra, list) else (" ".join(kept) if dropped else extra)
     return extras
 
 
@@ -1049,9 +1057,15 @@ def run_all_argv(arguments, prompt, base, providers, aspect_ratio, size):
         argv += ["--aspect-ratio", aspect_ratio]
     if size is not None:
         argv += ["--size", size]
+    words = {}
     for name in providers:
-        if arguments["extras"][name]:
-            argv += ["--%s-extra" % name, arguments["extras"][name]]
+        extra = arguments["extras"][name]
+        if isinstance(extra, list):
+            words[name] = extra
+        elif extra:
+            argv += ["--%s-extra" % name, extra]
+    if words:
+        argv += ["--extra-words", json.dumps(words)]
     return argv
 
 

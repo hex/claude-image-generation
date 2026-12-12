@@ -65,22 +65,23 @@ INPUT_FIDELITY=""
 MODEL="${OPENAI_IMAGE_MODEL:-gpt-image-2.6-sunburst}"
 FALLBACK_MODEL=$(model_fallback_for_default "$PROVIDER_NAME")
 
+PROVIDER_EXTRAS=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --mode) MODE="$2"; shift 2 ;;
     --prompt) PROMPT="$2"; shift 2 ;;
     --output) OUTPUT="$2"; shift 2 ;;
     --input-image) INPUT_IMAGES+=("$2"); shift 2 ;;
-    --size) SIZE="$2"; shift 2 ;;
+    --size) PROVIDER_EXTRAS+=("$1" "$2"); SIZE="$2"; shift 2 ;;
     --aspect-ratio) ASPECT_RATIO="$2"; shift 2 ;;
     --size-tier) SIZE_TIER="$2"; shift 2 ;;
-    --quality) QUALITY="$2"; shift 2 ;;
-    --background) BACKGROUND="$2"; shift 2 ;;
-    --output-format) OUTPUT_FORMAT="$2"; shift 2 ;;
-    --output-compression) OUTPUT_COMPRESSION="$2"; shift 2 ;;
-    --moderation) MODERATION="$2"; shift 2 ;;
-    --input-fidelity) INPUT_FIDELITY="$2"; shift 2 ;;
-    --model) MODEL="$2"; FALLBACK_MODEL=""; shift 2 ;;
+    --quality) PROVIDER_EXTRAS+=("$1" "$2"); QUALITY="$2"; shift 2 ;;
+    --background) PROVIDER_EXTRAS+=("$1" "$2"); BACKGROUND="$2"; shift 2 ;;
+    --output-format) PROVIDER_EXTRAS+=("$1" "$2"); OUTPUT_FORMAT="$2"; shift 2 ;;
+    --output-compression) PROVIDER_EXTRAS+=("$1" "$2"); OUTPUT_COMPRESSION="$2"; shift 2 ;;
+    --moderation) PROVIDER_EXTRAS+=("$1" "$2"); MODERATION="$2"; shift 2 ;;
+    --input-fidelity) PROVIDER_EXTRAS+=("$1" "$2"); INPUT_FIDELITY="$2"; shift 2 ;;
+    --model) PROVIDER_EXTRAS+=("$1" "$2"); MODEL="$2"; FALLBACK_MODEL=""; shift 2 ;;
     *) echo "Unknown option: $1" >&2; usage ;;
   esac
 done
@@ -142,6 +143,8 @@ if [[ -z "${OPENAI_API_KEY:-}" ]]; then
 fi
 
 refuse_existing_output "$OUTPUT"
+# The gallery needs the original paths before the request takes private copies.
+GALLERY_INPUTS=(${INPUT_IMAGES[@]+"${INPUT_IMAGES[@]}"})
 snapshot_input_images
 
 OUTPUT_DIR=$(dirname "$OUTPUT")
@@ -171,7 +174,7 @@ if [[ -n "$SIZE_FROM_TABLE" ]]; then
 fi
 SIZE="${SIZE:-1024x1024}"
 echo "Calling OpenAI API (model: ${MODEL}, mode: ${MODE})..." >&2
-display_pane_begin "$PROVIDER_NAME" "$MODEL" "$PROMPT"
+display_pane_begin "$PROVIDER_NAME" "$MODEL" "$PROMPT" "$OUTPUT"
 
 # send_request <model> — posts the generate or edit request for this model and prints
 # curl_with_retry's body and status.

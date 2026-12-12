@@ -54,6 +54,7 @@ QUALITY=""
 MODEL="${XAI_IMAGE_MODEL:-grok-imagine-image-2.0}"
 FALLBACK_MODEL=$(model_fallback_for_default "$PROVIDER_NAME")
 
+PROVIDER_EXTRAS=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --mode) MODE="$2"; shift 2 ;;
@@ -61,10 +62,10 @@ while [[ $# -gt 0 ]]; do
     --output) OUTPUT="$2"; shift 2 ;;
     --input-image) INPUT_IMAGES+=("$2"); shift 2 ;;
     --aspect-ratio) ASPECT_RATIO="$2"; shift 2 ;;
-    --resolution) RESOLUTION="$2"; shift 2 ;;
+    --resolution) PROVIDER_EXTRAS+=("$1" "$2"); RESOLUTION="$2"; shift 2 ;;
     --size-tier) SIZE_TIER="$2"; shift 2 ;;
-    --quality) QUALITY="$2"; shift 2 ;;
-    --model) MODEL="$2"; FALLBACK_MODEL=""; shift 2 ;;
+    --quality) PROVIDER_EXTRAS+=("$1" "$2"); QUALITY="$2"; shift 2 ;;
+    --model) PROVIDER_EXTRAS+=("$1" "$2"); MODEL="$2"; FALLBACK_MODEL=""; shift 2 ;;
     *) echo "Unknown option: $1" >&2; usage ;;
   esac
 done
@@ -119,6 +120,8 @@ if [[ -z "$XAI_API_KEY" ]]; then
 fi
 
 refuse_existing_output "$OUTPUT"
+# The gallery needs the original paths before the request takes private copies.
+GALLERY_INPUTS=(${INPUT_IMAGES[@]+"${INPUT_IMAGES[@]}"})
 snapshot_input_images
 
 OUTPUT_DIR=$(dirname "$OUTPUT")
@@ -139,7 +142,7 @@ if [[ -n "$ASPECT_RATIO" && "$MODE" == edit && ${#INPUT_IMAGES[@]} -eq 1 ]]; the
   echo "xAI keeps the input image's shape on a single-image edit, so it ignores aspect ratio ${ASPECT_RATIO}" >&2
 fi
 echo "Calling xAI API (model: ${MODEL}, mode: ${MODE})..." >&2
-display_pane_begin "$PROVIDER_NAME" "$MODEL" "$PROMPT"
+display_pane_begin "$PROVIDER_NAME" "$MODEL" "$PROMPT" "$OUTPUT"
 
 # Build request body. Generation posts to /v1/images/generations; edit mode switches the
 # target to /v1/images/edits below and attaches source images as an images[] array. The model
