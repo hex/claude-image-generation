@@ -659,8 +659,9 @@ def charge(basis, usd):
     The sign is read from the Decimal, since a float rounds an amount just below zero to -0.0."""
     if usd < 0:
         return no_cost("the response reported a negative cost, %s dollars" % usd)
-    # abs drops the sign of a negative zero, a charge of zero that would read as -$0.00.
-    dollars = float(abs(usd))
+    # abs drops the sign of a negative zero, a charge of zero that would read as -$0.00. It takes the
+    # float: Decimal's abs rounds to its context, and a number past its exponent limit raises Overflow.
+    dollars = abs(float(usd))
     if not math.isfinite(dollars):
         return no_cost("the response reported a cost too large to be a number of dollars")
     return {"basis": basis, "usd": dollars}
