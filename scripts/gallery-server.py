@@ -510,6 +510,9 @@ def parse_cost_record(text):
         # Some Python versions read JSON by recursing, and raise this for nesting past the recursion
         # limit: 3.11 for 1,000 deep.
         raise ValueError("it nests deeper than Python reads") from None
+    except decimal.DecimalException:
+        # Decimal refuses a number whose exponent is past its limit, such as 1e9999999999999999999.
+        raise ValueError("it holds a number too large or small to read") from None
     for key in ("model", "image"):
         if not isinstance(record.get(key), str):
             raise ValueError("its %s is %s, not a string" % (key, json.dumps(record.get(key), default=str)[:80]))

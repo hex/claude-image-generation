@@ -194,11 +194,15 @@ write_finished_run() {
   write_finished_run "$dir"
   printf '%s\n' '{"model":"gpt-image-2","image":"/out/picture-openai.png"}' > "$dir/costs/openai.json"
   printf '%s\n' '[1]' > "$dir/costs/gemini.json"
+  # A number whose exponent is past what Python's Decimal reads.
+  printf '%s\n' '{"model":"openai/gpt-image-2","image":"/out/picture-openrouter.png","usage":{"cost":1e9999999999999999999}}' \
+    > "$dir/costs/openrouter.json"
   read_costs "$dir" > "${BATS_TEST_TMPDIR}/stdout" 2> "${BATS_TEST_TMPDIR}/stderr"
   [[ "$(cat "${BATS_TEST_TMPDIR}/stdout")" == '[["openai", null], ["gemini", null], ["xai", null], ["openrouter", null]]' ]] || {
     cat "${BATS_TEST_TMPDIR}/stdout"; return 1; }
   [[ "$(cat "${BATS_TEST_TMPDIR}/stderr")" == "image gallery: run 20261125T100000Z-00000000a1's cost record for openai does not parse (it has no usage); its frame shows no cost
-image gallery: run 20261125T100000Z-00000000a1's cost record for gemini does not parse (it holds [1], not an object); its frame shows no cost" ]] || {
+image gallery: run 20261125T100000Z-00000000a1's cost record for gemini does not parse (it holds [1], not an object); its frame shows no cost
+image gallery: run 20261125T100000Z-00000000a1's cost record for openrouter does not parse (it holds a number too large or small to read); its frame shows no cost" ]] || {
     cat "${BATS_TEST_TMPDIR}/stderr"; return 1; }
 }
 
