@@ -11,13 +11,13 @@ setup() {
   mkdir -p "$MOCK_DIR"
   export IMAGE_RETRY_DELAY=0
   # curl_with_retry leaves its count in $TMPDIR/image-retry.<pid>, and these tests call it with no
-  # provider to read the count back. In MOCK_DIR the files go with the test, so no later process
-  # that reuses one of those PIDs on this machine reads them as its own retries.
-  export TMPDIR="$MOCK_DIR"
+  # provider to read the count back, so the files go with the test's own TMPDIR.
+  isolate_tmpdir
 }
 
 teardown() {
   rm -rf "$MOCK_DIR" 2>/dev/null || true
+  cleanup_tmpdir
 }
 
 # stub_curl_sequence <code>... — a curl that answers one scripted HTTP code per call (the last
@@ -89,6 +89,12 @@ calls() { cat "$MOCK_DIR/calls"; }
   assert_status 0
   [[ "$(calls)" -eq 2 ]] || { echo "expected 2 calls, got $(calls)"; return 1; }
   [[ "${lines[1]}" == "200" ]] || { echo "expected 200 after the retry: $output"; return 1; }
+}
+
+@test "retry: a count an earlier process left under this PID is not read as this run's retries" {
+  run bash -c "printf 2 > \"\$TMPDIR/image-retry.\$\$\"; source '$RETRY_SH'; retry_attempts"
+  assert_status 0
+  [[ "$output" == "0" ]] || { echo "expected 0 retries, got: $output"; return 1; }
 }
 
 @test "retry: IMAGE_MAX_RETRIES=0 makes one call only" {
