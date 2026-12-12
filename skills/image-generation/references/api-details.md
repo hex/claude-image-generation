@@ -91,12 +91,24 @@ Pricing: 5,000 grounding prompts/month free across Gemini 3 models, then $14 per
         ]
       }
     }
-  ]
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 12,
+    "candidatesTokenCount": 1126,
+    "candidatesTokensDetails": [
+      {"modality": "TEXT", "tokenCount": 6},
+      {"modality": "IMAGE", "tokenCount": 1120}
+    ],
+    "thoughtsTokenCount": 200,
+    "totalTokenCount": 1338
+  }
 }
 ```
 
+The gallery estimates a frame's cost from `usageMetadata`: `promptTokenCount` as input, `thoughtsTokenCount` and the `TEXT` candidate tokens as text output, and the `IMAGE` candidate tokens as image output, at the rates in `scripts/image-prices.json`. The API leaves out a count of zero (see the README's Frame Cost).
+
 ### Models
-- `gemini-nano-banana-3` (default): "Nano Banana 3", GA 2026-12-08, which Google's model page calls its flagship image generation and editing model. 14 aspect ratios (incl. extreme 1:4, 4:1, 1:8, 8:1; `1:8` drew 352x2816 on 2026-12-09), `1K`, `2K` and `4K` through `--image-size` (the page also lists 8K, which the plugin does not send), 14 reference images recommended. The page gives no per-image price.
+- `gemini-nano-banana-3` (default): "Nano Banana 3", GA 2026-12-08, which Google's model page calls its flagship image generation and editing model. 14 aspect ratios (incl. extreme 1:4, 4:1, 1:8, 8:1; `1:8` drew 352x2816 on 2026-12-09), `1K`, `2K` and `4K` through `--image-size` (the page also lists 8K, which the plugin does not send), 14 reference images recommended. The model page gives no per-image price; see Pricing below for its token rates.
 - `gemini-3-pro-image`: "Nano Banana Pro", GA 2026-05-28. Premium tier, professional asset production, 10 aspect ratios, up to 14 reference images.
 - `gemini-3.1-flash-image`: "Nano Banana 2", GA 2026-05-28. 4K output, 14 aspect ratios (incl. extreme 1:4, 4:1, 1:8, 8:1), thinking, search grounding. Also supports `512` resolution.
 - `gemini-3.1-flash-lite-image`: "Nano Banana 2 Lite". Cheapest tier, about $0.034 per 1K image.
@@ -114,6 +126,10 @@ Pricing: 5,000 grounding prompts/month free across Gemini 3 models, then $14 per
 | 4K         | $0.151         | 2,520         |
 
 Token rates: input $0.50/MTok, output text+thinking $3.00/MTok, output images $60.00/MTok. Batch API: 50% discount.
+
+### Pricing (gemini-nano-banana-3 and gemini-nano-banana-2.1, Standard tier)
+
+Token rates: input $1.50/MTok, output text+thinking $7.50/MTok, output images $30.00/MTok, the same for both models (read 2026-12-12). `scripts/image-prices.json` holds these rates for the gallery's cost estimates.
 
 ### Pricing (gemini-3-pro-image, Standard tier)
 | Resolution | Cost per image | Output tokens |
@@ -221,12 +237,16 @@ Accepts either `image_url` (URL or base64 data URL, max 20MB) or `file_id` (File
     }
   ],
   "usage": {
-    "total_tokens": 100,
+    "total_tokens": 1106,
     "input_tokens": 50,
-    "output_tokens": 50
+    "input_tokens_details": {"text_tokens": 50, "image_tokens": 0},
+    "output_tokens": 1056,
+    "output_tokens_details": {"text_tokens": 0, "image_tokens": 1056}
   }
 }
 ```
+
+The gallery estimates a frame's cost from `usage`: `input_tokens_details.text_tokens` and `image_tokens` as text and image input, and `output_tokens_details.image_tokens` as image output, at the rates in `scripts/image-prices.json`. An answer without `output_tokens_details` has its `output_tokens` priced as image output; one that counts text output tokens gets no estimate (see the README's Frame Cost).
 
 ### Models
 - `gpt-image-2.6-sunburst` (default): The 2.6 model for detailed work and precise edits; `gpt-image-2.6-flare` is the faster one. Generation and edit endpoints only, no dated snapshot, same per-token price as `gpt-image-2`. Sent `input_fidelity`, it answers HTTP 400 `"The model 'gpt-image-2.6-sunburst' does not support the 'input_fidelity' parameter."` (captured 2026-11-05)
@@ -341,9 +361,14 @@ The plugin always sends the `images` array form — even for a single input imag
       "b64_json": "<base64-encoded-image>",
       "revised_prompt": "chat-model-revised version of your prompt"
     }
-  ]
+  ],
+  "usage": {
+    "cost_in_usd_ticks": 400000000
+  }
 }
 ```
+
+The gallery takes a frame's cost from `usage.cost_in_usd_ticks`, xAI's charge for the request at 10,000,000,000 ticks to the dollar, so 400000000 is $0.04 (see the README's Frame Cost).
 
 When `response_format` is `"url"`, the response contains `url` instead of `b64_json`. URLs are temporary.
 
@@ -430,9 +455,17 @@ On chat completions, the generated image comes back as a base64 data URL inside 
       "content": "",
       "images": [{"type": "image_url", "image_url": {"url": "data:image/png;base64,<...>"}}]
     }
-  }]
+  }],
+  "usage": {
+    "prompt_tokens": 12,
+    "completion_tokens": 1120,
+    "total_tokens": 1132,
+    "cost": 0.067206
+  }
 }
 ```
+The gallery takes a frame's cost from `usage.cost`, OpenRouter's charge for the request in dollars (see the README's Frame Cost).
+
 The plugin reads `.choices[0].message.images[0].image_url.url`, strips the `data:<mime>;base64,` prefix, and decodes the remainder. If no image is present it falls back to reporting `.choices[0].message.content` (a refusal or text-only reply). Errors come back as `.error.message`, except a failure upstream mid-generation: that arrives as HTTP 200 with `choices[0].error` (`code`, `message`), which the plugin reports by its code and message.
 
 ### Images Endpoint

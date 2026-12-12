@@ -5,7 +5,7 @@ This file lists every notable change to claude-image-generation. The format foll
 versioning in `YYYY.M.PATCH` format. [GitHub releases](https://github.com/hex/claude-image-generation/releases)
 cover the versions up to 2026.9.1.
 
-## Unreleased
+## 2026.12.1 - 2026-12-12
 
 ### Added
 - The gallery now offers **Edit prompt** and failed-frame **Retry** for standalone provider runs, preserving input images and arguments with spaces.
@@ -22,9 +22,14 @@ cover the versions up to 2026.9.1.
 - The gallery reports in toasts at the bottom right of the wall, clear of the inspector and the filmstrip, over the loupe and the delete dialog, in place of the notes under a run's line, under a frame, under the loupe's image and in the resend editor, and of the connection word on the top line. A toast about a run or a frame names it by provider and the start of its prompt. Successes fade: `Copied the prompt.` and `Copied the image.` after 4 seconds, `The resend started and will appear in the gallery.` after 10. Errors stay until closed or until the action they report on runs again; **Reveal in Finder** and a frame's **Retry** report in one toast, and **Copy prompt** and **Copy image** in another, so a later copy replaces an earlier copy's error. A resend editor's error also goes when the editor closes or its run leaves the page. A lost connection shows `Reconnecting…` or `Turned away: open the address the image tool printed` until the page is back, then `Live` for 3 seconds; the first connection shows nothing. A page out of step with a newer server says so in a toast that stays until you reload. At most four toasts show at once, besides the connection's, the version's and a resend editor's error, which newer toasts never push out.
 
 - The gallery's rail leads with **Gallery**, over the plugin's name, Image Generation, set in small capitals, beside a mark of the wall: three rows of frames, one picked in the selection blue.
+- A provider toggle in the gallery's rail shows a check mark in an accent box while its frames show. The inspector and the resend editor set the prompt in mono.
+- `run-all.sh` forwards `--input-image` in `--mode generate` too, so Gemini and OpenRouter get reference images through it and a gallery resend of a standalone generate run keeps them. OpenAI and xAI send no input image in generate mode, but still check each file and refuse more than 16 and 5 images.
 
 ### Removed
 - The gallery's age rule: runs that started over 24 hours ago, other than the newest, no longer shrink to a row of small frames with a one-line prompt, and a run under 980 pixels wide no longer shows its frames two by two. The **Image size** slider sets the height of every row of the wall.
+
+### Fixed
+- A provider's error no longer ends with "(after N retries)" carried over from an earlier process that had the same process ID and died before it read its retry count back.
 
 ## 2026.12.0 - 2026-12-09
 

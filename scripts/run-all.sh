@@ -27,7 +27,9 @@ Options:
   --prompt         text prompt (required)
   --output-base    base path; produces <base>-gemini.png, <base>-openai.png, <base>-xai.png,
                    <base>-openrouter.png
-  --input-image    input image path (required for edit mode, repeatable)
+  --input-image    input image path, repeatable; required for edit mode. Forwarded to every
+                   provider in either mode: in generate mode gemini and openrouter take them as
+                   references, and openai and xai send none but still check each file and the count
   --providers      comma-separated subset (default: gemini,openai,xai;
                    openrouter is available but opt-in, e.g. --providers gemini,openrouter)
   --aspect-ratio   W:H such as 16:9, for every provider; gemini, openai and xai, and openrouter
@@ -43,6 +45,10 @@ Options:
   --gallery-run    the id of a gallery run that has ended, to run the providers again in: their
                    records join its frames and no run-level retry is offered. The gallery server
                    passes it for a failed frame's Retry; it needs the gallery display.
+  --extra-words    a JSON object of argument lists by provider, such as
+                   {"openrouter": ["--site-name", "My Studio"]}, each word handed to that provider
+                   as one argument after its extra args. The gallery server passes it to resend or
+                   retry a run that a provider script started on its own.
 
 With pane, outside tmux the streaming pane cannot open and providers fall back to
 direct terminal display in this shell (sequential output, but functional).

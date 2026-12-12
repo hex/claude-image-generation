@@ -1,7 +1,7 @@
 ---
 name: image-generation
 description: Generates and edits images using Google Gemini, OpenAI GPT Image, xAI Grok Image, and OpenRouter APIs via shell scripts. This skill should be used when the user asks to "generate an image", "create an image", "edit an image", "modify an image", "make a picture", "draw me a", "text to image", "generate with gemini", "generate with openai", "generate with xai", "generate with grok", "generate with openrouter", "gpt image", "gemini image", "grok image", or "openrouter image".
-version: 2026.12.0
+version: 2026.12.1
 ---
 
 # Image Generation with Gemini, OpenAI, xAI, and OpenRouter
@@ -18,7 +18,7 @@ Generate and edit images using Google Gemini, OpenAI GPT Image, xAI Grok Image, 
 - **Env var**: `GEMINI_API_KEY`
 
 ### OpenAI GPT Image
-- **Model**: `gpt-image-2.6-sunburst` (default); `gpt-image-2.6-flare` (faster), `gpt-image-2.5-sunburst` and `gpt-image-2` (snapshot `gpt-image-2-2026-04-21`) available via `--model`
+- **Model**: `gpt-image-2.6-sunburst` (default); `gpt-image-2.6-flare` (faster), `gpt-image-2.5-sunburst`, `gpt-image-2.5-flare` (faster 2.5) and `gpt-image-2` (snapshot `gpt-image-2-2026-04-21`) available via `--model`
 - **Strengths**: Superior text rendering, transparent backgrounds, up to 16 input images for editing, quality tiers
 - **Sizes**: on `gpt-image-2` and the `gpt-image-2.5` models, any `WxH` with both edges multiples of 16, longest edge up to 3840 and ratio at most 3:1 (such as `2048x1152`, `3840x2160`). OpenAI's guide gives the 2.6 models (Sunburst and Flare) the same rules
 - **Quality**: low (fast/cheap), medium, high; xhigh and max on the `gpt-image-2.5` and `2.6` models
@@ -132,10 +132,11 @@ Use `scripts/run-all.sh` — a single Bash call that forks all providers in para
 By default (`IMAGE_DISPLAY=gallery`) the run shows on the browser gallery page every session
 shares: a section with one frame per provider, filled in as each finishes, with nothing drawn in the terminal.
 The page can also delete a finished run, one image of it, or every finished run of a project, with the image files
-they saved, after a dialog that lists each file. Its Edit prompt button sends a run-all.sh run's prompt again, edited,
-with an aspect ratio and size, to the providers the person picks, and once a run has ended each failed frame has a
-Retry that runs that provider again and saves to `<base>-<provider>.png`; the server starts run-all.sh for both and
-the results show only on the page, never reaching Claude.
+they saved, after a dialog that lists each file. Its Edit prompt button sends the prompt of a run-all.sh run, or of a run a provider script started on its own, again,
+edited, with an aspect ratio and size, to the providers the person picks, and once a run has ended each failed frame has a
+Retry that runs that provider again and saves to `<base>-<provider>.png`. A provider script run on its own uses its whole
+`--output` as the base, so a Retry of `hero.png` with Gemini saves `hero.png-gemini.png`. The server starts run-all.sh for
+both and the results show only on the page, never reaching Claude.
 With `IMAGE_DISPLAY=pane` it streams into one shared tmux pane instead, whose watcher renders per-provider colored banners (gemini
 blue / openai gray / xai red / openrouter indigo) with model + timing, plus a bottom `waiting on`
 line naming the pending providers. It animates until the first image renders; after that it is
@@ -155,7 +156,7 @@ overwrites a file: a provider whose output path already exists, as a file or a s
 before calling its API while the others run, so choose a base whose files do not exist yet.
 
 Optional flags:
-- `--input-image <path>` — required for `--mode edit`; repeatable, every image is forwarded to each provider. Forwarding happens in edit mode only — for Gemini's generate-mode reference images, call gemini.sh directly. Each path must be a PNG, JPEG, WebP or GIF file; the type is read from its bytes, and anything else is refused before any API call
+- `--input-image <path>` — required for `--mode edit`; repeatable, every image is forwarded to each provider in either mode. In `--mode generate` Gemini and OpenRouter use them as references; OpenAI and xAI send none, but still check each file and refuse more than 16 and 5 images before any API call. Each path must be a PNG, JPEG, WebP or GIF file; the type is read from its bytes, and anything else is refused before any API call
 - `--providers gemini,openai` — comma-separated subset; add `openrouter` to include it (e.g. `--providers gemini,openai,xai,openrouter`)
 - `--aspect-ratio 16:9` and `--size 2K` (`1K`, `2K`, `4K`) — one shape for every provider; a provider's own flag in its extra args (`--image-size`, `--resolution`, `--size`) wins
 - `--gemini-extra "--image-size 4K --aspect-ratio 16:9"` — pass-through args to gemini.sh
@@ -231,7 +232,7 @@ with none open, a failed run returns at once.
 | `--prompt` | text | (required) |
 | `--output` | file path | (required) |
 | `--input-image` | file path, repeatable (max 14) | (required for edit; optional refs in generate) |
-| `--aspect-ratio` | 10 on the default Pro model (1:1, 16:9, 9:16, 4:3, 3:4, 3:2, 2:3, 4:5, 5:4, 21:9); the Nano Banana 2 models add 1:4, 4:1, 1:8, 8:1; the script refuses any other before the request | 1:1 |
+| `--aspect-ratio` | 10 on `gemini-3-pro-image` (1:1, 16:9, 9:16, 4:3, 3:4, 3:2, 2:3, 4:5, 5:4, 21:9); Nano Banana 3 (default) and the Nano Banana 2 models add 1:4, 4:1, 1:8, 8:1; the script refuses any other before the request | 1:1 |
 | `--image-size` | 512, 1K, 2K, 4K (UPPERCASE) | (API default 1K) |
 | `--size-tier` | 1K, 2K, 4K; sent as `--image-size`; `--image-size` wins | (none) |
 | `--thinking-level` | minimal, High | unset (API `minimal`) |

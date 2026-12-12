@@ -13,7 +13,7 @@ Claude Code plugin for generating and editing images using Google Gemini, OpenAI
 - **Generate tool** on Claude Code builds with function hooks, so the model calls one typed tool instead of writing a script line (see [Generate Tool](#generate-tool-function-hooks-early-access))
 - **Provider status** via `/claude-image-generation:status`, which checks each key and default model against the provider's live API without billing anything
 - **Model fallback** draws with a configured second model when a provider's default is unavailable to your key (see [Model Fallback](#model-fallback))
-- **Browser gallery** (the default display) -- every image run from every Claude Code session shows on one local page laid out as a reference board: a wall of every image at its own shape, newest run first, with one frame per provider that fills in as it finishes, an inspector with the selected image large and everything you can do to it, and a filmstrip of the runs. A rail filters the runs by project, a run with a failed provider gets a **Retry failed** button, a failed frame of a finished run gets its own **Retry**, a slider sets the height of the wall's rows, an image drags out to other apps as a file, a loupe shows each image large, zooms, pans, grays and flips it, and copies it to the clipboard, **Delete run…**, **Delete image…** and **Delete project…** delete a finished run, one of its images, or a project's finished runs with their image files, **Clear gone runs…** drops the runs whose images are all gone without deleting an image file, the inspector shows a run's whole prompt and **Copy prompt** copies it, **Edit prompt** sends a run's prompt again, edited, to the providers you pick, and a switch picks a light or dark page or follows the system. Nothing splits the chat's pane (see [Image Display](#image-display))
+- **Browser gallery** (the default display) -- every image run from every Claude Code session shows on one local page laid out as a reference board: a wall of every image at its own shape, newest run first, with one frame per provider that fills in as it finishes, an inspector with the selected image large and everything you can do to it, and a filmstrip of the runs. A rail filters the runs by project, a run with a failed provider gets a **Retry failed** button, a failed frame of a finished run gets its own **Retry**, a slider sets the height of the wall's rows, an image drags out to other apps as a file, a loupe shows each image large, zooms, pans, grays and flips it, and copies it to the clipboard, **Delete run…**, **Delete image…** and **Delete project…** delete a finished run, one of its images, or a project's finished runs with their image files, **Clear gone runs…** drops the runs whose images are all gone without deleting an image file, the inspector shows a run's whole prompt and **Copy prompt** copies it, **Edit prompt** sends a run's prompt again, edited, to the providers you pick, the inspector gives each finished frame's cost in US dollars (see [Frame Cost](#frame-cost)), **Group** lays the wall out by run or by day, and a switch picks a light or dark page or follows the system. Nothing splits the chat's pane (see [Image Display](#image-display))
 - **Inline image preview** -- with `IMAGE_DISPLAY=pane`, generated images display directly in the terminal (iTerm2, Kitty, Ghostty, WezTerm, Sixel terminals)
 - **Tmux pane display** -- with `IMAGE_DISPLAY=pane`, opens a split pane for image preview when running inside tmux (works with Claude Code). Providers running at the same time share one pane, however they were launched
 - **Streaming display** -- images appear progressively in a shared pane during parallel generation, accumulating as each provider finishes
@@ -100,7 +100,7 @@ A frame says Waiting until its provider starts, then Generating and the median t
 
 A click on a frame selects it, and the inspector shows it. The arrow keys move the selection. Left and Right go in the wall's order, Up and Down to the nearest frame across in the row above or below on screen, and Home and End to the first and the last frame. The wall is one stop for Tab, the selected frame. Double-click a frame, or press Enter or Space on the selected one, to open it in the loupe. The selection stays on its frame as runs land and change; when its frame leaves the view, through the provider filter or a delete, the frame that takes its place in the wall's order takes the selection. A switch to another project selects its first frame, unless the selected frame belongs to that project. The arrow keys also move the selection while the focus is on the wall around the frames, where it goes after a delete or when you close a toast.
 
-The inspector shows the selected frame large. A click on it opens the loupe, and it drags out like any image. Under it are the frame's actions: **Open**, which opens the loupe, **Reveal in Finder** (**Show in folder** off macOS), which shows the file in Finder (its folder on Linux), **Full size**, which opens it in a new tab, **Retry** for a failed frame and **Delete image…**. A failed frame's whole error text follows, selectable. Then come the run's whole prompt with its line breaks, selectable, any problem the server had reading the run, **Copy prompt**, which copies the whole prompt to the clipboard and says in a toast that it did, or why it could not, and **Edit prompt**. The loupe shows the whole prompt too. **Details** gives the provider, the model, the seconds the frame took (counting while it works, `Failed` for a failed frame), the image's size in pixels once it has loaded, the aspect ratio and size the run asked for, when the run started, the project (the last folder of its working directory; hover over it for the whole path) and the image file's name (hover over it for its path). **Run** gives the run's state, one of Working, Done, Failed (it finished with no image, not even one deleted since, and at least one error) or Stopped (its process died before it finished), and for a run still working when it last changed, as in `Updated 10 s ago`. Under it comes **Delete run…**. When the selection moves to another frame while the focus is on one of the inspector's buttons, as when the selected run leaves the page, the focus goes to the selected frame on the wall, so Enter or Space never presses another frame's **Retry** or **Delete**. While the run's **Retry failed** offer lasts, it stands at the top of the inspector, above the preview. A run with no frames shows its prompt, its details and the run's actions alone. The inspector's foot lists the keys the wall answers to.
+The inspector shows the selected frame large. A click on it opens the loupe, and it drags out like any image. Under it are the frame's actions: **Open**, which opens the loupe, **Reveal in Finder** (**Show in folder** off macOS), which shows the file in Finder (its folder on Linux), **Full size**, which opens it in a new tab, **Retry** for a failed frame and **Delete image…**. A failed frame's whole error text follows, selectable. Then come the run's whole prompt with its line breaks, selectable, any problem the server had reading the run, **Copy prompt**, which copies the whole prompt to the clipboard and says in a toast that it did, or why it could not, and **Edit prompt**. The loupe shows the whole prompt too. **Details** gives the provider, the model, the seconds the frame took (counting while it works, `Failed` for a failed frame), a finished frame's cost (see [Frame Cost](#frame-cost)), the image's size in pixels once it has loaded, the aspect ratio and size the run asked for, when the run started, the project (the last folder of its working directory; hover over it for the whole path) and the image file's name (hover over it for its path). **Run** gives the run's state, one of Working, Done, Failed (it finished with no image, not even one deleted since, and at least one error) or Stopped (its process died before it finished), and for a run still working when it last changed, as in `Updated 10 s ago`. Under it comes **Delete run…**. When the selection moves to another frame while the focus is on one of the inspector's buttons, as when the selected run leaves the page, the focus goes to the selected frame on the wall, so Enter or Space never presses another frame's **Retry** or **Delete**. While the run's **Retry failed** offer lasts, it stands at the top of the inspector, above the preview. A run with no frames shows its prompt, its details and the run's actions alone. The inspector's foot lists the keys the wall answers to.
 
 The filmstrip along the foot of the wall holds a button per run, newest first: a small thumbnail per frame, cropped square, or a mark for a frame without an image (a dot while it works, a ring while it retries, a cross when it failed, hatching when it stopped, a dash when its image is gone), over the run's state, unless Done, and when it started. A click scrolls the wall to the run and selects its first frame. J and K select the first frame of the next and the previous run, while the focus is in no text field, menu, slider, radio button or prompt editor and neither the loupe nor a dialog is open; in the filmstrip, Left and Right do the same and keep the focus there. The filmstrip outlines the current run's button and makes it its one stop for Tab. It scrolls the button into view when the current run changes, and once you scroll the filmstrip along, the button keeps its place as runs land. At the filmstrip's start, runs that land show there and can push the button out of view, and a filmstrip that shows again when the window widens past 720 pixels does not scroll to it. A mouse wheel over the filmstrip scrolls it sideways.
 
@@ -187,6 +187,7 @@ The `-preview` IDs of the two GA models still answer as of 2026-09-02 but passed
 | `gpt-image-2.6-sunburst` | Built for detailed work and precise edits (default) |
 | `gpt-image-2.6-flare` | The faster 2.6 model |
 | `gpt-image-2.5-sunburst` | The model the plugin falls back to when the default is unavailable to the key |
+| `gpt-image-2.5-flare` | The faster 2.5 model |
 | `gpt-image-2` | Snapshot `gpt-image-2-2026-04-21` |
 
 `gpt-image-1.5` and `gpt-image-1-mini` shut down on 2026-12-01 and are gone from `/v1/models` (checked 2026-12-09); OpenAI names `gpt-image-2.5-sunburst` or `gpt-image-2.5-flare` as their replacement. `gpt-image-1` shut down on 2026-10-23.
@@ -540,6 +541,48 @@ bash scripts/openrouter.sh \
 
 `--site-url` / `--site-name` also default from `OPENROUTER_SITE_URL` / `OPENROUTER_SITE_NAME`.
 
+#### run-all.sh
+
+`run-all.sh` runs the chosen provider scripts in parallel as one run, on the gallery or in one streaming pane (see [Image Display](#image-display)).
+
+```bash
+# Generate with every default provider
+bash scripts/run-all.sh \
+  --mode generate \
+  --prompt "a mountain at sunset" \
+  --output-base ./mountain
+
+# Gemini and OpenAI at 16:9 and 2K, with an OpenAI quality
+bash scripts/run-all.sh \
+  --mode generate \
+  --prompt "a wide landscape" \
+  --output-base ./landscape \
+  --providers gemini,openai \
+  --aspect-ratio 16:9 \
+  --size 2K \
+  --openai-extra "--quality medium"
+```
+
+**Flags:**
+
+| Flag | Values | Default | Required |
+|------|--------|---------|----------|
+| `--mode` | `generate`, `edit` | -- | Yes |
+| `--prompt` | text | -- | Yes |
+| `--output-base` | path without extension; each provider saves `<base>-<provider>.png` | -- | Yes |
+| `--input-image` | file path, repeatable; forwarded to every provider in either mode (see [Reference Images and Multi-Image Composition](#reference-images-and-multi-image-composition)) | -- | Edit mode |
+| `--providers` | comma-separated subset of `gemini`, `openai`, `xai`, `openrouter` | `gemini,openai,xai` | No |
+| `--aspect-ratio` | `W:H` with both sides above zero, for every provider (see [Aspect Ratio and Size](#aspect-ratio-and-size)) | (none) | No |
+| `--size` | `1K`, `2K`, `4K`, for every provider, handed on as `--size-tier` | (none) | No |
+| `--gemini-extra` | one string of extra arguments for `gemini.sh`, split on spaces and tabs | (none) | No |
+| `--openai-extra` | one string of extra arguments for `openai.sh`, split on spaces and tabs | (none) | No |
+| `--xai-extra` | one string of extra arguments for `xai.sh`, split on spaces and tabs | (none) | No |
+| `--openrouter-extra` | one string of extra arguments for `openrouter.sh`, split on spaces and tabs | (none) | No |
+| `--gallery-run` | the id of a gallery run that has ended; the providers run again in it. Set by the gallery server for a failed frame's **Retry**, not for people; needs the gallery display | (none) | No |
+| `--extra-words` | a JSON object of argument lists by provider, such as `{"openrouter": ["--site-name", "My Studio"]}`, each word handed on as one argument after that provider's extra arguments. Set by the gallery server to resend or retry a run that a provider script started on its own, not for people | (none) | No |
+
+A provider's own flag in its extra arguments, such as `--image-size` for gemini or `--size` for openai, wins over `--aspect-ratio` and `--size`.
+
 #### Reference Images and Multi-Image Composition
 
 Each `--input-image` must be a PNG, JPEG, WebP or GIF file. The scripts copy each one into a private temp folder, read the type from the copy's first bytes, not the name, and send that copy as that type, so a file changed after the check is not what gets sent. A path that is not a readable file, or a file of any other kind, exits with code 1 before any API call.
@@ -578,7 +621,7 @@ bash scripts/xai.sh \
   --input-image ./right.png \
   --output ./panorama.png
 
-# All providers in parallel (edit mode only)
+# All providers in parallel: a multi-image edit
 bash scripts/run-all.sh \
   --mode edit \
   --prompt "combine these" \
@@ -591,7 +634,7 @@ Gemini's flat 14-image budget is best composed as up to 6 object + 5 character-c
 
 **Notes:**
 
-- `run-all.sh` forwards every `--input-image` to each selected provider, but only in `--mode edit`. Gemini's generate-mode reference images are not forwarded through run-all — call `scripts/gemini.sh` directly for generate-with-references.
+- `run-all.sh` forwards every `--input-image` to each selected provider, in either mode. In `--mode generate`, Gemini and OpenRouter use them as references. OpenAI and xAI send no input image in generate mode, but they still check each file and refuse more images than they take (16 and 5) before any API call, so a generate run with more references than that fails for them while the others run.
 
 ### Retries
 
@@ -663,7 +706,7 @@ Delete the verdict directory to try the default again before the verdict expires
 | Aspect ratio tables | `scripts/aspect-ratios.sh` | The ratios each Gemini and xAI model draws, OpenAI's ratio-to-`WxH` table, and the checks that refuse a ratio or size before the script pays for a request |
 | Parallel runner | `scripts/run-all.sh` | Forks all providers in parallel as one gallery run or under one streaming pane; holds a token for the batch |
 | Display utility | `scripts/display.sh` | Decides the display mode, writes gallery runs, and does multi-protocol terminal image display (iTerm2, Kitty, Sixel, tmux pane, shared streaming pane with colored banners + pending-provider waiting line) |
-| Gallery server | `scripts/gallery-server.py` | Serves the gallery's runs on 127.0.0.1, deletes runs or a single frame with their image files, starts `run-all.sh` again for a resend or a failed frame's Retry, and starts, reuses or replaces that server for `display.sh` |
+| Gallery server | `scripts/gallery-server.py` | Serves the gallery's runs on 127.0.0.1, deletes runs or a single frame with their image files, starts `run-all.sh` again for a resend or a failed frame's Retry, prices each frame from the run's `costs/<provider>.json` (Gemini and OpenAI at the rates in `scripts/image-prices.json`, xAI and OpenRouter at the charge they report), and starts, reuses or replaces that server for `display.sh` |
 | Gallery page | `scripts/gallery/` | The page, script and stylesheet the gallery server serves |
 | API reference | `skills/image-generation/references/api-details.md` | Endpoint and payload documentation |
 | Hooks module | `hooks/index.ts` | Registers the `generate` tool and serves its calls through `run-all.sh` |
