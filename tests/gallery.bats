@@ -1017,6 +1017,62 @@ resend() {
   gallery_curl -w ' %{http_code}' -X POST -H "$(origin)" -H 'Content-Type: application/json' --data-binary "$2" "/resend/$1"
 }
 
+standalone_router() {
+  export OPENROUTER_API_KEY=test-only
+  answer_provider_with "{\"choices\":[{\"message\":{\"images\":[{\"image_url\":{\"url\":\"data:image/png;base64,$PNG_B64\"}}]}}]}"
+  cd "$BATS_TEST_TMPDIR/out"
+  printf '%s' "$PNG_B64" | base64 -d > "input one.png"
+}
+
+@test "standalone edit records resend arguments and original inputs" {
+  standalone_router
+  run bash "$SCRIPTS/openrouter.sh" --mode edit --prompt bird --output bird.png \
+    --input-image "input one.png" --aspect-ratio 16:9 --size-tier 2K --model test/paint
+  assert_status 0
+  wait_for_snapshot '.runs[0].status == "done"'
+  jq -e --arg dir "$PWD" '.arguments == {mode:"edit", output_base:($dir + "/bird.png"),
+    input_images:[($dir + "/input one.png")], aspect_ratio:"16:9", size:"2K",
+    extras:{gemini:"",openai:"",xai:"",openrouter:["--model","test/paint"]}}' "$IMAGE_GALLERY_DIR"/runs/*/meta.json
+  jq -e '.runs[0].resendable' <<< "$SNAPSHOT"
+}
+
+@test "standalone resend keeps the model and a site name with spaces" {
+  standalone_router
+  run bash "$SCRIPTS/openrouter.sh" --mode edit --prompt bird --output bird.png \
+    --input-image "input one.png" --model test/paint --site-name "My Studio"
+  assert_status 0
+  wait_for_snapshot '.runs[0].status == "done"'
+  local answer
+  answer=$(resend "$(jq -r '.runs[0].id' <<< "$SNAPSHOT")" '{"prompt":"owl","providers":["openrouter"],"size":"2K"}')
+  [[ "$answer" == *" 200" ]] || { echo "$answer"; return 1; }
+  wait_for_snapshot '(.runs | length) == 2 and .runs[0].providers[0].state == "complete"'
+  grep -qFx $'X-Title: My Studio\r' "$MOCK_DIR/request.raw"
+  sed '1,/^\r$/d' "$MOCK_DIR/request.raw" | jq -e '.model == "test/paint" and .messages[0].content[0].text == "owl" and .messages[0].content[1].type == "image_url"'
+}
+
+@test "run-all forwards generate input images for a gallery resend" {
+  standalone_router
+  run bash "$SCRIPTS/run-all.sh" --mode generate --prompt bird --output-base bird --providers openrouter --input-image "input one.png"
+  assert_status 0
+  grep -qF "$PNG_B64" "$MOCK_DIR/request.raw"
+}
+
+@test "standalone retry refuses a taken target and saves beside the requested output" {
+  answer_provider_with "$GEMINI_REFUSAL" "$GEMINI_IMAGE"
+  run bash "$SCRIPTS/gemini.sh" --mode generate --prompt bird --output "$OUT_BASE.png"
+  assert_status 1
+  wait_for_snapshot '.runs[0].status == "done"'
+  jq -e '.runs[0].providers[0].retryable' <<< "$SNAPSHOT"
+  local id target="$OUT_BASE.png-gemini.png"
+  id=$(jq -r '.runs[0].id' <<< "$SNAPSHOT")
+  printf keep > "$target"
+  [[ "$(retry_frame "$id" gemini)" == *" 409" && "$(cat "$target")" == keep ]]
+  mv "$target" "$OUT_BASE.png"
+  [[ "$(retry_frame "$id" gemini)" == *" 200" ]]
+  wait_for_snapshot '.runs[0].providers[0].state == "complete"'
+  [[ "$(cat "$OUT_BASE.png")" == keep && "$(base64 < "$target" | tr -d '\n')" == "$PNG_B64" ]]
+}
+
 @test "Resend on a run of a gallery-mode run-all starts a new run in its project with the edited prompt and the chosen providers, saved beside its images" {
   answer_provider_with "$GEMINI_IMAGE"
   # With no key, openai fails before it starts, as a run's provider can.

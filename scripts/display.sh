@@ -651,6 +651,26 @@ __pane_now_ms() {
   perl -MTime::HiRes=time -e 'printf "%d", time*1000' 2>/dev/null
 }
 
+# A standalone retry appends -<provider>.png to the whole requested name, in the same folder.
+# The provider's parser keeps each extra word intact, including empty values and spaces.
+gallery_provider_arguments() {
+  local provider="$1" base="$2" path
+  local -a inputs=()
+  [[ "$base" == /* ]] || base="$PWD/$base"
+  for path in ${GALLERY_INPUTS[@]+"${GALLERY_INPUTS[@]}"}; do
+    [[ "$path" == /* ]] || path="$PWD/$path"
+    inputs+=("$path")
+  done
+  jq -n --arg mode "$MODE" --arg base "$base" --arg provider "$provider" \
+    --arg ratio "$ASPECT_RATIO" --arg size "${GALLERY_SIZE_TIER-$SIZE_TIER}" --argjson count "${#inputs[@]}" \
+    '{mode: $mode, output_base: $base, input_images: $ARGS.positional[:$count],
+      extras: {gemini: "", openai: "", xai: "", openrouter: ""}}
+     | .extras[$provider] = $ARGS.positional[$count:]
+     | if $ratio == "" then . else .aspect_ratio = $ratio end
+     | if $size == "" then . else .size = $size end' \
+    --args -- ${inputs[@]+"${inputs[@]}"} ${PROVIDER_EXTRAS[@]+"${PROVIDER_EXTRAS[@]}"}
+}
+
 # Provider-script helpers, safe to call unconditionally. begin joins this window's shared pane
 # (pane mode) or starts a gallery run of its own (gallery mode, where the prompt goes into the
 # run's meta.json) when the caller has none, then records the querying state and starts the
@@ -667,7 +687,11 @@ display_pane_begin() {
     local mode
     mode=$(display_mode) || return 1
     if [[ "$mode" == gallery ]]; then
-      gallery_begin_run "$provider" "$prompt" "" "$provider" && gallery_ensure
+      local arguments=""
+      if [[ -n "${4:-}" ]]; then
+        arguments=$(gallery_provider_arguments "$provider" "$4") || return 1
+      fi
+      gallery_begin_run "$provider" "$prompt" "$arguments" "$provider" && gallery_ensure
     elif [[ "$mode" == pane ]] && is_tmux; then
       local watch_dir
       if watch_dir=$(display_pane_attach_or_open 2>/dev/null); then

@@ -62,6 +62,7 @@ OPENAI_EXTRA=""
 XAI_EXTRA=""
 OPENROUTER_EXTRA=""
 GALLERY_RUN=""
+EXTRA_WORDS='{}'
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -76,6 +77,12 @@ while [[ $# -gt 0 ]]; do
     --openai-extra) OPENAI_EXTRA="$2"; shift 2 ;;
     --xai-extra) XAI_EXTRA="$2"; shift 2 ;;
     --openrouter-extra) OPENROUTER_EXTRA="$2"; shift 2 ;;
+    --extra-words)
+      EXTRA_WORDS=$(jq -ce 'select(type == "object" and all(.[]; type == "array" and all(.[]; type == "string" and (index("\u0000") == null))))' <<< "$2") || {
+        echo "Error: --extra-words needs a JSON object of argument lists" >&2
+        exit 1
+      }
+      shift 2 ;;
     --gallery-run) GALLERY_RUN="$2"; shift 2 ;;
     -h|--help) usage ;;
     *) echo "Unknown option: $1" >&2; usage ;;
@@ -128,10 +135,10 @@ run_arguments() {
   done
   path="$OUTPUT_BASE"
   [[ "$path" == /* ]] || path="$PWD/$path"
-  jq -n --arg mode "$MODE" --arg base "$path" --arg gemini "$GEMINI_EXTRA" --arg openai "$OPENAI_EXTRA" \
+  jq -n --arg mode "$MODE" --arg base "$path" --argjson words "$EXTRA_WORDS" --arg gemini "$GEMINI_EXTRA" --arg openai "$OPENAI_EXTRA" \
     --arg xai "$XAI_EXTRA" --arg openrouter "$OPENROUTER_EXTRA" --arg ratio "$ASPECT_RATIO" --arg size "$SIZE_TIER" \
     '{mode: $mode, output_base: $base, input_images: $ARGS.positional,
-      extras: {gemini: $gemini, openai: $openai, xai: $xai, openrouter: $openrouter}}
+      extras: ({gemini: $gemini, openai: $openai, xai: $xai, openrouter: $openrouter} + $words)}
      + (if $ratio == "" then {} else {aspect_ratio: $ratio} end)
      + (if $size == "" then {} else {size: $size} end)' \
     --args ${inputs[@]+"${inputs[@]}"}
@@ -199,7 +206,7 @@ spawn_named() {
     *) echo "Warning: unknown provider '$p' (skipping)" >&2; return 1 ;;
   esac
   args=(--mode "$MODE" --prompt "$PROMPT" --output "${OUTPUT_BASE}-${p}.png")
-  if [[ "$MODE" == "edit" && ${#INPUT_IMAGES[@]} -gt 0 ]]; then
+  if [[ ${#INPUT_IMAGES[@]} -gt 0 ]]; then
     for img in "${INPUT_IMAGES[@]}"; do
       args+=(--input-image "$img")
     done
@@ -210,6 +217,13 @@ spawn_named() {
   # ${arr[@]+"${arr[@]}"} expands to nothing when the array is empty, which bash 3.2
   # otherwise reports as an unbound variable under `set -u`.
   [[ -n "$extra" ]] && read -ra extra_arr <<<"$extra" && args+=(${extra_arr[@]+"${extra_arr[@]}"})
+  # The gallery sends standalone flags as separate words. NUL separates even empty arguments.
+  if [[ "$EXTRA_WORDS" != '{}' ]]; then
+    local word
+    while IFS= read -r -d '' word; do
+      args+=("$word")
+    done < <(jq -j --arg p "$p" '.[$p][]? | ., "\u0000"' <<< "$EXTRA_WORDS")
+  fi
   spawn_provider "$p" "${SCRIPT_DIR}/${p}.sh" "${args[@]}"
 }
 

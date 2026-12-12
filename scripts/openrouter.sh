@@ -60,17 +60,18 @@ FALLBACK_MODEL=$(model_fallback_for_default "$PROVIDER_NAME")
 SITE_URL="${OPENROUTER_SITE_URL:-}"
 SITE_NAME="${OPENROUTER_SITE_NAME:-}"
 
+PROVIDER_EXTRAS=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --mode) MODE="$2"; shift 2 ;;
     --prompt) PROMPT="$2"; shift 2 ;;
     --output) OUTPUT="$2"; shift 2 ;;
     --input-image) INPUT_IMAGES+=("$2"); shift 2 ;;
-    --model) MODEL="$2"; FALLBACK_MODEL=""; shift 2 ;;
+    --model) PROVIDER_EXTRAS+=("$1" "$2"); MODEL="$2"; FALLBACK_MODEL=""; shift 2 ;;
     --aspect-ratio) ASPECT_RATIO="$2"; shift 2 ;;
     --size-tier) SIZE_TIER="$2"; shift 2 ;;
-    --site-url) SITE_URL="$2"; shift 2 ;;
-    --site-name) SITE_NAME="$2"; shift 2 ;;
+    --site-url) PROVIDER_EXTRAS+=("$1" "$2"); SITE_URL="$2"; shift 2 ;;
+    --site-name) PROVIDER_EXTRAS+=("$1" "$2"); SITE_NAME="$2"; shift 2 ;;
     *) echo "Unknown option: $1" >&2; usage ;;
   esac
 done
@@ -103,6 +104,8 @@ if [[ -z "${OPENROUTER_API_KEY:-}" ]]; then
 fi
 
 refuse_existing_output "$OUTPUT"
+# The gallery needs the original paths before the request takes private copies.
+GALLERY_INPUTS=(${INPUT_IMAGES[@]+"${INPUT_IMAGES[@]}"})
 snapshot_input_images
 
 OUTPUT_DIR=$(dirname "$OUTPUT")
@@ -162,6 +165,7 @@ check_request_fits() {
   [[ -z "$SIZE_TIER" ]] || check_gemini_image_size "$1" "$SIZE_TIER"
 }
 
+GALLERY_SIZE_TIER="$SIZE_TIER"
 use_remembered_fallback
 if [[ "$MODEL" == x-ai/* && "$SIZE_TIER" == 4K ]]; then
   SIZE_TIER=2K
@@ -176,7 +180,7 @@ check_request_fits "$MODEL"
 SHAPE=$(jq -n --arg ratio "$ASPECT_RATIO" --arg size "$SIZE_TIER" \
   '(if $ratio == "" then {} else {"aspect_ratio": $ratio} end) + (if $size == "" then {} else {"size": $size} end)')
 echo "Calling OpenRouter API (model: ${MODEL}, mode: ${MODE})..." >&2
-display_pane_begin "$PROVIDER_NAME" "$MODEL" "$PROMPT"
+display_pane_begin "$PROVIDER_NAME" "$MODEL" "$PROMPT" "$OUTPUT"
 
 CURL_HEADERS=(-H "Content-Type: application/json" -H "Authorization: Bearer ${OPENROUTER_API_KEY}")
 [[ -n "$SITE_URL" ]] && CURL_HEADERS+=(-H "HTTP-Referer: ${SITE_URL}")

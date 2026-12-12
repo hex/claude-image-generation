@@ -58,6 +58,7 @@ SEARCH_GROUNDING=""
 MODEL="${GEMINI_IMAGE_MODEL:-gemini-nano-banana-3}"
 FALLBACK_MODEL=$(model_fallback_for_default "$PROVIDER_NAME")
 
+PROVIDER_EXTRAS=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --mode) MODE="$2"; shift 2 ;;
@@ -65,12 +66,12 @@ while [[ $# -gt 0 ]]; do
     --output) OUTPUT="$2"; shift 2 ;;
     --input-image) INPUT_IMAGES+=("$2"); shift 2 ;;
     --aspect-ratio) ASPECT_RATIO="$2"; shift 2 ;;
-    --image-size) IMAGE_SIZE="$2"; shift 2 ;;
+    --image-size) PROVIDER_EXTRAS+=("$1" "$2"); IMAGE_SIZE="$2"; shift 2 ;;
     --size-tier) SIZE_TIER="$2"; shift 2 ;;
-    --thinking-level) THINKING_LEVEL="$2"; shift 2 ;;
-    --image-only) IMAGE_ONLY=1; shift ;;
-    --search-grounding) SEARCH_GROUNDING=1; shift ;;
-    --model) MODEL="$2"; FALLBACK_MODEL=""; shift 2 ;;
+    --thinking-level) PROVIDER_EXTRAS+=("$1" "$2"); THINKING_LEVEL="$2"; shift 2 ;;
+    --image-only) PROVIDER_EXTRAS+=("$1"); IMAGE_ONLY=1; shift ;;
+    --search-grounding) PROVIDER_EXTRAS+=("$1"); SEARCH_GROUNDING=1; shift ;;
+    --model) PROVIDER_EXTRAS+=("$1" "$2"); MODEL="$2"; FALLBACK_MODEL=""; shift 2 ;;
     *) echo "Unknown option: $1" >&2; usage ;;
   esac
 done
@@ -118,6 +119,8 @@ if [[ -z "${GEMINI_API_KEY:-}" ]]; then
 fi
 
 refuse_existing_output "$OUTPUT"
+# The gallery needs the original paths before the request takes private copies.
+GALLERY_INPUTS=(${INPUT_IMAGES[@]+"${INPUT_IMAGES[@]}"})
 snapshot_input_images
 
 build_request_body() {
@@ -188,7 +191,7 @@ check_request_fits() {
 use_remembered_fallback
 check_request_fits "$MODEL"
 echo "Calling Gemini API (model: ${MODEL}, mode: ${MODE})..." >&2
-display_pane_begin "$PROVIDER_NAME" "$MODEL" "$PROMPT"
+display_pane_begin "$PROVIDER_NAME" "$MODEL" "$PROMPT" "$OUTPUT"
 
 # send_request <model> — posts the body to this model's URL, which is where gemini takes the
 # model, and prints curl_with_retry's body and status. The body embeds the base64 image in edit

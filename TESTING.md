@@ -414,6 +414,12 @@ wait
 - After step 3 a toast at the bottom right of the wall names the run by the start of its prompt, reads `Copied the prompt.` and fades after 4 seconds, and the paste is the whole prompt
 - In step 4 the editor opens in the prompt's place in the inspector, showing the prompt from its first line, grown to fit it up to 16 lines, scrolling past that, and grows or shrinks as you type. Selecting the other run takes the editor away, and selecting the first run again brings it back with what you typed
 
+**Standalone provider:**
+
+1. From the plugin root, set the Gemini test stub to refuse the first request and return an image on later requests. Run `IMAGE_DISPLAY=gallery bash scripts/gemini.sh --mode generate --prompt bird --output bird.png` with both output paths free.
+2. Select the failed frame and use **Edit prompt** to resend with a different prompt. Check that the new run saves beside the requested output.
+3. Return to the original frame and click **Retry**. Check that the same run saves `bird.png-gemini.png` with the original prompt.
+
 **Edit prompt and Resend:**
 
 1. Select a frame of a run that `/generate-image` made and click **Edit prompt** in the inspector. The prompt opens in an editor, with an **Aspect ratio** and a **Size** menu set to the run's own (**Provider default** when it recorded none), and a button per provider with the run's own providers pressed
@@ -440,7 +446,7 @@ wait
 - Step 3 starts nothing: an error toast reads `xAI · “a paper boat”` over `<output base>-xai.png already exists, and nothing is overwritten`, and stays until you close it or click **Retry** again
 - After step 4 the frame shows Generating, then the image, in the same run, and `<output base>-xai.png` exists with mode `600`. The second click either finds no button or shows an error toast, naming the frame, that the run is still generating and that stays until you close it, and `resend-logs/` gains one log, not two
 - Step 5's dialog lists `<output base>-xai.png` with the run's other images, and **Delete** deletes it
-- A run whose process died while a provider was generating, a run still working, and a run from a single provider script show no **Retry** in the inspector for their failed frames
+- A run whose process died while a provider was generating, a run still working, and an older run without recorded arguments show no **Retry** in the inspector for their failed frames
 
 **A server of another version:**
 
