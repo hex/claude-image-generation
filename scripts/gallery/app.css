@@ -177,7 +177,7 @@ body {
   box-sizing: border-box; width: 16px; height: 16px;
   border: 1.5px solid currentColor; border-radius: 4px;
 }
-.toggle-check svg { width: 14px; height: 14px; visibility: hidden; }
+.toggle-check svg { width: 13px; height: 13px; visibility: hidden; fill: none; stroke: currentColor; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; }
 .provider-toggle[aria-pressed="true"] .toggle-check { background: var(--signal); border-color: var(--signal); color: var(--raise); }
 .provider-toggle[aria-pressed="true"] .toggle-check svg { visibility: visible; }
 .provider-toggle[aria-pressed="false"] { color: var(--ink-3); }

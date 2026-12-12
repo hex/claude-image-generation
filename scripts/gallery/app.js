@@ -1274,8 +1274,9 @@ function emptyLine(selected) {
   return 'No runs ' + (selected === null ? '' : 'from ' + selected + ' ') + 'have a frame from the providers turned on.';
 }
 
-// A check mark on a 24 by 24 square, drawn in a pressed provider toggle's box.
-const CHECK = 'M9.5 16.2 5.3 12l-1.4 1.4 5.6 5.6 11-11-1.4-1.4z';
+// A check mark on a 24 by 24 square, centred on it and stroked by app.css, drawn in a pressed provider
+// toggle's box.
+const CHECK = 'M5.5 12 9.5 16 18.5 7';
 
 // The toggles under Providers in the rail, one per provider, pressed while its frames show, its box
 // then checked.
