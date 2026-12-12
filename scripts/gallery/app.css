@@ -172,8 +172,14 @@ body {
   cursor: default;
 }
 .provider-toggle:hover { background: color-mix(in srgb, var(--matte) 55%, transparent); }
-.provider-toggle::after { content: ""; width: 10px; height: 10px; border: 1.5px solid currentColor; border-radius: 3px; }
-.provider-toggle[aria-pressed="true"]::after { background: currentColor; }
+.toggle-check {
+  display: grid; place-items: center;
+  box-sizing: border-box; width: 16px; height: 16px;
+  border: 1.5px solid currentColor; border-radius: 4px;
+}
+.toggle-check svg { width: 13px; height: 13px; visibility: hidden; fill: none; stroke: currentColor; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; }
+.provider-toggle[aria-pressed="true"] .toggle-check { background: var(--signal); border-color: var(--signal); color: var(--raise); }
+.provider-toggle[aria-pressed="true"] .toggle-check svg { visibility: visible; }
 .provider-toggle[aria-pressed="false"] { color: var(--ink-3); }
 .toggle-mark { display: grid; place-items: center; }
 .toggle-mark .provider-mark { width: 14px; height: 14px; margin: 0; }
@@ -394,7 +400,7 @@ body {
   resize: vertical;
   border: 1px solid var(--rule-strong); border-radius: 6px;
   background: var(--raise); color: var(--ink);
-  font: inherit; font-size: 17px; line-height: 1.4; font-weight: 500;
+  font: 14px/1.5 var(--mono);
 }
 .editor-prompt:focus { outline: 2px solid var(--signal); outline-offset: 1px; border-color: transparent; }
 .editor-shape { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin-top: 10px; font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
@@ -811,7 +817,7 @@ div.preview { cursor: default; }
 .inspector-prompt {
   max-height: 40vh; overflow-y: auto;
   margin: 0;
-  font-size: 14px; line-height: 1.45; font-weight: 500;
+  font: 13px/1.5 var(--mono);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   -webkit-user-select: text; user-select: text;

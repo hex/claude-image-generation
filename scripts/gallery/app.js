@@ -1274,10 +1274,16 @@ function emptyLine(selected) {
   return 'No runs ' + (selected === null ? '' : 'from ' + selected + ' ') + 'have a frame from the providers turned on.';
 }
 
-// The toggles under Providers in the rail, one per provider, pressed while its frames show.
+// A check mark on a 24 by 24 square, centred on it and stroked by app.css, drawn in a pressed provider
+// toggle's box.
+const CHECK = 'M5.5 12 9.5 16 18.5 7';
+
+// The toggles under Providers in the rail, one per provider, pressed while its frames show, its box
+// then checked.
 providerToggles.append(...PROVIDERS.map(([key, name]) => {
   const toggle = el('button', { type: 'button', class: 'provider-toggle', 'aria-pressed': String(providerShown(key)) },
-    el('span', { class: 'toggle-mark' }, providerMark(key)), el('span', { class: 'toggle-name', text: name }));
+    el('span', { class: 'toggle-mark' }, providerMark(key)), el('span', { class: 'toggle-name', text: name }),
+    el('span', { class: 'toggle-check' }, pathIcon(CHECK, 24)));
   toggle.addEventListener('click', () => {
     if (providersOff.has(key)) providersOff.delete(key);
     else providersOff.add(key);
