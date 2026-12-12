@@ -13,6 +13,10 @@ __retry_count_file() {
   printf '%s/image-retry.%s' "${TMPDIR:-/tmp}" "$$"
 }
 
+# A file under this PID is left from an earlier process that died before reading its count back;
+# a provider that dies before its first curl_with_retry would otherwise report that count as its own.
+rm -f "$(__retry_count_file)"
+
 # retry_attempts — prints how many retries the last curl_with_retry made, then forgets it.
 retry_attempts() {
   local f
