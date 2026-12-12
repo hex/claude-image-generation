@@ -119,6 +119,8 @@ gemini_image() {
     '{"completion_tokens":4175,"cost":0.04,"prompt_tokens":0,"total_tokens":4175}'
   assert_cost '{"basis": "reported", "usd": 0.000484}' openrouter google/gemini-nano-banana-3 \
     '{"prompt_tokens":10,"completion_tokens":1290,"cost":0.000484,"is_byok":false}'
+  # A charge of zero, given with a sign, is still zero.
+  assert_cost '{"basis": "reported", "usd": 0.0}' openrouter openai/gpt-image-2 '{"cost":-0.0}'
   assert_cost '{"basis": "none", "reason": "the response reported no cost", "usd": null}' openrouter openai/gpt-image-2 \
     '{"completion_tokens":4175,"prompt_tokens":0,"total_tokens":4175}'
   assert_cost '{"basis": "none", "reason": "the response reported no cost", "usd": null}' openrouter openai/gpt-image-2 'null'
@@ -229,11 +231,13 @@ image gallery: run 20261125T100000Z-00000000a1's cost record for openrouter does
   # The snapshot is JSON, which has no Infinity: a cost past what a float holds would stop the page.
   local dir="${BATS_TEST_TMPDIR}/runs/20261125T100000Z-00000000a1" usd reason
   write_finished_run "$dir"
-  for usd in 1e400 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 -0.04; do
+  for usd in 1e400 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 -0.04 -1e-400; do
     printf '{"model":"openai/gpt-image-2","image":"/out/picture-openrouter.png","usage":{"cost":%s}}\n' "$usd" \
       > "$dir/costs/openrouter.json"
     case "$usd" in
       -0.04) reason="the response reported a negative cost, -0.04 dollars" ;;
+      # Below zero by less than any float holds, so its float is -0.0.
+      -1e-400) reason="the response reported a negative cost, -1E-400 dollars" ;;
       *) reason="the response reported a cost too large to be a number of dollars" ;;
     esac
     run read_costs "$dir"

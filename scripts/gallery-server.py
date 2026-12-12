@@ -644,12 +644,14 @@ def estimate(provider, model, tokens, prices):
 
 def charge(basis, usd):
     """A frame's cost of usd dollars, a Decimal, on this basis, or no_cost when usd is not a finite
-    amount of zero or more: the snapshot is JSON, which has no Infinity, and no charge is negative."""
-    dollars = float(usd)
+    amount of zero or more: the snapshot is JSON, which has no Infinity, and no charge is negative.
+    The sign is read from the Decimal, since a float rounds an amount just below zero to -0.0."""
+    if usd < 0:
+        return no_cost("the response reported a negative cost, %s dollars" % usd)
+    # abs drops the sign of a negative zero, a charge of zero that would read as -$0.00.
+    dollars = float(abs(usd))
     if not math.isfinite(dollars):
         return no_cost("the response reported a cost too large to be a number of dollars")
-    if dollars < 0:
-        return no_cost("the response reported a negative cost, %s dollars" % usd)
     return {"basis": basis, "usd": dollars}
 
 
