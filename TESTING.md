@@ -416,7 +416,7 @@ wait
 
 **Standalone provider:**
 
-1. From the plugin root, set the Gemini test stub to refuse the first request and return an image on later requests. Run `IMAGE_DISPLAY=gallery bash scripts/gemini.sh --mode generate --prompt bird --output bird.png` with both output paths free.
+1. With the gallery page open (so its server already runs with your real keys), run from the plugin root `GEMINI_API_KEY=invalid IMAGE_DISPLAY=gallery bash scripts/gemini.sh --mode generate --prompt bird --output bird.png`, with `bird.png` and `bird.png-gemini.png` both free. The request fails on the bad key and the run shows a failed Gemini frame.
 2. Select the failed frame and use **Edit prompt** to resend with a different prompt. Check that the new run saves beside the requested output.
 3. Return to the original frame and click **Retry**. Check that the same run saves `bird.png-gemini.png` with the original prompt.
 

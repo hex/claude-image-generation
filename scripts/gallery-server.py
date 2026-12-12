@@ -426,8 +426,9 @@ SHAPE_FLAGS = {"aspect_ratio": ("--aspect-ratio",), "size": ("--image-size", "--
 
 
 def extra_words(extra):
-    """Standalone runs keep each word intact. For strings, run-all.sh reads the first line
-    and splits it on spaces and tabs."""
+    """The words run-all.sh hands a provider for its extra arguments: a list, as a provider script run
+    on its own records them, word for word; a string, as run-all.sh records its --<provider>-extra,
+    split as `read -ra` reads its first line, on spaces and tabs."""
     if isinstance(extra, list):
         return extra
     return [word for word in re.split(r"[ \t]+", extra.split("\n", 1)[0]) if word]
