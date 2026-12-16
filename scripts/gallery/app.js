@@ -1951,9 +1951,10 @@ function showing(name) {
 // Changes the panels' state, for the buttons, the pills, the keys, the drag's drop, the double-click
 // that puts the inspector home and the startup read of storage, and keeps the reader's place while the
 // wall's rows reflow to the width the panels leave them. At the top of the page the page stays at its
-// top, and scrolls only to bring the selected frame back into view when the rows push it off screen.
-// Further down, the selected frame stays where it is while it is on screen, else the first frame on
-// screen does. A toast says how to bring the panels back while \ hides them.
+// top. Further down, the selected frame stays where it is while it is on screen, else the first frame
+// on screen does. Either way, a selected frame that was on screen and that the change leaves off screen
+// or under a pill, the filmstrip or the docked inspector comes back into view, the page scrolling only
+// as far as it must. A toast says how to bring the panels back while \ hides them.
 function setPanels(change) {
   const atTop = window.scrollY <= 0;
   const node = selectedNode();
@@ -1964,7 +1965,7 @@ function setPanels(change) {
   showPanels();
   showFrameSize();
   keepPlace(anchor);
-  if (atTop && selectedShows && !onScreen(node)) node.scrollIntoView({ block: 'nearest' });
+  if (selectedShows && !onScreen(node)) node.scrollIntoView({ block: 'nearest' });
   rememberPanels();
   if (panels.hidden && !wasHidden) toast('panels', 'Panels hidden. Press \\ to bring them back.', { lasts: PANELS_TOAST_MS });
   else if (!panels.hidden && wasHidden) dismissToast('panels');

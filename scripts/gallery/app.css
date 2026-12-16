@@ -317,7 +317,7 @@ body {
   align-items: flex-start;
   gap: var(--gap);
 }
-.strips { margin-bottom: 24px; }
+.strips { margin-bottom: calc(24px + var(--dock-pill)); }
 .strips.small-frames { --gap: 4px; }
 .strips.by-day { display: block; --lead: 0px; }
 .by-day::after, .by-day .spine, .day:not(:has(.strip:not([hidden]))) { display: none; }
