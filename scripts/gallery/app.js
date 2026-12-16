@@ -68,6 +68,7 @@ const toastErrors = document.getElementById('toast-errors');
 const toastNews = document.getElementById('toast-news');
 const inspectorEditor = document.getElementById('inspector-editor');
 const inspector = document.querySelector('.inspector');
+const inspectorBar = inspector.querySelector('.pane-title');
 const inspectorCollapse = document.getElementById('inspector-collapse');
 const inspectorPill = document.getElementById('inspector-pill');
 const inspectorPillImage = document.getElementById('inspector-pill-image');
@@ -94,6 +95,7 @@ const FRAME_SIZE_KEY = 'gallery-frame-size';
 const SHAPES_KEY = 'gallery-image-shapes';
 const RAIL_KEY = 'gallery-rail';
 const INSPECTOR_KEY = 'gallery-inspector';
+const INSPECTOR_AT_KEY = 'gallery-inspector-at';
 // How many images' shapes the browser keeps: more than the server's 200 runs of four.
 const SHAPES_MOST = 1000;
 // The widest and the tallest shape a frame lays out at, width over height and its inverse: an
@@ -1874,9 +1876,15 @@ document.addEventListener('keydown', event => {
 
 // ── Panels ───────────────────────────────────────────────────────
 
-// The rail and the inspector, each open or collapsed to its pill, which the browser remembers, and
-// whether \ hides both, which lasts until \ again or a reload. Only setPanels changes it.
-const panels = { rail: 'open', inspector: 'open', hidden: false };
+// The rail and the inspector, each open or collapsed to its pill, and where the inspector was dropped
+// ({ left, top } in pixels, null at its home), which the browser remembers; and whether \ hides both,
+// which lasts until \ again or a reload. Only setPanels changes it.
+const panels = { rail: 'open', inspector: 'open', hidden: false, inspectorAt: null };
+// How much of the inspector's width stays in the window wherever it is dropped, and how far the
+// pointer moves on its title bar before a press becomes a drag, so a click or a double-click never
+// moves it.
+const INSPECTOR_KEPT = 120;
+const DRAG_START = 4;
 // Each panel with the button in its head that collapses it and the pill that opens it again.
 const PANELS = [
   { name: 'rail', node: rail, collapse: railCollapse, pill: railPill },
@@ -1890,10 +1898,23 @@ function savedPanels() {
     return {
       rail: localStorage.getItem(RAIL_KEY) === 'collapsed' ? 'collapsed' : 'open',
       inspector: localStorage.getItem(INSPECTOR_KEY) === 'collapsed' ? 'collapsed' : 'open',
+      inspectorAt: savedInspectorAt(),
     };
   } catch (error) {
     if (!(error instanceof DOMException)) throw error;
-    return { rail: 'open', inspector: 'open' };
+    return { rail: 'open', inspector: 'open', inspectorAt: null };
+  }
+}
+
+// Where the inspector was dropped: two finite numbers, else null, which starts it at its home, as a
+// saved value that does not parse or a browser that blocks site data does.
+function savedInspectorAt() {
+  try {
+    const at = JSON.parse(localStorage.getItem(INSPECTOR_AT_KEY));
+    return at !== null && typeof at === 'object' && Number.isFinite(at.left) && Number.isFinite(at.top) ? { left: at.left, top: at.top } : null;
+  } catch (error) {
+    if (!(error instanceof DOMException) && !(error instanceof SyntaxError)) throw error;
+    return null;
   }
 }
 
@@ -1903,6 +1924,8 @@ function rememberPanels() {
       if (state === 'collapsed') localStorage.setItem(key, state);
       else localStorage.removeItem(key);
     }
+    if (panels.inspectorAt) localStorage.setItem(INSPECTOR_AT_KEY, JSON.stringify(panels.inspectorAt));
+    else localStorage.removeItem(INSPECTOR_AT_KEY);
   } catch (error) {
     if (!(error instanceof DOMException)) throw error;
   }
@@ -1939,16 +1962,23 @@ function setPanels(change) {
   else if (!panels.hidden && wasHidden) dismissToast('panels');
 }
 
-// Marks the panels' state on the root, where app.css takes it, and makes a panel that does not show
-// inert. The focus, when it is in a panel that stops showing, goes to the panel's pill, or to the runs
-// when the pill does not show either; when it is on a pill that stops showing, it goes to the panel's
-// collapse button, or to the runs when the panel does not show or has no such button, as the rail's
-// rows of chips. Whether the rail shows depends on the window's width, so this runs again whenever
+// Marks the panels' state on the root, where app.css takes it, stands a dropped inspector where it
+// was dropped, as far as the window allows, and makes a panel that does not show inert. The focus,
+// when it is in a panel that stops showing, goes to the panel's pill, or to the runs when the pill
+// does not show either; when it is on a pill that stops showing, it goes to the panel's collapse
+// button, or to the runs when the panel does not show or has no such button, as the rail's rows of
+// chips. Whether the rail shows depends on the window's width, so this runs again whenever
 // the window changes size.
 function showPanels() {
   const root = document.documentElement;
   if (panels.hidden) root.dataset.panels = 'hidden';
   else delete root.dataset.panels;
+  if (panels.inspectorAt) {
+    root.dataset.inspectorMoved = '';
+    placeInspector(panels.inspectorAt);
+  } else {
+    delete root.dataset.inspectorMoved;
+  }
   for (const panel of PANELS) {
     if (panels[panel.name] === 'collapsed') root.dataset[panel.name] = 'collapsed';
     else delete root.dataset[panel.name];
@@ -1962,6 +1992,23 @@ function showPanels() {
     panel.node.inert = !shows.panel;
     for (const control of [panel.collapse, panel.pill]) control.setAttribute('aria-expanded', String(shows.panel));
   }
+}
+
+// Stands the inspector at a position, kept inside the window with at least INSPECTOR_KEPT pixels of
+// its width and its whole title bar, and gives the position it stands at. app.css reads it only in a
+// wide window, so it never moves a docked inspector. The width is the stylesheet's, not the drawn
+// one, which a collapsed or docked inspector does not have.
+function placeInspector(at) {
+  const style = getComputedStyle(document.documentElement);
+  const width = parseFloat(style.getPropertyValue('--inspector'));
+  const head = inspectorBar.offsetHeight + inspector.offsetHeight - inspector.clientHeight;
+  const placed = {
+    left: Math.min(Math.max(at.left, INSPECTOR_KEPT - width), document.documentElement.clientWidth - INSPECTOR_KEPT),
+    top: Math.max(0, Math.min(at.top, innerHeight - parseFloat(style.getPropertyValue('--edge')) - head)),
+  };
+  inspector.style.setProperty('--inspector-left', placed.left + 'px');
+  inspector.style.setProperty('--inspector-top', placed.top + 'px');
+  return placed;
 }
 
 // One panel collapsed, or opened again. While \ hides the panels, both come back, this one open.
@@ -1998,6 +2045,41 @@ for (const panel of PANELS) {
     panel.collapse.focus();
   });
 }
+
+// In a wide window a drag on the inspector's title bar, off its button, moves the inspector with the
+// pointer; it stays where it is dropped, and the wall takes the room it had at its home only then.
+// inspectorDrag holds where the press began, where the pointer holds the inspector and where the drag
+// has put it, null until the pointer has moved DRAG_START pixels. A press that never got that far
+// changes nothing, and a drag the browser cancels puts the inspector back where it stood. A
+// double-click on the title bar puts the inspector home and forgets where it was.
+let inspectorDrag = null;
+inspectorBar.addEventListener('pointerdown', event => {
+  if (event.button !== 0 || !event.isPrimary || event.target.closest('button') || widthBand() !== 'wide') return;
+  const box = inspector.getBoundingClientRect();
+  inspectorBar.setPointerCapture(event.pointerId);
+  inspectorDrag = { pointer: event.pointerId, x: event.clientX, y: event.clientY, dx: event.clientX - box.left, dy: event.clientY - box.top, at: null };
+});
+inspectorBar.addEventListener('pointermove', event => {
+  if (!inspectorDrag || event.pointerId !== inspectorDrag.pointer) return;
+  if (!inspectorDrag.at && Math.hypot(event.clientX - inspectorDrag.x, event.clientY - inspectorDrag.y) < DRAG_START) return;
+  inspectorDrag.at = placeInspector({ left: event.clientX - inspectorDrag.dx, top: event.clientY - inspectorDrag.dy });
+  inspector.classList.add('dragging');
+});
+for (const type of ['pointerup', 'pointercancel']) {
+  inspectorBar.addEventListener(type, event => {
+    if (!inspectorDrag || event.pointerId !== inspectorDrag.pointer) return;
+    const at = inspectorDrag.at;
+    inspectorDrag = null;
+    if (!at) return;
+    if (type === 'pointerup') setPanels({ inspectorAt: at });
+    else showPanels();
+    inspector.classList.remove('dragging');
+  });
+}
+inspectorBar.addEventListener('dblclick', event => {
+  if (!panels.inspectorAt || event.target.closest('button') || widthBand() !== 'wide') return;
+  setPanels({ inspectorAt: null });
+});
 
 // A thumbnail the pill cannot load leaves the pill with its word alone.
 inspectorPillImage.addEventListener('error', () => {

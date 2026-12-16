@@ -8,6 +8,7 @@ cover the versions up to 2026.9.1.
 ## Unreleased
 
 ### Added
+- Moving the gallery's inspector: in a window wider than 900 pixels, drag it by its title bar and it stays where you drop it, at least 120 pixels of its width and its whole title bar inside the window, and the wall takes the room it had at the top right. A double-click on the title bar puts it back. The browser remembers where you dropped it, and a narrower window docks it as before and keeps that place for when the window widens.
 - Collapsing the gallery's panels: the button in a panel's title row, [ for the rail and ] for the inspector, collapses the panel to a pill in its corner, and the wall takes its room. The rail's pill shows the project in view, the inspector's a thumbnail of the selected image. A click on the pill, or the key again, opens the panel. \ hides both panels and their pills, the docked inspector too, until you press it again. The selected frame keeps its place on screen as the rows reflow. The browser remembers the panels you collapsed; one that blocks site data starts with both open.
 
 ### Changed

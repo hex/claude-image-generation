@@ -4,8 +4,10 @@
    a filmstrip of every run along its foot; over the wall two panels, the rail of projects at the top
    left and the inspector at the top right, with the selected frame large, its prompt, facts and
    actions. Each panel collapses to a pill in its corner, and the wall keeps clear of a panel while it
-   is open. Light and dark come from one set of tokens: light-dark() picks a value by the
-   color-scheme, which follows the system under Auto and is fixed by the rail's Light and Dark. */
+   is open. The inspector moves by its title bar: dropped away from its corner it stands over the
+   wall, which keeps no room for it then. Light and dark come from one set of tokens: light-dark()
+   picks a value by the color-scheme, which follows the system under Auto and is fixed by the rail's
+   Light and Dark. */
 :root {
   color-scheme: light dark;
   --canvas: light-dark(#f4f4f2, #121213);
@@ -32,10 +34,10 @@
   --rail: 200px;
   --inspector: 340px;
   /* How far the wall keeps clear of the panels: of the open rail on the left, of the open inspector
-     on the right and of a pill at the top; and the height of the inspector docked along the window's
-     foot in a narrower window (none in a wide one). The new-run chip centres between the two sides,
-     and the toasts keep clear of the right and the foot. The rules below set each by the panels'
-     state and the window's width. */
+     at its home on the right and of a pill at the top; and the height of the inspector docked along
+     the window's foot in a narrower window (none in a wide one). The new-run chip centres between
+     the two sides, and the toasts keep clear of the right and the foot. The rules below set each by
+     the panels' state and the window's width. */
   --reserve-left: calc(var(--edge) + var(--rail));
   --reserve-right: calc(var(--edge) + var(--inspector));
   --reserve-top: 0px;
@@ -48,9 +50,10 @@
 :root[data-theme="dark"] { color-scheme: dark; }
 
 /* app.js marks the panels' state on the root: data-rail and data-inspector "collapsed" while that
-   panel is a pill, data-panels "hidden" while \ hides both panels and their pills. */
+   panel is a pill, data-panels "hidden" while \ hides both panels and their pills, and
+   data-inspector-moved while the inspector stands where it was dropped. */
 :root[data-rail="collapsed"], :root[data-panels="hidden"] { --reserve-left: 0px; }
-:root[data-inspector="collapsed"], :root[data-panels="hidden"] { --reserve-right: 0px; }
+:root[data-inspector="collapsed"], :root[data-inspector-moved], :root[data-panels="hidden"] { --reserve-right: 0px; }
 @media (min-width: 721px) {
   :root[data-rail="collapsed"]:not([data-panels="hidden"]) { --reserve-top: calc(var(--edge) + var(--pill)); }
 }
@@ -972,6 +975,22 @@ div.preview { cursor: default; }
     transform: scale(.96) translateX(-8px);
     --fade-out: 180ms;
   }
+}
+
+/* In a window wider than 900 pixels the inspector moves by its title bar. Dropped away from its home,
+   and while it is dragged, it stands where app.js puts it (--inspector-left and --inspector-top),
+   as tall as what it holds down to the window's foot. A narrower window docks it, and the position
+   comes back when the window widens. */
+@media (min-width: 901px) {
+  .pane-title { cursor: grab; touch-action: none; }
+  :root[data-inspector-moved] .inspector, .inspector.dragging {
+    left: var(--inspector-left);
+    top: var(--inspector-top);
+    right: auto;
+    max-height: calc(100vh - var(--inspector-top) - var(--edge));
+  }
+  .inspector.dragging { box-shadow: 0 16px 40px -8px rgb(0 0 0 / .35), 0 2px 6px -2px rgb(0 0 0 / .16); }
+  .inspector.dragging .pane-title { cursor: grabbing; }
 }
 
 /* ── Loupe ─────────────────────────────────────────────────────── */
