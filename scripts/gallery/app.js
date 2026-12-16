@@ -68,6 +68,14 @@ const toastErrors = document.getElementById('toast-errors');
 const toastNews = document.getElementById('toast-news');
 const inspectorEditor = document.getElementById('inspector-editor');
 const inspector = document.querySelector('.inspector');
+const inspectorBar = inspector.querySelector('.pane-title');
+const inspectorCollapse = document.getElementById('inspector-collapse');
+const inspectorPill = document.getElementById('inspector-pill');
+const inspectorPillImage = document.getElementById('inspector-pill-image');
+const rail = document.getElementById('rail');
+const railCollapse = document.getElementById('rail-collapse');
+const railPill = document.getElementById('rail-pill');
+const railPillProject = document.getElementById('rail-pill-project');
 const film = document.getElementById('film');
 const filmList = document.getElementById('film-list');
 
@@ -85,6 +93,9 @@ const THEME_KEY = 'gallery-theme';
 const PROVIDERS_OFF_KEY = 'gallery-providers-off';
 const FRAME_SIZE_KEY = 'gallery-frame-size';
 const SHAPES_KEY = 'gallery-image-shapes';
+const RAIL_KEY = 'gallery-rail';
+const INSPECTOR_KEY = 'gallery-inspector';
+const INSPECTOR_AT_KEY = 'gallery-inspector-at';
 // How many images' shapes the browser keeps: more than the server's 200 runs of four.
 const SHAPES_MOST = 1000;
 // The widest and the tallest shape a frame lays out at, width over height and its inverse: an
@@ -124,10 +135,11 @@ const LOUPE_ZOOM_MOST = 8;
 // How far Shift and an arrow key move an image larger than the loupe: a tenth of the room it has.
 const LOUPE_PAN_STEP = 0.1;
 // How long a toast that reports no error stays: that a resend started, that a copy went to the
-// clipboard, that the page is live again.
+// clipboard, that the page is live again, that \ hid the panels.
 const RESEND_TOAST_MS = 10000;
 const COPY_TOAST_MS = 4000;
 const LIVE_TOAST_MS = 3000;
+const PANELS_TOAST_MS = 4000;
 // How long a toast takes to come in or go, and how many capped toasts show at once: past that the
 // oldest of them goes.
 const TOAST_MS = 160;
@@ -1090,8 +1102,8 @@ async function resend(entry) {
 // ── Toasts ───────────────────────────────────────────────────────
 
 // key -> { node, text, about, error, lasts, capped, timer }, oldest first. A source shows one toast
-// under its own key: the connection, the server's version, a copy, a run ('run:', 'resend:' and
-// 'editor:' and its id) or a frame ('frame:' and its run's id and provider).
+// under its own key: the connection, the server's version, a copy, the panels \ hides, a run ('run:',
+// 'resend:' and 'editor:' and its id) or a frame ('frame:' and its run's id and provider).
 const toasts = new Map();
 
 // A run as a toast names it: its prompt cut short, or its project when it has none.
@@ -1254,6 +1266,7 @@ function applyFilter() {
   film.hidden = shown === 0;
   const session = selected !== null && runs.find(run => run.cwd === selected);
   here.textContent = selected === null ? 'All projects' : session ? session.session : selected;
+  railPillProject.textContent = here.textContent;
   deleteProject.hidden = !runs.some(run => run.cwd === selected && run.status !== 'live');
   const gone = goneRuns().length;
   clearGone.hidden = !gone;
@@ -1409,12 +1422,17 @@ function stepRun(direction) {
   if (id !== undefined) selectRun(strips.get(id), { scroll: 'run', focus: film.contains(document.activeElement) ? 'film' : 'cell' });
 }
 
-// Whether a frame shows whole in the part of the window the wall has: above the filmstrip and the
-// inspector when it is docked along the window's foot.
+// Whether a frame shows whole in the part of the window the wall has: below a pill at the top, above
+// the filmstrip, and above the inspector while it is docked along the window's foot, or above its pill
+// while that shows instead. A wide window's open inspector does not count: the wall keeps clear of it
+// at its home and runs under it once it is dropped elsewhere.
 function onScreen(node) {
   const box = node.getBoundingClientRect();
-  const covers = [film, inspector].map(cover => cover.getBoundingClientRect()).filter(cover => cover.height > 0 && cover.top > 0);
-  return box.top >= 0 && box.bottom <= Math.min(innerHeight, ...covers.map(cover => cover.top));
+  const wide = widthBand() === 'wide';
+  const inspectorShows = showing('inspector');
+  const pillsAbove = [showing('rail').pill && railPill, wide && inspectorShows.pill && inspectorPill].filter(Boolean);
+  const covers = [film, !wide && inspectorShows.panel && inspector, !wide && inspectorShows.pill && inspectorPill].filter(Boolean).map(cover => cover.getBoundingClientRect()).filter(cover => cover.height > 0 && cover.top > 0);
+  return box.top >= Math.max(0, ...pillsAbove.map(pill => pill.getBoundingClientRect().bottom)) && box.bottom <= Math.min(innerHeight, ...covers.map(cover => cover.top));
 }
 
 // The frame a row up (direction -1) or down (1) from the one at at: in the nearest row of frames that
@@ -1513,6 +1531,11 @@ function renderInspector() {
     inspectorSubject = subject;
     inspectorTop = refill(inspectorTop, entry ? inspectorHead(entry, card) : [emptyInspector()], same);
     inspectorBottom = refill(inspectorBottom, entry ? inspectorFacts(entry, card, file) : [], same);
+    // The inspector's pill shows a thumbnail of the frame's image, when it has one.
+    const imaged = card && hasImage(entry, card);
+    inspectorPillImage.hidden = !imaged;
+    if (imaged) inspectorPillImage.src = imageUrl(entry.run, card);
+    else inspectorPillImage.removeAttribute('src');
   }
   showRecency();
   placeEditor();
@@ -1852,6 +1875,224 @@ document.addEventListener('keydown', event => {
   if (step > 0) frameSizeInput.stepUp();
   else frameSizeInput.stepDown();
   resizeFrames(Number(frameSizeInput.value), null);
+});
+
+// ── Panels ───────────────────────────────────────────────────────
+
+// The rail and the inspector, each open or collapsed to its pill, and where the inspector was dropped
+// ({ left, top } in pixels, null at its home), which the browser remembers; and whether \ hides both,
+// which lasts until \ again or a reload. Only setPanels changes it.
+const panels = { rail: 'open', inspector: 'open', hidden: false, inspectorAt: null };
+// How much of the inspector's width stays in the window wherever it is dropped, and how far the
+// pointer moves on its title bar before a press becomes a drag, so a click or a double-click never
+// moves it.
+const INSPECTOR_KEPT = 120;
+const DRAG_START = 4;
+// Each panel with the button in its head that collapses it and the pill that opens it again.
+const PANELS = [
+  { name: 'rail', node: rail, collapse: railCollapse, pill: railPill },
+  { name: 'inspector', node: inspector, collapse: inspectorCollapse, pill: inspectorPill },
+];
+
+// A browser that blocks site data throws on any use of localStorage. The page then starts with both
+// panels open, and a panel collapsed on it stays so until the page reloads.
+function savedPanels() {
+  try {
+    return {
+      rail: localStorage.getItem(RAIL_KEY) === 'collapsed' ? 'collapsed' : 'open',
+      inspector: localStorage.getItem(INSPECTOR_KEY) === 'collapsed' ? 'collapsed' : 'open',
+      inspectorAt: savedInspectorAt(),
+    };
+  } catch (error) {
+    if (!(error instanceof DOMException)) throw error;
+    return { rail: 'open', inspector: 'open', inspectorAt: null };
+  }
+}
+
+// Where the inspector was dropped: two finite numbers, else null, which starts it at its home, as a
+// saved value that does not parse or a browser that blocks site data does.
+function savedInspectorAt() {
+  try {
+    const at = JSON.parse(localStorage.getItem(INSPECTOR_AT_KEY));
+    return at !== null && typeof at === 'object' && Number.isFinite(at.left) && Number.isFinite(at.top) ? { left: at.left, top: at.top } : null;
+  } catch (error) {
+    if (!(error instanceof DOMException) && !(error instanceof SyntaxError)) throw error;
+    return null;
+  }
+}
+
+function rememberPanels() {
+  try {
+    for (const [key, state] of [[RAIL_KEY, panels.rail], [INSPECTOR_KEY, panels.inspector]]) {
+      if (state === 'collapsed') localStorage.setItem(key, state);
+      else localStorage.removeItem(key);
+    }
+    if (panels.inspectorAt) localStorage.setItem(INSPECTOR_AT_KEY, JSON.stringify(panels.inspectorAt));
+    else localStorage.removeItem(INSPECTOR_AT_KEY);
+  } catch (error) {
+    if (!(error instanceof DOMException)) throw error;
+  }
+}
+
+// The window's width band, as app.css sets it: 'wide'; 'docked', where the inspector docks along the
+// window's foot; or 'narrow', where the rail is rows of chips over the wall as well.
+function widthBand() {
+  return getComputedStyle(document.documentElement).getPropertyValue('--band').trim();
+}
+
+// Whether a panel shows and whether its pill does. In a narrow window the rail is rows of chips,
+// which always show, and it has no pill.
+function showing(name) {
+  if (name === 'rail' && widthBand() === 'narrow') return { panel: true, pill: false };
+  const collapsed = panels[name] === 'collapsed';
+  return { panel: !collapsed && !panels.hidden, pill: collapsed && !panels.hidden };
+}
+
+// Changes the panels' state, for the buttons, the pills, the keys, the drag's drop, the double-click
+// that puts the inspector home and the startup read of storage, and keeps the reader's place while the
+// wall's rows reflow to the width the panels leave them. At the top of the page the page stays at its
+// top. Further down, the selected frame stays where it is while it is on screen, else the first frame
+// on screen does. Either way, a selected frame that was on screen and that the change leaves off screen
+// or under a pill, the filmstrip or the docked inspector comes back into view, the page scrolling only
+// as far as it must. A toast says how to bring the panels back while \ hides them.
+function setPanels(change) {
+  const atTop = window.scrollY <= 0;
+  const node = selectedNode();
+  const selectedShows = node ? onScreen(node) : false;
+  const anchor = atTop ? null : selectedShows ? { cell: selection, top: node.getBoundingClientRect().top } : scrollAnchor();
+  const wasHidden = panels.hidden;
+  Object.assign(panels, change);
+  showPanels();
+  showFrameSize();
+  keepPlace(anchor);
+  if (selectedShows && !onScreen(node)) node.scrollIntoView({ block: 'nearest' });
+  rememberPanels();
+  if (panels.hidden && !wasHidden) toast('panels', 'Panels hidden. Press \\ to bring them back.', { lasts: PANELS_TOAST_MS });
+  else if (!panels.hidden && wasHidden) dismissToast('panels');
+}
+
+// Marks the panels' state on the root, where app.css takes it, stands a dropped inspector where it
+// was dropped, as far as the window allows, and makes a panel that does not show inert. The focus,
+// when it is in a panel that stops showing, goes to the panel's pill, or to the runs when the pill
+// does not show either; when it is on a pill that stops showing, it goes to the panel's collapse
+// button, or to the runs when the panel does not show or has no such button, as the rail's rows of
+// chips. Whether the rail shows depends on the window's width, so this runs again whenever
+// the window changes size.
+function showPanels() {
+  const root = document.documentElement;
+  if (panels.hidden) root.dataset.panels = 'hidden';
+  else delete root.dataset.panels;
+  if (panels.inspectorAt) {
+    root.dataset.inspectorMoved = '';
+    placeInspector(panels.inspectorAt);
+  } else {
+    delete root.dataset.inspectorMoved;
+  }
+  for (const panel of PANELS) {
+    if (panels[panel.name] === 'collapsed') root.dataset[panel.name] = 'collapsed';
+    else delete root.dataset[panel.name];
+    const shows = showing(panel.name);
+    const focused = document.activeElement;
+    if (!shows.panel && panel.node.contains(focused)) (shows.pill ? panel.pill : runsArea).focus({ preventScroll: true });
+    panel.node.inert = !shows.panel;
+    if (!shows.pill && focused === panel.pill) {
+      if (shows.panel) panel.collapse.focus({ preventScroll: true });
+      if (document.activeElement !== panel.collapse) runsArea.focus({ preventScroll: true });
+    }
+    for (const control of [panel.collapse, panel.pill]) control.setAttribute('aria-expanded', String(shows.panel));
+  }
+}
+
+// Stands the inspector at a position, kept inside the window with at least INSPECTOR_KEPT pixels of
+// its width and its whole title bar, and gives the position it stands at. app.css reads it only in a
+// wide window, so it never moves a docked inspector. The width is the stylesheet's, not the drawn
+// one, which a collapsed or docked inspector does not have.
+function placeInspector(at) {
+  const style = getComputedStyle(document.documentElement);
+  const width = parseFloat(style.getPropertyValue('--inspector'));
+  const head = inspectorBar.offsetHeight + inspector.offsetHeight - inspector.clientHeight;
+  const placed = {
+    left: Math.min(Math.max(at.left, INSPECTOR_KEPT - width), document.documentElement.clientWidth - INSPECTOR_KEPT),
+    top: Math.max(0, Math.min(at.top, innerHeight - parseFloat(style.getPropertyValue('--edge')) - head)),
+  };
+  inspector.style.setProperty('--inspector-left', placed.left + 'px');
+  inspector.style.setProperty('--inspector-top', placed.top + 'px');
+  return placed;
+}
+
+// One panel collapsed, or opened again. While \ hides the panels, both come back, this one open.
+function togglePanel(name) {
+  setPanels(panels.hidden ? { hidden: false, [name]: 'open' } : { [name]: panels[name] === 'open' ? 'collapsed' : 'open' });
+}
+
+// [ collapses the rail to its pill and opens it again, ] does the same for the inspector, and \ hides
+// both panels and their pills and brings them back as they were, while the focus is in no text field,
+// menu, slider, radio button or prompt editor, nor on the editor's slot, and neither the loupe nor a
+// dialog is open. [ does nothing in a narrow window, where the rail is rows of chips. A held key acts
+// once.
+const PANEL_KEYS = {
+  '[': () => {
+    if (widthBand() !== 'narrow') togglePanel('rail');
+  },
+  ']': () => togglePanel('inspector'),
+  '\\': () => setPanels({ hidden: !panels.hidden }),
+};
+document.addEventListener('keydown', event => {
+  const act = PANEL_KEYS[event.key];
+  if (!act || event.metaKey || event.ctrlKey || event.altKey || !loupe.hidden || confirmDialog.open) return;
+  if (event.target instanceof Element && event.target.closest('input, textarea, select, .editor, #inspector-editor')) return;
+  event.preventDefault();
+  if (!event.repeat) act();
+});
+
+// A panel's collapse button collapses it to its pill. The pill opens it again and puts the focus on
+// that button.
+for (const panel of PANELS) {
+  panel.collapse.addEventListener('click', () => setPanels({ [panel.name]: 'collapsed' }));
+  panel.pill.addEventListener('click', () => {
+    setPanels({ [panel.name]: 'open' });
+    panel.collapse.focus();
+  });
+}
+
+// In a wide window a drag on the inspector's title bar, off its button, moves the inspector with the
+// pointer; it stays where it is dropped, and the wall takes the room it had at its home only then.
+// inspectorDrag holds where the press began, where the pointer holds the inspector and where the drag
+// has put it, null until the pointer has moved DRAG_START pixels. A press that never got that far
+// changes nothing, and a drag the browser cancels puts the inspector back where it stood. A
+// double-click on the title bar puts the inspector home and forgets where it was.
+let inspectorDrag = null;
+inspectorBar.addEventListener('pointerdown', event => {
+  if (event.button !== 0 || !event.isPrimary || event.target.closest('button') || widthBand() !== 'wide') return;
+  const box = inspector.getBoundingClientRect();
+  inspectorBar.setPointerCapture(event.pointerId);
+  inspectorDrag = { pointer: event.pointerId, x: event.clientX, y: event.clientY, dx: event.clientX - box.left, dy: event.clientY - box.top, at: null };
+});
+inspectorBar.addEventListener('pointermove', event => {
+  if (!inspectorDrag || event.pointerId !== inspectorDrag.pointer) return;
+  if (!inspectorDrag.at && Math.hypot(event.clientX - inspectorDrag.x, event.clientY - inspectorDrag.y) < DRAG_START) return;
+  inspectorDrag.at = placeInspector({ left: event.clientX - inspectorDrag.dx, top: event.clientY - inspectorDrag.dy });
+  inspector.classList.add('dragging');
+});
+for (const type of ['pointerup', 'pointercancel']) {
+  inspectorBar.addEventListener(type, event => {
+    if (!inspectorDrag || event.pointerId !== inspectorDrag.pointer) return;
+    const at = inspectorDrag.at;
+    inspectorDrag = null;
+    if (!at) return;
+    if (type === 'pointerup') setPanels({ inspectorAt: at });
+    else showPanels();
+    inspector.classList.remove('dragging');
+  });
+}
+inspectorBar.addEventListener('dblclick', event => {
+  if (!panels.inspectorAt || event.target.closest('button') || widthBand() !== 'wide') return;
+  setPanels({ inspectorAt: null });
+});
+
+// A thumbnail the pill cannot load leaves the pill with its word alone.
+inspectorPillImage.addEventListener('error', () => {
+  inspectorPillImage.hidden = true;
 });
 
 // ── Deleting ─────────────────────────────────────────────────────
@@ -2600,6 +2841,10 @@ for (const input of groupInputs) {
     selectedNode()?.scrollIntoView({ block: 'nearest' });
   });
 }
+
+// The panels as the browser remembers them. Whether the rail is a panel follows the window's width.
+setPanels(savedPanels());
+window.addEventListener('resize', showPanels);
 
 // The page's clock: the times, the retry countdowns and the seconds of frames at work, on the wall
 // and in the inspector.

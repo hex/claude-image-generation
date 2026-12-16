@@ -485,15 +485,39 @@ wait
 
 1. Run `/generate-image a glass bird, with xAI only`, then `/generate-image a clay bowl, with OpenAI and OpenRouter only`, then `/generate-image a wide banner, aspect ratio 21:9`
 2. Reload the page
-3. Narrow the window to less than 900 pixels, then to less than 720 pixels, then widen it again
+3. Narrow the window to 900 pixels or narrower, then to 720 pixels or narrower, then widen it again
 
 **Expected:**
 
-- The page shows the rail on the left, the wall in the middle, the inspector on the right and the filmstrip along the wall's foot. The wall's rows hold the frames of several runs, newest run first, and each row fills the wall's width edge to edge
+- The page shows the wall with the filmstrip along its foot, and two panels that float over the wall: the rail at its top left and the inspector at its top right, each as tall as what it holds. The wall keeps clear of both. The wall's rows hold the frames of several runs, newest run first, and each row fills the wall's width edge to edge
 - Each frame has its image's shape: the 21:9 run's frames are wide and short, and a square image is square. A slim spine stands at the left of each run's first frame, with the run's state mark, its start time and the first words of its prompt; pointing at a frame lights its run's spine. The xAI run shows one frame, and the second run shows OpenAI then OpenRouter
 - Before an image loads, its frame takes the shape the run asked for, and once it loads, its own. After step 2 the wall lays out at once at the images' shapes, with no frame changing shape as its image loads
 - A frame with an image shows nothing but the image; pointing at it shows the caption over its foot. Each caption, and each toggle under Providers, shows the provider's mark before its name in the text's color, in light and in dark: the four-pointed star for Gemini, the Blossom for OpenAI, the SpaceX X with its swoosh for xAI, and the arrows for OpenRouter
-- In step 3, below 900 pixels the inspector docks along the window's foot and the filmstrip stands over it; below 720 pixels the filmstrip hides and the rail turns into rows of chips
+- In step 3, at 900 pixels or narrower the inspector docks along the window's foot, the filmstrip stands over it, and the rail still floats at the top left; at 720 pixels or narrower the filmstrip hides and the rail turns into rows of chips
+
+**Panels:**
+
+1. In a window about 1600 pixels wide, scroll to the top and select the first frame. Click the button at the right of the rail's title row, then click the rail's pill. Do the same with the inspector's button and its pill
+2. Click a frame, then press [ twice and ] twice. Tab to the inspector's collapse button and press Enter, then press ] with the focus on its pill
+3. Press [ to collapse the rail, then press \ with the focus still on the inspector's collapse button. Wait for the toast to go and press \ again. Press \ once more, then ]
+4. Collapse the inspector too, then press Tab from the rail's pill until the focus comes back round
+5. Open both panels. At the top of the page, select the first frame, press [, and start a run from another session. Then press [ to open the rail, select a frame in the lowest row that shows whole, and press [ again
+6. Scroll down, select a frame in the middle of the window, and press [ twice. Then, with the rail collapsed, press Up until a run's first frame scrolls in from the top
+7. Drag the inspector by its title bar to the middle of the window and let go. Then drag it as far as it goes past the window's left edge, then past its top. Reload the page, with the rail still collapsed, then double-click the inspector's title bar
+8. Drag the inspector to the middle of the window again, then narrow the window to 899 pixels. Try to drag the inspector by its title bar, click **Copy prompt** and press ] before the toast fades. Scroll to the end of the wall, select a frame in the lowest row that shows whole, then click the inspector's pill. Narrow the window to 719 pixels and press [, then widen it to 1600 pixels again
+9. Block site data for the page's address in the browser's site settings and reload the page. Collapse the rail and reload again, then allow site data again
+
+**Expected:**
+
+- In step 1 the rail fades to a pill at the window's top left with the wall's mark, Gallery and the project in view. The wall widens into the rail's room, its top line moves down below the pill, and the page stays at its top. A click on the pill opens the rail and puts the focus on its collapse button. The inspector does the same at the top right, and its pill shows a thumbnail of the selected frame's image and Inspector
+- In step 2 [ collapses the rail and opens it again, and ] does the same for the inspector, and the focus does not move. Enter on the collapse button collapses the inspector and the focus goes to its pill; ] on the pill opens the inspector and the focus goes to its collapse button
+- In step 3 \ hides the rail's pill and the inspector, the wall takes the window's whole width, the focus goes to the wall, and a toast reads `Panels hidden. Press \ to bring them back.` and fades after 4 seconds. \ again brings back the rail's pill and the open inspector. After the third \, ] brings them back too, with the inspector open
+- In step 4 Tab reaches both pills and never a project, a toggle, a switch or a button of a collapsed panel
+- In step 5 the page stays at its top after the first [, with the top line in full below the rail's pill, and the new run shows at the top of the wall with no `N new` chip. After the last [, the page scrolls only when the rows pushed the selected frame off screen, and then just far enough to show it whole
+- In step 6 the selected frame keeps its place on screen each time while the rows around it reflow. Up stops with the run's first frame below the rail's pill, its spine's mark in full view
+- In step 7 the inspector follows the pointer and stays where you let it go, and the wall takes the room it had at the top right. Past the left edge at least 120 pixels of its width stay in the window, and past the top its whole title bar does. After the reload the rail is still collapsed and the inspector stands where you last dropped it. The double-click puts it back at the top right, and the wall makes room for it again
+- In step 8 at 899 pixels the inspector docks along the window's foot with the filmstrip over it, its title bar does not drag, and the rail's pill stays at the top left. ] collapses the inspector to a pill at the window's bottom right, above the filmstrip, and the wall takes its room along the foot. The toast stands above that pill. At the end of the wall the last row stops above the pill, and the click on the pill opens the inspector and scrolls the page just far enough that the selected frame shows whole above the filmstrip. At 719 pixels the filmstrip hides, the rail shows as rows of chips, and [ does nothing. Back at 1600 pixels the rail's pill shows again and the inspector stands where you dropped it
+- In step 9 both panels start open and the inspector at the top right. The rail collapses, and the second reload opens it again
 
 **Group by day:**
 
