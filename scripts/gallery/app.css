@@ -35,13 +35,15 @@
   --inspector: 340px;
   /* How far the wall keeps clear of the panels: of the open rail on the left, of the open inspector
      at its home on the right and of a pill at the top; and the height of the inspector docked along
-     the window's foot in a narrower window (none in a wide one). The new-run chip centres between
-     the two sides, and the toasts keep clear of the right and the foot. The rules below set each by
-     the panels' state and the window's width. */
+     the window's foot in a narrower window (none in a wide one). --dock-pill is the room the docked
+     inspector's pill takes above the filmstrip while it shows. The new-run chip centres between the
+     two sides, and the toasts keep clear of the right and the foot. The rules below set each by the
+     panels' state and the window's width. */
   --reserve-left: calc(var(--edge) + var(--rail));
   --reserve-right: calc(var(--edge) + var(--inspector));
   --reserve-top: 0px;
   --dock: 0px;
+  --dock-pill: 0px;
   /* The window's width band, which app.js reads: wide; docked, where the inspector docks along the
      window's foot; or narrow, where the rail is rows of chips over the wall as well. */
   --band: wide;
@@ -54,10 +56,10 @@
    data-inspector-moved while the inspector stands where it was dropped. */
 :root[data-rail="collapsed"], :root[data-panels="hidden"] { --reserve-left: 0px; }
 :root[data-inspector="collapsed"], :root[data-inspector-moved], :root[data-panels="hidden"] { --reserve-right: 0px; }
-@media (min-width: 721px) {
+@media (width > 720px) {
   :root[data-rail="collapsed"]:not([data-panels="hidden"]) { --reserve-top: calc(var(--edge) + var(--pill)); }
 }
-@media (min-width: 901px) {
+@media (width > 900px) {
   :root[data-inspector="collapsed"]:not([data-panels="hidden"]) { --reserve-top: calc(var(--edge) + var(--pill)); }
 }
 
@@ -522,7 +524,7 @@ body {
 
 /* A frame's width: its shape times the row height, grown with the row (see .strips). A run's first
    frame also holds the room its spine stands in. The keys that move the selection and the filmstrip
-   scroll a frame clear of whatever covers the window's foot. */
+   scroll a frame clear of a pill at the top and of whatever covers the window's foot. */
 .frame {
   --ratio: 1;
   min-width: 0;
@@ -534,7 +536,7 @@ body {
   flex-basis: calc(var(--ratio) * var(--frame-size) + var(--lead));
   max-width: calc(var(--ratio) * var(--frame-size) * 1.6 + var(--lead));
 }
-.frame, .run-slot { scroll-margin: 12px 0 calc(var(--dock) + var(--film-height, 0px) + 12px); }
+.frame, .run-slot { scroll-margin: calc(12px + var(--reserve-top)) 0 calc(var(--dock) + var(--film-height, 0px) + var(--dock-pill) + 12px); }
 .tile { position: relative; }
 
 /* The plate is the image's own shape, on the matte: one button whatever the frame shows, which
@@ -967,7 +969,7 @@ div.preview { cursor: default; }
   transform: scale(.96) translateX(8px);
   --fade-out: 180ms;
 }
-@media (min-width: 721px) {
+@media (width > 720px) {
   :root[data-rail="collapsed"]:not([data-panels="hidden"]) .rail-pill { visibility: visible; opacity: 1; --fade-out: 0s; }
   :root[data-rail="collapsed"] .rail, :root[data-panels="hidden"] .rail {
     visibility: hidden;
@@ -981,7 +983,7 @@ div.preview { cursor: default; }
    and while it is dragged, it stands where app.js puts it (--inspector-left and --inspector-top),
    as tall as what it holds down to the window's foot. A narrower window docks it, and the position
    comes back when the window widens. */
-@media (min-width: 901px) {
+@media (width > 900px) {
   .pane-title { cursor: grab; touch-action: none; }
   :root[data-inspector-moved] .inspector, .inspector.dragging {
     left: var(--inspector-left);
@@ -1119,7 +1121,7 @@ div.preview { cursor: default; }
    open inspector beside it and of what covers the window's foot. */
 body > .toasts {
   right: calc(var(--reserve-right) + 16px + env(safe-area-inset-right));
-  bottom: calc(var(--dock) + var(--film-height, 0px) + 16px + env(safe-area-inset-bottom));
+  bottom: calc(var(--dock) + var(--film-height, 0px) + var(--dock-pill) + 16px + env(safe-area-inset-bottom));
 }
 
 /* ── Motion: the image developing, the loupe, the wait rule, the toasts, the panels ── */
@@ -1148,6 +1150,7 @@ body > .toasts {
 @media (max-width: 900px) {
   :root { --reserve-right: 0px; --dock: 40vh; --band: docked; }
   :root[data-inspector="collapsed"], :root[data-panels="hidden"] { --dock: 0px; }
+  :root[data-inspector="collapsed"]:not([data-panels="hidden"]) { --dock-pill: calc(var(--edge) + var(--pill)); }
   .inspector {
     top: auto; left: var(--reserve-left); right: 0; bottom: 0;
     width: auto;

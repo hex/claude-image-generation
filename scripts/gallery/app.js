@@ -1102,8 +1102,8 @@ async function resend(entry) {
 // ── Toasts ───────────────────────────────────────────────────────
 
 // key -> { node, text, about, error, lasts, capped, timer }, oldest first. A source shows one toast
-// under its own key: the connection, the server's version, a copy, a run ('run:', 'resend:' and
-// 'editor:' and its id) or a frame ('frame:' and its run's id and provider).
+// under its own key: the connection, the server's version, a copy, the panels \ hides, a run ('run:',
+// 'resend:' and 'editor:' and its id) or a frame ('frame:' and its run's id and provider).
 const toasts = new Map();
 
 // A run as a toast names it: its prompt cut short, or its project when it has none.
@@ -1422,14 +1422,17 @@ function stepRun(direction) {
   if (id !== undefined) selectRun(strips.get(id), { scroll: 'run', focus: film.contains(document.activeElement) ? 'film' : 'cell' });
 }
 
-// Whether a frame shows whole in the part of the window the wall has: above the filmstrip, and above
-// the inspector while it is docked along the window's foot. A wide window's inspector floats at the
-// side, where the wall keeps clear of it.
+// Whether a frame shows whole in the part of the window the wall has: below a pill at the top, above
+// the filmstrip, and above the inspector while it is docked along the window's foot, or above its pill
+// while that shows instead. A wide window's open inspector does not count: the wall keeps clear of it
+// at its home and runs under it once it is dropped elsewhere.
 function onScreen(node) {
   const box = node.getBoundingClientRect();
-  const docked = widthBand() !== 'wide' && showing('inspector').panel;
-  const covers = (docked ? [film, inspector] : [film]).map(cover => cover.getBoundingClientRect()).filter(cover => cover.height > 0 && cover.top > 0);
-  return box.top >= 0 && box.bottom <= Math.min(innerHeight, ...covers.map(cover => cover.top));
+  const wide = widthBand() === 'wide';
+  const inspectorShows = showing('inspector');
+  const pillsAbove = [showing('rail').pill && railPill, wide && inspectorShows.pill && inspectorPill].filter(Boolean);
+  const covers = [film, !wide && inspectorShows.panel && inspector, !wide && inspectorShows.pill && inspectorPill].filter(Boolean).map(cover => cover.getBoundingClientRect()).filter(cover => cover.height > 0 && cover.top > 0);
+  return box.top >= Math.max(0, ...pillsAbove.map(pill => pill.getBoundingClientRect().bottom)) && box.bottom <= Math.min(innerHeight, ...covers.map(cover => cover.top));
 }
 
 // The frame a row up (direction -1) or down (1) from the one at at: in the nearest row of frames that
@@ -1945,18 +1948,23 @@ function showing(name) {
   return { panel: !collapsed && !panels.hidden, pill: collapsed && !panels.hidden };
 }
 
-// Changes the panels' state, for the buttons, the pills, the keys and the startup read of storage,
-// and keeps the reader's place while the wall's rows reflow to the width the panels leave them: the
-// selected frame stays where it is while it is on screen, else the first frame on screen does. A toast
-// says how to bring the panels back while \ hides them.
+// Changes the panels' state, for the buttons, the pills, the keys, the drag's drop, the double-click
+// that puts the inspector home and the startup read of storage, and keeps the reader's place while the
+// wall's rows reflow to the width the panels leave them. At the top of the page the page stays at its
+// top, and scrolls only to bring the selected frame back into view when the rows push it off screen.
+// Further down, the selected frame stays where it is while it is on screen, else the first frame on
+// screen does. A toast says how to bring the panels back while \ hides them.
 function setPanels(change) {
+  const atTop = window.scrollY <= 0;
   const node = selectedNode();
-  const anchor = node && onScreen(node) ? { cell: selection, top: node.getBoundingClientRect().top } : scrollAnchor();
+  const selectedShows = node ? onScreen(node) : false;
+  const anchor = atTop ? null : selectedShows ? { cell: selection, top: node.getBoundingClientRect().top } : scrollAnchor();
   const wasHidden = panels.hidden;
   Object.assign(panels, change);
   showPanels();
   showFrameSize();
   keepPlace(anchor);
+  if (atTop && selectedShows && !onScreen(node)) node.scrollIntoView({ block: 'nearest' });
   rememberPanels();
   if (panels.hidden && !wasHidden) toast('panels', 'Panels hidden. Press \\ to bring them back.', { lasts: PANELS_TOAST_MS });
   else if (!panels.hidden && wasHidden) dismissToast('panels');
@@ -1985,11 +1993,11 @@ function showPanels() {
     const shows = showing(panel.name);
     const focused = document.activeElement;
     if (!shows.panel && panel.node.contains(focused)) (shows.pill ? panel.pill : runsArea).focus({ preventScroll: true });
-    else if (!shows.pill && focused === panel.pill) {
+    panel.node.inert = !shows.panel;
+    if (!shows.pill && focused === panel.pill) {
       if (shows.panel) panel.collapse.focus({ preventScroll: true });
       if (document.activeElement !== panel.collapse) runsArea.focus({ preventScroll: true });
     }
-    panel.node.inert = !shows.panel;
     for (const control of [panel.collapse, panel.pill]) control.setAttribute('aria-expanded', String(shows.panel));
   }
 }
