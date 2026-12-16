@@ -1,10 +1,11 @@
-/* The image gallery as a reference board: the rail of projects on the left; in the middle a wall,
-   where every frame of every run flows in one set of justified rows, each image at its own shape and
-   every row filled edge to edge, newest first, a run marked only by a slim spine at the left of its
-   first frame (its state, time and first words), and a filmstrip of every run along its foot; on the
-   right the inspector, with the selected frame large, its prompt, facts and actions. Light and dark come from one set of tokens: light-dark() picks
-   a value by the color-scheme, which follows the system under Auto and is fixed by the rail's Light
-   and Dark. */
+/* The image gallery as a reference board: a wall, where every frame of every run flows in one set of
+   justified rows, each image at its own shape and every row filled edge to edge, newest first, a run
+   marked only by a slim spine at the left of its first frame (its state, time and first words), and
+   a filmstrip of every run along its foot; over the wall two panels, the rail of projects at the top
+   left and the inspector at the top right, with the selected frame large, its prompt, facts and
+   actions. Each panel collapses to a pill in its corner, and the wall keeps clear of a panel while it
+   is open. Light and dark come from one set of tokens: light-dark() picks a value by the
+   color-scheme, which follows the system under Auto and is fixed by the rail's Light and Dark. */
 :root {
   color-scheme: light dark;
   --canvas: light-dark(#f4f4f2, #121213);
@@ -24,13 +25,38 @@
   --hatch: light-dark(rgb(0 0 0 / .055), rgb(255 255 255 / .045));
   --ease-power2: cubic-bezier(.33, 1, .68, 1);
   --mono: ui-monospace, "SF Mono", Menlo, monospace;
-  /* The inspector's width, which the new-run chip and the toasts keep clear of, and the height of
-     the inspector docked along the window's foot in a narrow window (none in a wide one). */
+  /* The room between a floating panel or a pill and the window's edge, and a pill's height. */
+  --edge: 12px;
+  --pill: 36px;
+  /* The rail's width, and the inspector's in a window wider than 900 pixels. */
+  --rail: 200px;
   --inspector: 340px;
+  /* How far the wall keeps clear of the panels: of the open rail on the left, of the open inspector
+     on the right and of a pill at the top; and the height of the inspector docked along the window's
+     foot in a narrower window (none in a wide one). The new-run chip centres between the two sides,
+     and the toasts keep clear of the right and the foot. The rules below set each by the panels'
+     state and the window's width. */
+  --reserve-left: calc(var(--edge) + var(--rail));
+  --reserve-right: calc(var(--edge) + var(--inspector));
+  --reserve-top: 0px;
   --dock: 0px;
+  /* The window's width band, which app.js reads: wide; docked, where the inspector docks along the
+     window's foot; or narrow, where the rail is rows of chips over the wall as well. */
+  --band: wide;
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
+
+/* app.js marks the panels' state on the root: data-rail and data-inspector "collapsed" while that
+   panel is a pill, data-panels "hidden" while \ hides both panels and their pills. */
+:root[data-rail="collapsed"], :root[data-panels="hidden"] { --reserve-left: 0px; }
+:root[data-inspector="collapsed"], :root[data-panels="hidden"] { --reserve-right: 0px; }
+@media (min-width: 721px) {
+  :root[data-rail="collapsed"]:not([data-panels="hidden"]) { --reserve-top: calc(var(--edge) + var(--pill)); }
+}
+@media (min-width: 901px) {
+  :root[data-inspector="collapsed"]:not([data-panels="hidden"]) { --reserve-top: calc(var(--edge) + var(--pill)); }
+}
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -42,8 +68,6 @@ html { background: var(--canvas); overflow-anchor: none; }
 body {
   margin: 0;
   min-height: 100vh;
-  display: grid;
-  grid-template-columns: 200px minmax(0, 1fr) var(--inspector);
   background: var(--canvas);
   color: var(--ink);
   font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
@@ -72,8 +96,9 @@ body {
 
 :focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
 
-/* Anything floating above the runs -- the new-run chip, the loupe, a toast -- is one
-   slab: a translucent ground that samples what is behind it, a hairline and a soft shadow. */
+/* Anything floating above the runs -- the rail, the inspector, their pills, the new-run chip, the
+   loupe, a toast -- is one slab: a translucent ground that samples what is behind it, a hairline
+   and a soft shadow. */
 .slab {
   background: color-mix(in srgb, var(--canvas) 84%, transparent);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
@@ -84,19 +109,26 @@ body {
 
 /* ── Rail ──────────────────────────────────────────────────────── */
 
+/* The rail floats over the wall's top left corner, as tall as what it holds up to the window's
+   height, past which it scrolls. */
 .rail {
-  position: sticky;
-  top: 0;
-  height: 100vh;
+  position: fixed;
+  top: var(--edge);
+  left: var(--edge);
+  z-index: 30;
+  width: var(--rail);
+  max-height: calc(100vh - 2 * var(--edge));
   display: flex;
   flex-direction: column;
-  padding: 22px 12px;
-  border-right: 1px solid var(--rule);
+  padding: 14px 12px;
+  border-radius: 12px;
   overflow-y: auto;
   overscroll-behavior: contain;
+  transform-origin: top left;
 }
 
-/* The page's name over the plugin's, beside a mark of the wall: three justified rows, one frame picked. */
+/* The page's name over the plugin's, beside a mark of the wall: three justified rows, one frame
+   picked; the button that collapses the rail at its end. */
 .brand {
   display: flex; align-items: center; gap: 10px;
   padding: 0 10px 18px; margin-bottom: 8px;
@@ -187,7 +219,7 @@ body {
 
 /* Auto, Light and Dark as one segmented control at the foot of the rail. */
 .theme, .group {
-  margin: auto 0 0;
+  margin: 14px 0 0;
   padding: 2px;
   min-width: 0;
   display: grid;
@@ -213,9 +245,16 @@ body {
 /* ── Runs ──────────────────────────────────────────────────────── */
 
 /* The wall's column, at least as tall as the window, its parts stacked: the filmstrip at its foot,
-   even under a short wall. Its foot keeps the room a docked inspector covers, so the filmstrip,
-   standing over that inspector, ends level with the last row. */
-.canvas { min-width: 0; display: flex; flex-direction: column; padding: 14px 16px var(--dock); }
+   even under a short wall. It keeps clear of the open panels and the pills at the top, and its foot
+   keeps the room a docked inspector covers, so the filmstrip, standing over that inspector, ends
+   level with the last row. */
+.canvas {
+  min-width: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: calc(14px + var(--reserve-top)) calc(16px + var(--reserve-right)) var(--dock) calc(16px + var(--reserve-left));
+}
 .canvas > * { flex: none; }
 .canvas:focus { outline: none; }
 
@@ -655,11 +694,11 @@ body {
 .act svg { width: 14px; height: 14px; }
 
 /* How many runs landed above while you were scrolled down; a click goes up to them. It is centred
-   on the wall. */
+   on the wall, between the open panels. */
 .fresh {
   position: fixed;
   top: 10px;
-  left: calc(200px + (100vw - 200px - var(--inspector)) / 2);
+  left: calc(var(--reserve-left) + (100vw - var(--reserve-left) - var(--reserve-right)) / 2);
   transform: translateX(-50%);
   z-index: 20;
   height: 26px;
@@ -737,27 +776,37 @@ body {
 
 /* ── Inspector ─────────────────────────────────────────────────── */
 
-/* The selected frame, on the right and as tall as the window, scrolling on its own: its preview, its
-   actions, any error in full, the prompt and its editor, the frame's facts and the run's actions. */
+/* The selected frame, in a panel over the wall's top right corner, as tall as what it holds up to
+   the window's height: its title bar, with the button that collapses it, then, scrolling on its own,
+   its preview, its actions, any error in full, the prompt and its editor, the frame's facts and the
+   run's actions. */
 .inspector {
-  position: sticky;
-  top: 0;
-  height: 100vh;
+  position: fixed;
+  top: var(--edge);
+  right: var(--edge);
+  z-index: 30;
+  width: var(--inspector);
+  max-height: calc(100vh - 2 * var(--edge));
   display: flex;
   flex-direction: column;
-  padding: 0 16px 20px;
-  border-left: 1px solid var(--rule);
-  background: var(--canvas);
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  border-radius: 12px;
+  overflow: hidden;
+  transform-origin: top right;
 }
 .pane-title {
-  position: sticky; top: 0; z-index: 2;
-  display: flex; align-items: center;
-  min-height: 48px; margin: 0 -16px 12px; padding: 0 16px;
+  flex: none;
+  display: flex; align-items: center; gap: 8px;
+  min-height: 48px; padding: 0 10px 0 16px;
   border-bottom: 1px solid var(--rule);
-  background: var(--canvas);
-  font-size: 12px; font-weight: 600; color: var(--ink-3);
+}
+.pane-title h2 { flex: 1; min-width: 0; margin: 0; font-size: 12px; font-weight: 600; color: var(--ink-3); }
+.inspector-body {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 16px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .inspector-empty { margin: 12px 0; font-size: 13px; color: var(--ink-3); }
 
@@ -869,6 +918,60 @@ div.preview { cursor: default; }
   border: 1px solid var(--rule-strong); border-radius: 3px;
   font: 500 11px/1.4 var(--mono);
   color: var(--ink-2);
+}
+
+/* ── Panels ────────────────────────────────────────────────────── */
+
+/* The button in a panel's head that collapses the panel to its pill. */
+.collapse { flex: none; margin-left: auto; color: var(--ink-2); }
+
+/* A collapsed panel leaves a pill in its corner, which opens it again: the rail's shows the wall's
+   mark, Gallery and the project in view, the inspector's a thumbnail of the selected frame's image,
+   when it has one, and Inspector. A pill shows only while its panel is collapsed and \ hides
+   neither. */
+.pill {
+  position: fixed;
+  top: var(--edge);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--pill);
+  padding: 0 12px 0 8px;
+  border-radius: 10px;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  cursor: default;
+  visibility: hidden;
+  opacity: 0;
+  --fade-out: 180ms;
+}
+.pill:hover { background: var(--raise); }
+.rail-pill { left: var(--edge); }
+.inspector-pill { right: var(--edge); padding-left: 4px; }
+.pill-name { font-weight: 600; }
+.pill-project { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-3); }
+.pill-image { width: 28px; height: 28px; border-radius: 6px; object-fit: cover; background: var(--matte); }
+:root[data-inspector="collapsed"]:not([data-panels="hidden"]) .inspector-pill { visibility: visible; opacity: 1; --fade-out: 0s; }
+
+/* A collapsed panel, and both while \ hides them, fade out of the way; app.js makes them inert. The
+   rail is a panel only in a window wider than 720 pixels. A panel or a pill that goes stays visible
+   until it has faded (--fade-out); one that comes is visible at once, so the focus can go to it. */
+:root[data-inspector="collapsed"] .inspector, :root[data-panels="hidden"] .inspector {
+  visibility: hidden;
+  opacity: 0;
+  transform: scale(.96) translateX(8px);
+  --fade-out: 180ms;
+}
+@media (min-width: 721px) {
+  :root[data-rail="collapsed"]:not([data-panels="hidden"]) .rail-pill { visibility: visible; opacity: 1; --fade-out: 0s; }
+  :root[data-rail="collapsed"] .rail, :root[data-panels="hidden"] .rail {
+    visibility: hidden;
+    opacity: 0;
+    transform: scale(.96) translateX(-8px);
+    --fade-out: 180ms;
+  }
 }
 
 /* ── Loupe ─────────────────────────────────────────────────────── */
@@ -994,13 +1097,13 @@ div.preview { cursor: default; }
 }
 .toast-close { flex: none; }
 /* On the page, out of the loupe and the delete dialog, the toasts stand over the wall, clear of the
-   inspector beside it and of what covers the window's foot. */
+   open inspector beside it and of what covers the window's foot. */
 body > .toasts {
-  right: calc(var(--inspector) + 16px + env(safe-area-inset-right));
+  right: calc(var(--reserve-right) + 16px + env(safe-area-inset-right));
   bottom: calc(var(--dock) + var(--film-height, 0px) + 16px + env(safe-area-inset-bottom));
 }
 
-/* ── Motion: the image developing, the loupe, the wait rule, the toasts ── */
+/* ── Motion: the image developing, the loupe, the wait rule, the toasts, the panels ── */
 
 @media (prefers-reduced-motion: no-preference) {
   .plate img, .preview img { transition: opacity 140ms linear; }
@@ -1013,6 +1116,7 @@ body > .toasts {
   .loupe { transition: opacity 200ms var(--ease-power2); }
   .loupe-frame { transition: transform 200ms var(--ease-power2); }
   .toast { transition: opacity 160ms var(--ease-power2), transform 160ms var(--ease-power2); }
+  .rail, .inspector, .pill { transition: opacity 180ms var(--ease-power2), transform 180ms var(--ease-power2), visibility 0s var(--fade-out, 0s); }
 }
 @media (prefers-reduced-motion: reduce) {
   .veil { transition: none; }
@@ -1023,36 +1127,50 @@ body > .toasts {
    project and provider chips over the wall ── */
 
 @media (max-width: 900px) {
-  :root { --inspector: 0px; --dock: 40vh; }
-  body { grid-template-columns: 200px minmax(0, 1fr); }
+  :root { --reserve-right: 0px; --dock: 40vh; --band: docked; }
+  :root[data-inspector="collapsed"], :root[data-panels="hidden"] { --dock: 0px; }
   .inspector {
-    position: fixed;
-    top: auto; left: 200px; right: 0; bottom: 0;
-    z-index: 30;
+    top: auto; left: var(--reserve-left); right: 0; bottom: 0;
+    width: auto;
     height: var(--dock);
-    padding-bottom: calc(14px + env(safe-area-inset-bottom));
-    border-left: 0;
+    max-height: none;
+    border: 0;
     border-top: 1px solid var(--rule-strong);
+    border-radius: 0;
+    background: var(--canvas);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
     box-shadow: 0 -10px 28px -14px rgb(0 0 0 / .35);
   }
-  .pane-title { min-height: 36px; margin-bottom: 10px; }
+  .inspector-body { padding: 10px 16px calc(14px + env(safe-area-inset-bottom)); }
+  .pane-title { min-height: 36px; }
+  /* Collapsed, the docked inspector leaves its pill at the window's bottom right, over the wall. */
+  .inspector-pill { top: auto; bottom: calc(var(--film-height, 0px) + var(--edge) + env(safe-area-inset-bottom)); }
   .preview { max-height: 20vh; }
   .hints { display: none; }
 }
 
 @media (max-width: 720px) {
-  body { display: block; }
+  :root { --reserve-left: 0px; --band: narrow; }
   .rail {
     position: static;
-    height: auto;
+    width: auto;
+    max-height: none;
     padding: 12px 16px 4px;
     flex-direction: row;
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
-    border-right: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
   }
   .brand { padding: 0; margin: 0 auto 0 0; border: 0; }
+  /* The rows of chips are no panel: nothing collapses them. */
+  .rail .collapse { display: none; }
   .theme { margin: 0; width: 180px; }
   /* The padding, taken back by the margin, keeps a chip's focus ring inside the scrolling row. */
   .sessions { order: 3; flex: 1 0 100%; flex-direction: row; gap: 6px; overflow-x: auto; padding: 4px; margin: -4px; }
@@ -1066,9 +1184,7 @@ body > .toasts {
   .provider-toggles { flex-direction: row; gap: 6px; overflow-x: auto; padding: 4px; margin: -4px; }
   .provider-toggles > li { flex: none; }
   .provider-toggle { width: auto; grid-template-columns: auto auto auto; gap: 6px; padding: 3px 10px; background: var(--matte); }
-  .canvas { padding: 12px 10px var(--dock); }
+  .canvas { min-height: 0; padding: 12px 10px var(--dock); }
   .film { display: none; }
-  .inspector { left: 0; }
-  .fresh { left: 50%; }
   .loupe { padding: 44px 12px 12px; }
 }

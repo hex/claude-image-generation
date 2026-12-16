@@ -5,6 +5,14 @@ This file lists every notable change to claude-image-generation. The format foll
 versioning in `YYYY.M.PATCH` format. [GitHub releases](https://github.com/hex/claude-image-generation/releases)
 cover the versions up to 2026.9.1.
 
+## Unreleased
+
+### Added
+- Collapsing the gallery's panels: the button in a panel's title row, [ for the rail and ] for the inspector, collapses the panel to a pill in its corner, and the wall takes its room. The rail's pill shows the project in view, the inspector's a thumbnail of the selected image. A click on the pill, or the key again, opens the panel. \ hides both panels and their pills, the docked inspector too, until you press it again. The selected frame keeps its place on screen as the rows reflow. The browser remembers the panels you collapsed; one that blocks site data starts with both open.
+
+### Changed
+- The gallery's rail and inspector float over the wall as panels at its top corners, each as tall as what it holds, up to the window's height. In a window 900 pixels wide or narrower the inspector still docks along the window's foot, and at 720 pixels or narrower the rail is still rows of chips.
+
 ## 2026.12.1 - 2026-12-12
 
 ### Added

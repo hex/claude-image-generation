@@ -10,7 +10,19 @@
 </head>
 <body>
 <a class="skip" href="#strips">Skip to the runs</a>
-<nav class="rail" aria-label="Projects">
+<button id="rail-pill" class="pill rail-pill slab" type="button" aria-controls="rail" aria-expanded="false" title="Show sidebar ([)">
+  <svg class="mark" viewBox="0 0 22 22" width="22" height="22" aria-hidden="true">
+    <rect class="m-ink" x="2" y="2.5" width="10.5" height="6" rx="1"/>
+    <rect class="m-ink" x="14" y="2.5" width="6" height="6" rx="1"/>
+    <rect class="m-ink" x="2" y="10" width="4" height="4.5" rx="1"/>
+    <rect class="m-pick" x="7.5" y="10" width="7" height="4.5" rx="1"/>
+    <rect class="m-ink" x="16" y="10" width="4" height="4.5" rx="1"/>
+    <rect class="m-ink" x="2" y="16" width="7.5" height="3.5" rx="1"/>
+    <rect class="m-ink" x="11" y="16" width="9" height="3.5" rx="1"/>
+  </svg>
+  <span class="pill-name">Gallery</span><span id="rail-pill-project" class="pill-project"></span>
+</button>
+<nav id="rail" class="rail slab" aria-label="Projects">
   <div class="brand">
     <svg class="mark" viewBox="0 0 22 22" width="22" height="22" aria-hidden="true">
       <rect class="m-ink" x="2" y="2.5" width="10.5" height="6" rx="1"/>
@@ -22,6 +34,9 @@
       <rect class="m-ink" x="11" y="16" width="9" height="3.5" rx="1"/>
     </svg>
     <span><span class="brand-name">Gallery</span><span class="brand-sub">Image Generation</span></span>
+    <button id="rail-collapse" class="act collapse" type="button" aria-controls="rail" aria-expanded="true" aria-label="Hide sidebar" title="Hide sidebar ([)">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M6 2.5v11"/></svg>
+    </button>
   </div>
   <ul id="sessions" class="sessions"></ul>
   <section class="providers" aria-labelledby="providers-title">
@@ -49,12 +64,20 @@
     <ol id="film-list" class="film-list"></ol>
   </section>
 </main>
-<aside class="inspector" aria-labelledby="inspector-title">
-  <h2 id="inspector-title" class="pane-title">Inspector</h2>
+<button id="inspector-pill" class="pill inspector-pill slab" type="button" aria-controls="inspector" aria-expanded="false" title="Show inspector (])"><img id="inspector-pill-image" class="pill-image" alt="" draggable="false" hidden><span class="pill-name">Inspector</span></button>
+<aside id="inspector" class="inspector slab" aria-labelledby="inspector-title">
+  <div class="pane-title">
+    <h2 id="inspector-title">Inspector</h2>
+    <button id="inspector-collapse" class="act collapse" type="button" aria-controls="inspector" aria-expanded="true" aria-label="Hide inspector" title="Hide inspector (])">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M10 2.5v11"/></svg>
+    </button>
+  </div>
+  <div class="inspector-body">
   <div id="inspector-top" class="inspector-top"><p class="inspector-empty">Nothing to inspect yet. Images show here as they generate.</p></div>
   <div id="inspector-editor" class="inspector-editor" tabindex="-1"></div>
   <div id="inspector-bottom" class="inspector-bottom"></div>
-  <p class="hints"><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> move the selection. <kbd>J</kbd> and <kbd>K</kbd> go to the next and the previous run. <kbd>Space</kbd>, <kbd>Enter</kbd> or a double-click opens the loupe. <kbd>−</kbd> and <kbd>=</kbd> change the image size.</p>
+  <p class="hints"><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> move the selection. <kbd>J</kbd> and <kbd>K</kbd> go to the next and the previous run. <kbd>Space</kbd>, <kbd>Enter</kbd> or a double-click opens the loupe. <kbd>−</kbd> and <kbd>=</kbd> change the image size. <kbd>[</kbd> hides or shows the sidebar and <kbd>]</kbd> the inspector, and <kbd>\</kbd> hides both.</p>
+  </div>
 </aside>
 <dialog id="confirm" class="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-body">
   <h2 id="confirm-title"></h2>
