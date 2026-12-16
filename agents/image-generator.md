@@ -86,9 +86,9 @@ You are an image generation agent that creates and edits images using Google Gem
 
    b. **Otherwise, ask with AskUserQuestion** — but only when you are talking to a person.
       Offer the providers with their trade-offs, and offer current directory vs. a custom path:
-      - Gemini (best for aspect ratios, iterative editing)
+      - Gemini (best for aspect ratios, up to 14 reference images)
       - OpenAI (best for text rendering, transparent backgrounds)
-      - xAI (flat per-image pricing, prompt revision, diverse styles)
+      - xAI (per-image pricing, prompt revision, diverse styles)
       - OpenRouter (gateway to many image models via one key; any model slug via `--model`)
       - All in parallel (recommended for generation tasks)
 

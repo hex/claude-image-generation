@@ -193,6 +193,8 @@ prompt=edit instruction
 image[]=@path/to/first.png
 image[]=@path/to/second.png
 size=1024x1024
+quality=high
+background=auto
 output_format=png
 moderation=auto
 ```
@@ -348,7 +350,7 @@ The plugin always sends the `images` array form — even for a single input imag
 | Parameter | Values | Notes |
 |-----------|--------|-------|
 | `aspect_ratio` | `1:1`, `16:9`, `9:16`, `4:3`, `3:4`, `3:2`, `2:3`, `2:1`, `1:2`, `19.5:9`, `9:19.5`, `20:9`, `9:20`, `21:9`, `5:2`, `auto` | `auto` lets model pick; `21:9` and `5:2` added 2026-08-28 with `grok-imagine-image-2.0`, so `xai.sh` refuses them for `grok-imagine-image`, the fallback, before the request |
-| `resolution` | `1k`, `2k` | **LOWERCASE required** — opposite of Gemini! Same price at both resolutions. `xai.sh` sends `2k` for a `4K` `--size-tier`, and prints a line that says so. |
+| `resolution` | `1k`, `2k` | **LOWERCASE required** — opposite of Gemini! `grok-imagine-image` costs the same at both; the price of `grok-imagine-image-2.0` rises with resolution. `xai.sh` sends `2k` for a `4K` `--size-tier`, and prints a line that says so. |
 | `quality` | `low`, `medium`, `auto` | `grok-imagine-image-2.0` only. Omitted means `auto`: `low` for generation, `medium` for edits |
 | `n` | 1-10 | Images per request |
 | `response_format` | `url`, `b64_json` | Default: `url` |
@@ -401,7 +403,7 @@ Image generation and editing supported via `/v1/batches`. Batch URLs expire afte
 - Max 10 images per generation request
 - Multi-image editing: up to 5 images
 - Generated URLs are temporary (download promptly)
-- Flat per-image pricing (not token-based)
+- Per-image pricing (not token-based)
 - Prompts are revised by a chat model before generation (returned as `revised_prompt`)
 - `size`, `style`, `seed`, `negative_prompt`, `guidance_scale`, `mask`: not supported. Only `grok-imagine-image-2.0` takes `quality`
 - **JPEG output quirk**: `response_format: "b64_json"` returns JPEG-encoded data regardless of filename. Files saved as `.png` contain JPEG content. Confirmed in official docs (examples save output with `.jpg` extension).

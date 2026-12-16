@@ -1,7 +1,7 @@
 ---
 name: image-generation
 description: Generates and edits images using Google Gemini, OpenAI GPT Image, xAI Grok Image, and OpenRouter APIs via shell scripts. This skill should be used when the user asks to "generate an image", "create an image", "edit an image", "modify an image", "make a picture", "draw me a", "text to image", "generate with gemini", "generate with openai", "generate with xai", "generate with grok", "generate with openrouter", "gpt image", "gemini image", "grok image", or "openrouter image".
-version: 2026.12.1
+version: 2026.12.2
 ---
 
 # Image Generation with Gemini, OpenAI, xAI, and OpenRouter
@@ -12,7 +12,7 @@ Generate and edit images using Google Gemini, OpenAI GPT Image, xAI Grok Image, 
 
 ### Google Gemini
 - **Model**: `gemini-nano-banana-3` (default, "Nano Banana 3", GA 2026-12-08). Alt: `gemini-3-pro-image` ("Nano Banana Pro"), `gemini-3.1-flash-image` (Flash, 14 ratios), `gemini-nano-banana-2.1` (Flash, "Nano Banana 2.1", Google's replacement for `gemini-3.1-flash-image` and the plugin's fallback), `gemini-3.1-flash-lite-image` (cheapest). The `-preview` IDs are past their shutdown date.
-- **Strengths**: Premium quality, up to 4K output, thinking mode, Google Search grounding, multi-turn editing with up to 14 reference images
+- **Strengths**: Premium quality, up to 4K output, thinking mode, Google Search grounding, editing with up to 14 reference images
 - **Aspect ratios**: 10 on Pro (1:1, 16:9, 9:16, 4:3, 3:4, 3:2, 2:3, 4:5, 5:4, 21:9); Nano Banana 3 and the Nano Banana 2 models add 4 extreme ratios (1:4, 4:1, 1:8, 8:1)
 - **Resolution**: `--image-size` takes `1K`, `2K`, `4K` on Nano Banana 3, Pro and Flash; Flash additionally supports `512` (UPPERCASE required)
 - **Env var**: `GEMINI_API_KEY`
@@ -26,7 +26,7 @@ Generate and edit images using Google Gemini, OpenAI GPT Image, xAI Grok Image, 
 
 ### xAI Grok Image
 - **Model**: `grok-imagine-image-2.0` (default, flagship since 2026-08-07), `grok-imagine-image` (standard, 300 RPM). xAI has retired `grok-imagine-image-quality`, the May 2026 quality mode: the API answered HTTP 404 for it on 2026-11-26
-- **Strengths**: Prompt revision by chat model, flat per-image pricing, diverse style range, many aspect ratios
+- **Strengths**: Prompt revision by chat model, per-image pricing, diverse style range, many aspect ratios
 - **Aspect ratios**: 1:1, 16:9, 9:16, 4:3, 3:4, 3:2, 2:3, 2:1, 1:2, 19.5:9, 9:19.5, 20:9, 9:20, 21:9, 5:2, auto
 - **Resolution**: `--resolution` takes `1k`, `2k` (LOWERCASE required, opposite of Gemini)
 - **Quality**: `--quality` takes `low`, `medium`, `auto` on `grok-imagine-image-2.0`; unset means auto (low for generation, medium for edits), billed as served
@@ -200,7 +200,7 @@ with none open, a failed run returns at once.
 - Describe what to change, not the whole image
 - Be specific about which elements to preserve vs modify
 - `--input-image` is repeatable on all providers, but the modes differ: Gemini accepts up to 14 images in both `--mode generate` (references for a fresh composition) and `--mode edit`; OpenAI (up to 16) and xAI (up to 5) accept input images in `--mode edit` only — their generation endpoints take no images
-- For Gemini: supports iterative multi-turn refinement; compose the flat 14-image budget as up to 6 object + 5 character-consistency + 3 style-reference images. There is no API field to tag an image's role — the model infers it from the prompt, so state which images are objects, characters, or style references
+- For Gemini: each call is one turn, so refine by editing the last output; compose the flat 14-image budget as up to 6 object + 5 character-consistency + 3 style-reference images. There is no API field to tag an image's role — the model infers it from the prompt, so state which images are objects, characters, or style references
 - For xAI: prompts are revised by a chat model before generation
 
 ## Error Handling

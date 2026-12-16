@@ -5,14 +5,17 @@ This file lists every notable change to claude-image-generation. The format foll
 versioning in `YYYY.M.PATCH` format. [GitHub releases](https://github.com/hex/claude-image-generation/releases)
 cover the versions up to 2026.9.1.
 
-## Unreleased
+## 2026.12.2 - 2026-12-16
 
 ### Added
 - Moving the gallery's inspector: in a window wider than 900 pixels, drag it by its title bar and it stays where you drop it, at least 120 pixels of its width and the full height of its title bar inside the window, and the wall takes the room it had at the top right. A double-click on the title bar puts it back. The browser remembers where you dropped it, and a narrower window docks it as before and keeps that place for when the window widens.
-- Collapsing the gallery's panels: the button in a panel's title row, [ for the rail and ] for the inspector, collapses the panel to a pill in its corner, and the wall takes its room. The rail's pill shows the project in view, the inspector's a thumbnail of the selected image. A click on the pill, or the key again, opens the panel. \ hides both panels and their pills, the docked inspector too, until you press it again. As the rows reflow, a page at its top stays there, and further down the selected frame keeps its place on screen. When the change would hide the selected frame, the page scrolls just far enough to show it. The browser remembers the panels you collapsed; one that blocks site data starts with both open.
+- Collapsing the gallery's panels: the button in a panel's title row, [ for the rail and ] for the inspector, collapses the panel to a pill in its corner, and the wall takes its room. The rail's pill shows the project in view, the inspector's a thumbnail of the selected image. A click on the pill, or the key again, opens the panel. \ hides both panels and their pills, the docked inspector too, until you press it again or reload the page. As the rows reflow, a page at its top stays there, and further down the selected frame keeps its place on screen. When the change would hide a selected frame that was in full view, the page scrolls just far enough to show it again. The browser remembers the panels you collapsed; one that blocks site data starts with both open.
 
 ### Changed
 - The gallery's rail and inspector float over the wall as panels at its top corners, each as tall as what it holds, up to the window's height. In a window 900 pixels wide or narrower the inspector still docks along the window's foot, and at 720 pixels or narrower the rail is still rows of chips.
+
+### Fixed
+- The docs and the tool description no longer call xAI's pricing flat, since the price of `grok-imagine-image-2.0` rises with resolution and quality. They no longer give `grok-imagine-image` the `--quality` flag or the `21:9` and `5:2` ratios, no longer list background, quality, thinking or grounding options for OpenRouter, which `openrouter.sh` does not take, and no longer call Gemini's editing multi-turn, since `gemini.sh` sends one turn per call. The OpenAI edit example sends `quality` and `background`, as `openai.sh` does.
 
 ## 2026.12.1 - 2026-12-12
 

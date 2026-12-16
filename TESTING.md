@@ -567,7 +567,7 @@ wait
 3. Scroll down so a frame sits partway down the window, point at it, hold Ctrl and turn the scroll wheel, then pinch on the trackpad. On macOS, hold Cmd and turn the wheel too
 4. Reload the page
 5. Drag the slider to its right end, narrow the window by half, press =, then widen it again
-6. Narrow the window to less than 720 pixels
+6. Narrow the window to 720 pixels or narrower
 7. In the page's developer console, run `localStorage.setItem('gallery-frame-size', '50')` and reload, then the same with `'abc'`
 
 **Expected:**
@@ -586,7 +586,7 @@ wait
 2. Click **Gemini**, **OpenAI** and **OpenRouter** too
 3. Turn every provider back on but xAI, pick a project in the rail, and reload the page
 4. Open **Delete project…**, then, with a gone run that has an xAI frame in the project, **Clear N gone runs…**, and cancel each. Then pick a project with no xAI run and open **Delete project…** again
-5. Narrow the window to less than 720 pixels
+5. Narrow the window to 720 pixels or narrower
 
 **Expected:**
 

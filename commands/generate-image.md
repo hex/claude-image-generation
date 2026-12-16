@@ -32,7 +32,7 @@ Generate or edit an image based on the user's request.
 3. Ask the user which provider to use with AskUserQuestion:
    - **Gemini** (gemini-nano-banana-3): Google's flagship image model, up to 14 reference images
    - **OpenAI** (gpt-image-2.6-sunburst): Best for text rendering and transparent backgrounds
-   - **xAI** (grok-imagine-image-2.0): Flagship, quality tiers, flat per-image pricing
+   - **xAI** (grok-imagine-image-2.0): Flagship, quality tiers, per-image pricing
    - **OpenRouter** (google/gemini-nano-banana-3): Gateway to many image models through one key; pass any OpenRouter model slug via `--model`
    - **All in parallel**: Generate with the default providers (Gemini, OpenAI, xAI) and pick the best result. OpenRouter is opt-in — include it explicitly with `--providers gemini,openai,xai,openrouter` if the user wants it in the parallel run.
 
