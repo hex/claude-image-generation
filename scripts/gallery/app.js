@@ -1,7 +1,7 @@
 'use strict';
 
-// The gallery as a wall: every frame of every run, newest run first, in justified rows, each run
-// marked by a spine, and every run again in a filmstrip along the foot. A click selects a frame,
+// The gallery as a wall: the frames to show (frameShown), newest run first, in justified rows, each
+// run marked by a spine, and those runs again in a filmstrip along the foot. A click selects a frame,
 // which the inspector on the right shows large with its prompt, facts and actions; a double-click,
 // Enter or Space opens it in the loupe. Every value from a
 // run goes into the page as text (textContent) or as an attribute set through the DOM, never as
