@@ -8,7 +8,7 @@ cover the versions up to 2026.9.1.
 ## Unreleased
 
 ### Changed
-- The gallery's wall and filmstrip leave out a frame whose image is gone, moved or deleted outside the gallery, and a frame you deleted with **Delete image…**. A run left with no frame to show leaves the page, a gone run's failed frames with it, and the rail and the top line count only the runs that show. The gallery keeps the runs' records, so **Clear N gone runs…** still counts and clears them, and an image you put back shows again within a second. When nothing shows only because the images are gone, the page says so. A run whose frames all failed still shows with its **Retry**, and a frame whose image the server cannot tell is there still reads `can’t be shown`.
+- The gallery's wall and filmstrip leave out a frame whose image is gone, moved or deleted outside the gallery, and a frame you deleted with **Delete image…**. A run left with no frame to show leaves the page, a gone run's failed frames with it, and the rail and the top line count only the runs that show. The gallery keeps the runs' records, so **Clear N gone runs…** still counts and clears them, and an image you put back shows again within a second. When no run of the projects in view would show even with every provider on, because their images are gone or deleted, the page says the images are gone. A run whose frames all failed still shows with its **Retry**, and a frame whose image the server cannot tell is there still reads `can’t be shown`.
 
 ## 2026.12.2 - 2026-12-16
 
