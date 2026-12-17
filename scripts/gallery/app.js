@@ -1259,6 +1259,8 @@ function renderRail() {
 }
 
 function applyFilter() {
+  // Read before any node hides: the browser can take the focus off a node once it hides.
+  const focused = document.activeElement;
   const selected = selectedSession();
   let shown = 0;
   for (const entry of strips.values()) {
@@ -1283,9 +1285,10 @@ function applyFilter() {
   ensureSelection();
   showSelection();
   // The focus never stays on a frame or a run that hid, where the keys would stop: it goes to the
-  // selected frame, or to the current run's button when it was in the filmstrip.
-  const focused = document.activeElement;
-  if ((stripList.contains(focused) || film.contains(focused)) && focused.closest('[hidden]')) {
+  // selected frame, or to the current run's button when it was in the filmstrip, or to the runs while
+  // no frame is selected. It moves only while still on the hidden node or dropped to the body.
+  const stranded = (stripList.contains(focused) || film.contains(focused)) && focused.closest('[hidden]');
+  if (stranded && (document.activeElement === focused || document.activeElement === document.body)) {
     if (film.contains(focused) && selection) strips.get(selection.runId).film.pick.focus({ preventScroll: true });
     else focusSelected();
   }
