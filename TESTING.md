@@ -375,7 +375,7 @@ wait
 3. Click **Delete**
 4. Quit Claude Code and stop the gallery server (`LC_ALL=C pkill -f 'gallery-server.py serve'`), then start a new run so the page opens again
 
-**Expected:** After step 3 the frame shows Deleted, the run's other frames keep their images, and the file no longer exists on disk. After step 4 the frame still shows Deleted. The run's **Delete run…** dialog no longer lists that file. A frame of a run still generating has no **Delete image…**.
+**Expected:** After step 3 the frame leaves the wall and the filmstrip, the frame that took its place in the wall's order takes the selection, the run's other frames keep their images, and the file no longer exists on disk. After step 4 the frame is still not on the page. The run's **Delete run…** dialog no longer lists that file. A frame of a run still generating has no **Delete image…**.
 
 **Delete project…:**
 
@@ -387,17 +387,19 @@ wait
 
 **Gone images and Clear gone runs:**
 
-1. Run `/generate-image a tin robot` in a project and wait for it to finish, then move its images out of their folder: `mkdir -p /tmp/away && mv <output base>-*.png /tmp/away/`
+1. Run `/generate-image a tin robot` with two or more providers in a project and wait for it to finish, then move its Gemini image out of its folder: `mkdir -p /tmp/away && mv <output base>-gemini.png /tmp/away/`
 2. Select one of the run's frames, click **Delete run…**, check the dialog, and click **Cancel**
-3. Click **Clear 1 gone run…** on the top line and check the dialog
-4. With the dialog open, move one image back (`mv /tmp/away/<file> <folder>/`), then click **Clear**
+3. Move the run's other images out too: `mv <output base>-*.png /tmp/away/`
+4. Click **Clear 1 gone run…** on the top line and check the dialog
+5. With the dialog open, move one image back (`mv /tmp/away/<file> <folder>/`), then click **Clear**
 
 **Expected:**
 
-- Within a second of step 1, each of the run's frames turns into a tile at its shape reading `moved or deleted`, with the provider and time at its top, and the inspector offers **Delete image…** for it; the run still reads Done, and the top line shows **Clear 1 gone run…**. With a project picked in the rail, the button counts only that project's gone runs
-- Step 2's body reads `Removes it from the gallery. Its images are already gone, so it only removes the gallery entry. This can’t be undone.`, and the list shows each path as `<path>: already gone`
-- Step 3's title reads `Clear 1 gone run?`, the body `Removes it from the gallery and deletes no image file. This can’t be undone.`, the list shows the run's prompt, the focus is on **Cancel**, and the other button reads **Clear**
-- After step 4 the run leaves the page and the image moved back stays in its folder. A run whose providers all failed never counts toward the button and keeps its **Retry**
+- Within a second of step 1, the Gemini frame leaves the wall and the filmstrip and the run's other frames close up; the run still reads Done
+- Step 2's body reads `Removes it from the gallery and deletes <n> images from disk. 1 image is already gone. This can’t be undone.`, and the list shows the Gemini image's path as `<path>: already gone`
+- Within a second of step 3, the run leaves the wall and the filmstrip, the counts in the rail and on the top line drop by one, and the top line shows **Clear 1 gone run…**. With a project picked in the rail, the button counts only that project's gone runs, and in a project with no other run the page reads `The images of every run from <project path> are gone: moved or deleted.`
+- Step 4's title reads `Clear 1 gone run?`, the body `Removes it from the gallery and deletes no image file. This can’t be undone.`, the list shows the run's prompt, the focus is on **Cancel**, and the other button reads **Clear**
+- In step 5 the run shows again behind the dialog with the image moved back. After **Clear** the run leaves the page and the image moved back stays in its folder. A run whose providers all failed never counts toward the button and keeps its **Retry**
 - With `chmod 0` on the folder of another finished run's images, within a second each of its frames reads `can’t be shown`, the run does not count toward **Clear gone runs…**, and its **Delete run…** dialog lists each file as `<path>: kept, Permission denied`, none as already gone. Put the folder's mode back afterwards
 
 **Prompt and editor:**
@@ -554,7 +556,7 @@ wait
 
 **Expected:**
 
-- In step 1 the wall scrolls to that run and selects its first frame, and the filmstrip outlines the run's button. Each button shows a small square thumbnail per frame, a dot for a frame at work, a cross for a failed frame, hatching for a stopped one and a dash for a gone image, over the run's state (none for Done) and its start time
+- In step 1 the wall scrolls to that run and selects its first frame, and the filmstrip outlines the run's button. Each button shows a small square thumbnail per frame, a dot for a frame at work, a cross for a failed frame, hatching for a stopped one and a dash for an image the page cannot show, over the run's state (none for Done) and its start time
 - In step 2 Right and Left select the next and the previous run's first frame and keep the focus in the filmstrip. The filmstrip takes one Tab stop, the current run's button
 - In step 3 J selects the first frame of the next run, scrolling the wall to it when off screen, and K the previous run's; the current run's button stays in view in the filmstrip. J and K do nothing while the focus is in the prompt editor, the slider or a radio button
 - In step 4 the wall scrolls back up with each step
