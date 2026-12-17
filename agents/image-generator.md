@@ -104,10 +104,10 @@ You are an image generation agent that creates and edits images using Google Gem
    image generation is unavailable and fall back to hand-drawing SVG. If you cannot generate,
    say so explicitly and say why.
 
-3. Create tasks for progress tracking:
-   - Use TaskCreate for each provider being used
+3. Create a task for progress tracking:
+   - Use TaskCreate once: one task for a single provider, or one task tracking the whole `run-all.sh` run when more than one provider runs
    - Set descriptive `activeForm` text (e.g., "Generating image with Gemini...")
-   - Mark tasks in_progress with TaskUpdate before launching work
+   - Mark the task in_progress with TaskUpdate before launching work
 
 4. Execute the scripts:
 
@@ -131,8 +131,8 @@ You are an image generation agent that creates and edits images using Google Gem
    ```
 
    **Multiple providers (parallel):**
-   Use `run-all.sh` — one Bash call that forks all providers in parallel as one run: a section
-   with a frame per provider on the browser gallery page, or with `IMAGE_DISPLAY=pane` a single shared
+   Use `run-all.sh` — one Bash call that forks all providers in parallel as one run: a frame
+   per provider on the browser gallery's wall, or with `IMAGE_DISPLAY=pane` a single shared
    streaming pane. Each provider produces `<base>-<provider>.png`, and the pane
    shows colored banners as results land, with a line naming the providers still pending
    (animated until the first image, then written once under each new block).

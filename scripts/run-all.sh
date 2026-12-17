@@ -13,7 +13,7 @@ Usage: $(basename "$0") --mode <generate|edit> --prompt <text> --output-base <ba
 
 Runs Gemini, OpenAI, and xAI in parallel and shows them as one run. Where the
 run shows is IMAGE_DISPLAY's choice:
-  gallery (default)  one section on the browser gallery page, a frame per provider
+  gallery (default)  one run on the browser gallery's wall, a frame per provider
   pane               a single tmux pane with per-provider colored banners
                      (blue / gray / red / indigo) and an animated spinner
   none               nowhere; the images are only saved

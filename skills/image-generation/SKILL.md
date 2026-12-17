@@ -1,7 +1,7 @@
 ---
 name: image-generation
 description: Generates and edits images using Google Gemini, OpenAI GPT Image, xAI Grok Image, and OpenRouter APIs via shell scripts. This skill should be used when the user asks to "generate an image", "create an image", "edit an image", "modify an image", "make a picture", "draw me a", "text to image", "generate with gemini", "generate with openai", "generate with xai", "generate with grok", "generate with openrouter", "gpt image", "gemini image", "grok image", or "openrouter image".
-version: 2026.12.2
+version: 2026.12.3
 ---
 
 # Image Generation with Gemini, OpenAI, xAI, and OpenRouter
@@ -130,7 +130,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/openrouter.sh" \
 
 Use `scripts/run-all.sh` — a single Bash call that forks all providers in parallel as one run.
 By default (`IMAGE_DISPLAY=gallery`) the run shows on the browser gallery page every session
-shares: a section with one frame per provider, filled in as each finishes, with nothing drawn in the terminal.
+shares: a run of frames on the wall, one per provider, filled in as each finishes, with nothing drawn in the terminal.
 The page can also delete a finished run, one image of it, or every finished run of a project, with the image files
 they saved, after a dialog that lists each file. Its Edit prompt button sends the prompt of a run-all.sh run, or of a run a provider script started on its own, again,
 edited, with an aspect ratio and size, to the providers the person picks, and once a run has ended each failed frame has a

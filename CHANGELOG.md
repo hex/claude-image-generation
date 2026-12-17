@@ -5,10 +5,10 @@ This file lists every notable change to claude-image-generation. The format foll
 versioning in `YYYY.M.PATCH` format. [GitHub releases](https://github.com/hex/claude-image-generation/releases)
 cover the versions up to 2026.9.1.
 
-## Unreleased
+## 2026.12.3
 
 ### Changed
-- The gallery's wall and filmstrip leave out a frame whose image is gone, moved or deleted outside the gallery, and a frame you deleted with **Delete image…**. A run left with no frame to show hides too, a gone run's failed frames with it, and the rail and the top line count only the runs that show. The gallery keeps the runs' records, so **Clear N gone runs…** still counts and clears them, and an image you put back shows again within a second. With at least one provider on, the page says the images are gone when no run of the projects in view would show even with every provider on, because their images are gone or deleted. A run whose frames all failed still shows with its **Retry**, and a frame whose image the server cannot tell is there still reads `can’t be shown`.
+- The gallery's wall and filmstrip leave out a frame whose image is gone, moved or deleted outside the gallery, and a frame you deleted with **Delete image…**. A run left with no frame to show hides too, a gone run's failed frames with it, and the rail and the top line count only the runs that show. The gallery keeps the runs' records, so **Clear N gone runs…** still counts and clears them, and an image you put back shows again within a second. With at least one provider on, the page says the images are gone when no run of the projects in view would show even with every provider on, because their images are gone or deleted. A run whose frames all failed still shows with its **Retry**, and a frame whose image the server cannot tell is there still reads `can’t be shown`. The loupe closes when the frame it shows hides or leaves the page, a switch to another project included. When a frame or a filmstrip button that hides has the focus, the focus moves to the frame that takes the selection, or to its run's button in the filmstrip.
 
 ## 2026.12.2 - 2026-12-16
 

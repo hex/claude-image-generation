@@ -117,13 +117,15 @@ bash scripts/openai.sh --mode generate --prompt "test" --output /tmp/test.png
 
 ### Model Override via Environment Variable
 
+Each script prints its model line only with its API key set, and the checks above unset two of them, so set the keys again first. Any value works, and an invalid key fails at the API call after the model line.
+
 The scripts never overwrite an output. With a valid key the first command saves `/tmp/test.png` and the next one refuses it before printing its model line, so delete `/tmp/test.png` between runs.
 
 ```bash
 # Gemini model override
 export GEMINI_IMAGE_MODEL="gemini-3.1-flash-image"
 bash scripts/gemini.sh --mode generate --prompt "test" --output /tmp/test.png
-# Expected: stderr includes "model: gemini-3.1-flash-image" (will fail at API call without valid key, but model name is visible in the log)
+# Expected: stderr includes "model: gemini-3.1-flash-image" (will fail at API call with an invalid key, but model name is visible in the log)
 
 # OpenAI model override (forcing the faster 2.6 model)
 export OPENAI_IMAGE_MODEL="gpt-image-2.6-flare"
@@ -697,7 +699,7 @@ wait
 
 1. Set an invalid API key (e.g., `export GEMINI_API_KEY="invalid"`)
 2. Run a generation
-3. **Expected:** Script prints "Error: Gemini API returned HTTP 4xx" and the error message from the API
+3. **Expected:** Script prints `Gemini API returned HTTP 4xx: <error message from the API>`
 
 ### Rate Limiting
 
