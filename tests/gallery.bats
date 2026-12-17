@@ -1087,11 +1087,13 @@ standalone_router() {
   run bash "${SCRIPTS}/run-all.sh" --mode generate --prompt "a lighthouse at dusk" --output-base picture \
     --providers gemini,openai --gemini-extra "--aspect-ratio 16:9"
   assert_status 1
-  wait_for_snapshot '(.runs | length == 2) and .runs[0].status == "done"'
+  # Runs that start in the same second can list in either order, so each run is found by its prompt
+  # or its id.
+  wait_for_snapshot '(.runs | length == 2) and any(.runs[]; .prompt == "a lighthouse at dusk" and .status == "done")'
   local first cwd
-  first=$(jq -r '.runs[0].id' <<< "$SNAPSHOT")
-  cwd=$(jq -r '.runs[0].cwd' <<< "$SNAPSHOT")
-  [[ "$cwd" == "$PWD" && "$(jq -r '.runs[0].resendable' <<< "$SNAPSHOT")" == true ]] || { echo "$SNAPSHOT"; return 1; }
+  first=$(jq -r '.runs[] | select(.prompt == "a lighthouse at dusk") | .id' <<< "$SNAPSHOT")
+  cwd=$(jq -r --arg id "$first" '.runs[] | select(.id == $id) | .cwd' <<< "$SNAPSHOT")
+  [[ "$cwd" == "$PWD" && "$(jq -r --arg id "$first" '.runs[] | select(.id == $id) | .resendable' <<< "$SNAPSHOT")" == true ]] || { echo "$SNAPSHOT"; return 1; }
   # A run the server did not start records no launch id.
   [[ "$(jq 'has("launch")' "$IMAGE_GALLERY_DIR/runs/$first/meta.json")" == false ]]
   local answer new
@@ -1099,17 +1101,17 @@ standalone_router() {
   [[ "$answer" =~ ^\{\"run\":\ \"([0-9]{8}T[0-9]{6}Z-[0-9a-f]{10})\"\}\ 200$ ]] || { echo "answer: $answer"; return 1; }
   new=${BASH_REMATCH[1]}
   [[ "$new" != "$first" ]]
-  wait_for_snapshot "(.runs | length == 3) and (.runs[0].id == \"$new\") and (.runs[0].status == \"done\")"
-  [[ "$(jq -r '.runs[0] | [.prompt, .cwd, ([.providers[].name] | join(",")), .providers[0].state] | @tsv' <<< "$SNAPSHOT")" == \
+  wait_for_snapshot "(.runs | length == 3) and any(.runs[]; .id == \"$new\" and .status == \"done\")"
+  [[ "$(jq -r --arg id "$new" '.runs[] | select(.id == $id) | [.prompt, .cwd, ([.providers[].name] | join(",")), .providers[0].state] | @tsv' <<< "$SNAPSHOT")" == \
     "a lighthouse at dawn	$cwd	gemini	complete" ]] || { echo "$SNAPSHOT"; return 1; }
   local saved
-  saved=$(jq -r '.runs[0].providers[0].image.path' <<< "$SNAPSHOT")
+  saved=$(jq -r --arg id "$new" '.runs[] | select(.id == $id) | .providers[0].image.path' <<< "$SNAPSHOT")
   [[ "$saved" =~ ^"$PWD"/image-[0-9]{8}-[0-9]{6}-gemini\.png$ && -f "$saved" ]] || { echo "saved: $saved"; ls -la; return 1; }
   # The server cannot know the umask the run it resends had, so the image is readable by this user only.
   [[ "$(stat -c %a "$saved" 2>/dev/null || stat -f %Lp "$saved")" == 600 ]] || { ls -la "$saved"; return 1; }
   [[ "$(ls | wc -l | tr -d ' ')" == 3 && -f picture-gemini.png ]] || { ls -la; return 1; }
   # The first run is as it was, and the resent request carried the run's own extra arguments.
-  [[ "$(jq -r '.runs[1] | [.id, .prompt, ([.providers[].name] | join(","))] | @tsv' <<< "$SNAPSHOT")" == \
+  [[ "$(jq -r --arg id "$first" '.runs[] | select(.id == $id) | [.id, .prompt, ([.providers[].name] | join(","))] | @tsv' <<< "$SNAPSHOT")" == \
     "$first	a lighthouse at dusk	gemini,openai" ]] || { echo "$SNAPSHOT"; return 1; }
   grep -qF '"aspectRatio": "16:9"' "$MOCK_DIR/request.raw" || { cat "$MOCK_DIR/request.raw"; return 1; }
   [[ "$(cat "$MOCK_DIR/calls")" == 3 ]]
