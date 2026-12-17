@@ -181,6 +181,10 @@ let railKey = '';
 let unseen = 0;
 let firstSnapshot = true;
 let loupeAt = null;
+// True from openLoupe to closeLoupe. The open class, which fades the loupe in, follows two animation
+// frames after the loupe shows; loupeOpening is the frame still to come.
+let loupeOpen = false;
+let loupeOpening = 0;
 let loupeClosing = 0;
 // The loupe's zoom, 1 at the size that fits, and how far the zoomed image is moved from where it
 // sits fitted, in CSS pixels. Every image opens fitted.
@@ -1286,16 +1290,16 @@ function applyFilter() {
   showSelection();
   // The focus never stays on a frame or a run that hid, where the keys would stop: it goes to the
   // selected frame, or to the current run's button when it was in the filmstrip, or to the runs while
-  // no frame is selected. It moves only while still on the hidden node or dropped to the body.
+  // no frame is selected.
   const stranded = (stripList.contains(focused) || film.contains(focused)) && focused.closest('[hidden]');
-  if (stranded && (document.activeElement === focused || document.activeElement === document.body)) {
+  if (stranded) {
     if (film.contains(focused) && selection) strips.get(selection.runId).film.pick.focus({ preventScroll: true });
     else focusSelected();
   }
   renderInspector();
   // An open loupe, not one fading out, closes once its frame no longer shows: its run or its frame hid
   // or left the page.
-  if (loupe.classList.contains('open')) {
+  if (loupeOpen) {
     const node = nodeOf(loupeAt);
     if (!node || node.closest('[hidden]')) closeLoupe();
   }
@@ -2529,16 +2533,21 @@ function openLoupe(runId, name) {
   loupeAt = { runId, name };
   showInLoupe();
   clearTimeout(loupeClosing);
-  if (!loupe.hidden && loupe.classList.contains('open')) return;
+  if (loupeOpen) return;
+  loupeOpen = true;
   loupe.hidden = false;
   loupe.append(toastRegion);
   loupe.focus();
-  requestAnimationFrame(() => requestAnimationFrame(() => loupe.classList.add('open')));
+  loupeOpening = requestAnimationFrame(() => {
+    loupeOpening = requestAnimationFrame(() => loupe.classList.add('open'));
+  });
 }
 
 // Back to the frame on screen when the loupe closed, which may not be the one it opened on: the
 // selection follows the loupe, and the focus goes to that frame.
 function closeLoupe() {
+  loupeOpen = false;
+  cancelAnimationFrame(loupeOpening);
   document.body.append(toastRegion);
   loupe.classList.remove('open');
   loupeGesture = null;
