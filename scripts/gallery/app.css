@@ -596,9 +596,6 @@ body {
 .stopped-label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--ink-3); }
 .stopped-label::before { content: ""; width: 8px; height: 8px; border-radius: 1px; background: currentColor; }
 
-/* A frame whose image was deleted from the gallery: the empty plate, saying so. */
-.deleted-label { font-size: 13px; font-weight: 600; color: var(--ink-3); }
-
 /* A failed frame: the status and any error code in red, then the message as text, under the
    caption. Its Retry and the whole error file are in the inspector. */
 .frame[data-state="error"] .plate, .preview[data-state="error"] {
@@ -759,8 +756,8 @@ body {
 }
 .thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
 /* A frame without an image: a dot while it works (a ring while it retries), a cross when it failed,
-   hatching when it stopped, a dash when its image is gone or cannot be shown, the matte alone when
-   it was deleted. The run's state word under them says the same in words. */
+   hatching when it stopped, a dash when its image cannot be shown or fails to load. The run's state
+   word under them says the same in words. */
 .thumb[data-state="waiting"]::after,
 .thumb[data-state="querying"]::after,
 .thumb[data-state="retrying"]::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--signal); }

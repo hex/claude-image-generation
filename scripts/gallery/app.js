@@ -316,14 +316,20 @@ function providerShown(name) {
   return !providersOff.has(name);
 }
 
-// A run the provider filter leaves a frame of; one with no frames, which it has nothing to hide of,
-// counts as shown.
+// A frame the wall and the filmstrip show: one from a provider turned on whose image is neither gone
+// nor deleted. One whose image the server cannot tell is there (gone null) shows, saying so.
+function frameShown(card) {
+  return providerShown(card.name) && card.gone !== true && card.state !== 'deleted';
+}
+
+// A run with a frame to show. A gone run hides whole, its failed frames too, as Clear counts it; one
+// with no frames, which has nothing to hide, counts as shown.
 function runHasShownFrame(run) {
-  return !run.providers.length || run.providers.some(card => providerShown(card.name));
+  return !run.gone && (!run.providers.length || run.providers.some(frameShown));
 }
 
 // A run in view: one of the project the rail picked (selected, or null for All projects) with a frame
-// the provider filter shows.
+// to show.
 function runShown(run, selected) {
   return (selected === null || run.cwd === selected) && runHasShownFrame(run);
 }
@@ -552,7 +558,7 @@ const FRAME_STATES = {
   complete: { plate: imagePlate, secs: (run, card) => el('span', { class: 'secs', text: seconds(card.ms) }) },
   error: { plate: errorPlate, secs: () => el('span', { class: 'secs', text: 'Failed' }) },
   interrupted: { plate: () => [el('span', { class: 'stopped-label', text: 'Stopped' })], secs: () => el('span', { class: 'secs' }) },
-  deleted: { plate: () => [el('span', { class: 'deleted-label', text: 'Deleted' })], secs: () => el('span', { class: 'secs' }) },
+  deleted: { plate: () => [], secs: () => el('span', { class: 'secs' }) },
 };
 
 function frameState(run, card) {
@@ -753,11 +759,12 @@ function updateFilmItem(entry) {
 }
 
 // A frame in the filmstrip: its image, cropped to the square, or a mark for a frame without one: a
-// dot while it works, a cross when it failed, hatching when it stopped and a dash when its image is
-// gone or cannot be shown. The image drags out as itself, as the wall's do (the dragstart handler).
+// dot while it works, a cross when it failed, hatching when it stopped and a dash when its image
+// cannot be shown or fails to load. It shows while its frame does (frameShown). The image drags out
+// as itself, as the wall's do (the dragstart handler).
 function filmThumb(run, card) {
   const thumb = el('span', { class: 'thumb', 'data-provider': card.name, 'data-state': card.state });
-  thumb.hidden = !providerShown(card.name);
+  thumb.hidden = !frameShown(card);
   if (card.state === 'error') thumb.append(icon('x'));
   if (card.state !== 'complete' || !card.image) return thumb;
   if (card.gone || card.gone === null) {
@@ -1216,7 +1223,7 @@ function railRow(label, href, count, live, current, key, title) {
 
 // One row per session, the one with the newest run first, after "All projects". A session is a working
 // directory: two that share a last folder are two rows, told apart by the path in their title. Each
-// counts the runs the provider filter shows, as the page does, and keeps its row at none.
+// counts the runs that show, as the page does, and keeps its row at none.
 function renderRail() {
   const sessions = new Map();
   for (const run of runs) {
@@ -1258,8 +1265,8 @@ function applyFilter() {
     entry.node.hidden = !runShown(entry.run, selected);
     entry.film.node.hidden = entry.node.hidden;
     if (!entry.node.hidden) shown += 1;
-    for (const [name, frame] of entry.frames) frame.node.hidden = !providerShown(name);
-    for (const thumb of entry.film.thumbs.children) thumb.hidden = !providerShown(thumb.dataset.provider);
+    for (const card of entry.run.providers) entry.frames.get(card.name).node.hidden = !frameShown(card);
+    for (const thumb of entry.film.thumbs.children) thumb.hidden = !frameShown(entry.run.providers.find(card => card.name === thumb.dataset.provider));
   }
   empty.textContent = emptyLine(selected);
   empty.hidden = shown > 0;
@@ -1279,11 +1286,15 @@ function applyFilter() {
 }
 
 // What the page says when no run is in view: there are none yet, every provider is off, the project
-// picked has none, or none of its runs has a frame from a provider turned on.
+// picked has none, the images of its runs with a frame from a provider turned on are gone, or none of
+// its runs has such a frame.
 function emptyLine(selected) {
   if (!runs.length) return NO_RUNS;
   if (PROVIDERS.every(([key]) => providersOff.has(key))) return 'Every provider is turned off. Turn one on under Providers to see its runs.';
   if (selected !== null && !runs.some(run => run.cwd === selected)) return 'No runs from ' + selected + '.';
+  if (runs.some(run => (selected === null || run.cwd === selected) && run.providers.some(card => providerShown(card.name)))) {
+    return 'The images of every run ' + (selected === null ? '' : 'from ' + selected + ' ') + 'are gone: moved or deleted.';
+  }
   return 'No runs ' + (selected === null ? '' : 'from ' + selected + ' ') + 'have a frame from the providers turned on.';
 }
 
@@ -2294,8 +2305,8 @@ async function deleteListed() {
 // The first frame on screen and where it stands, so what you are looking at stays put when runs
 // land above it or rows above it change. A run lays out no box of its own, so the anchor is a frame
 // (or the slot of a run with none); a hidden one has an empty box. The anchor is kept as its cell,
-// found again afterwards, since the same snapshot can redraw the frame's node. Nothing to keep at the
-// top of the page: there a new run shows itself.
+// found again afterwards, since the same snapshot can redraw the frame's node. One the snapshot hides
+// or removes keeps nothing. Nothing to keep at the top of the page: there a new run shows itself.
 function scrollAnchor() {
   if (window.scrollY <= 0) return null;
   for (const node of stripList.querySelectorAll('.frame, .run-slot')) {
@@ -2307,7 +2318,7 @@ function scrollAnchor() {
 
 function keepPlace(anchor) {
   const node = anchor && nodeOf(anchor.cell);
-  if (!node) return;
+  if (!node || node.offsetParent === null) return;
   const moved = node.getBoundingClientRect().top - anchor.top;
   if (moved) window.scrollBy(0, moved);
 }
@@ -2477,7 +2488,7 @@ loupeFlip.addEventListener('click', toggleFlip);
 document.getElementById('loupe-actions').append(loupeCopy, loupeGray, loupeFlip, loupeReveal, loupeFull, loupeClose);
 
 function framesWithImages(entry) {
-  return inProviderOrder(entry.run.providers).filter(card => providerShown(card.name) && hasImage(entry, card));
+  return inProviderOrder(entry.run.providers).filter(card => frameShown(card) && hasImage(entry, card));
 }
 
 function showInLoupe() {
