@@ -1293,13 +1293,14 @@ function applyFilter() {
 }
 
 // What the page says when no run is in view: there are none yet, every provider is off, the project
-// picked has none, the images of its runs with a frame from a provider turned on are gone, or none of
-// its runs has such a frame.
+// picked has none, none of its runs would show even with every provider on (each is gone, or each of
+// its frames' images is gone or deleted), or none of its runs has a frame from a provider turned on.
 function emptyLine(selected) {
   if (!runs.length) return NO_RUNS;
   if (PROVIDERS.every(([key]) => providersOff.has(key))) return 'Every provider is turned off. Turn one on under Providers to see its runs.';
   if (selected !== null && !runs.some(run => run.cwd === selected)) return 'No runs from ' + selected + '.';
-  if (runs.some(run => (selected === null || run.cwd === selected) && run.providers.some(card => providerShown(card.name)))) {
+  const showsWithEveryProvider = run => !run.gone && (!run.providers.length || run.providers.some(card => card.gone !== true && card.state !== 'deleted'));
+  if (!runs.some(run => (selected === null || run.cwd === selected) && showsWithEveryProvider(run))) {
     return 'The images of every run ' + (selected === null ? '' : 'from ' + selected + ' ') + 'are gone: moved or deleted.';
   }
   return 'No runs ' + (selected === null ? '' : 'from ' + selected + ' ') + 'have a frame from the providers turned on.';
