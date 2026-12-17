@@ -405,14 +405,14 @@ wait
 **Gone images, focus and loupe:**
 
 1. With All projects picked in the rail, runs from another project on the page and the window wider than 720 pixels, run `/generate-image a clay owl, with Gemini and OpenAI only` and then `/generate-image a glass bird, with Gemini only` in one project, and wait for both to finish. Run each `mv` below in a terminal and come back to the browser with ⌘Tab (Alt+Tab off macOS), not with a click on the page, which would move the focus
-2. Click the glass bird's frame, then move its image out of its folder: `mkdir -p /tmp/away && mv <output base>-gemini.png /tmp/away/`. Once the run has left the wall, press Right, then Enter, and close the loupe with Esc
+2. Click the glass bird's frame, then move its image out of its folder: `mkdir -p /tmp/away && mv <output base>-gemini.png /tmp/away/`. Once the run has left the wall, press Enter, close the loupe with Esc, and press Right
 3. Move the image back (`mv /tmp/away/<file> <folder>/`) and wait for the glass bird to show again. Click its button in the filmstrip, move the image away again, and press Right once the run has left the wall
 4. Move the image back and wait for the glass bird to show. Double-click its frame to open the loupe, move the image away again, and press Right once the loupe has closed
 5. Move the image back and wait for the glass bird to show. In the rail, pick the other project, then the glass bird's project. Double-click the glass bird's frame to open the loupe, and click the browser's Back button
 
 **Expected:**
 
-- In step 2, within a second the glass bird's run leaves the wall and the filmstrip, and the clay owl's Gemini frame takes the selection and the focus. Right selects the owl's OpenAI frame, and Enter opens the loupe on it
+- In step 2, within a second the glass bird's run leaves the wall and the filmstrip, and the clay owl's Gemini frame takes the selection and the focus. Enter opens the loupe on it, which it does only while the focus is on a frame. After Esc, Right selects the owl's OpenAI frame
 - In step 3, within a second the glass bird's run leaves again, and the focus goes to the clay owl's button, which the filmstrip outlines. Right selects the first frame of the run after the owl, not the owl's OpenAI frame, and the focus stays on that run's button in the filmstrip
 - In step 4, within a second the loupe closes and the inspector shows the clay owl's Gemini frame. Right selects the owl's OpenAI frame
 - In step 5 the loupe closes, and the wall shows the other project's runs from the top, its first frame in the inspector
