@@ -1282,6 +1282,13 @@ function applyFilter() {
   layWall();
   ensureSelection();
   showSelection();
+  // The focus never stays on a frame or a run that hid, where the keys would stop: it goes to the
+  // selected frame, or to the current run's button when it was in the filmstrip.
+  const focused = document.activeElement;
+  if ((stripList.contains(focused) || film.contains(focused)) && focused.closest('[hidden]')) {
+    if (film.contains(focused) && selection) strips.get(selection.runId).film.pick.focus({ preventScroll: true });
+    else focusSelected();
+  }
   renderInspector();
 }
 
