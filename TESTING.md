@@ -387,7 +387,7 @@ wait
 
 **Gone images and Clear gone runs:**
 
-1. Run `/generate-image a tin robot` with two or more providers in a project and wait for it to finish, then move its Gemini image out of its folder: `mkdir -p /tmp/away && mv <output base>-gemini.png /tmp/away/`
+1. Run `/generate-image a tin robot, with Gemini and OpenAI only` in a project and wait for it to finish, then move its Gemini image out of its folder: `mkdir -p /tmp/away && mv <output base>-gemini.png /tmp/away/`
 2. Select one of the run's frames, click **Delete run…**, check the dialog, and click **Cancel**
 3. Move the run's other images out too: `mv <output base>-*.png /tmp/away/`
 4. Click **Clear 1 gone run…** on the top line and check the dialog
@@ -395,8 +395,8 @@ wait
 
 **Expected:**
 
-- Within a second of step 1, the Gemini frame leaves the wall and the filmstrip and the run's other frames close up; the run still reads Done
-- Step 2's body reads `Removes it from the gallery and deletes <n> images from disk. 1 image is already gone. This can’t be undone.`, and the list shows the Gemini image's path as `<path>: already gone`
+- Within a second of step 1, the Gemini frame leaves the wall and the filmstrip and the OpenAI frame moves into its place; the run still reads Done
+- Step 2's body reads `Removes it from the gallery and deletes 1 image from disk. 1 image is already gone. This can’t be undone.`, and the list shows the Gemini image's path as `<path>: already gone`
 - Within a second of step 3, the run leaves the wall and the filmstrip, the counts in the rail and on the top line drop by one, and the top line shows **Clear 1 gone run…**. With a project picked in the rail, the button counts only that project's gone runs, and in a project with no other run the page reads `The images of every run from <project path> are gone: moved or deleted.`
 - Step 4's title reads `Clear 1 gone run?`, the body `Removes it from the gallery and deletes no image file. This can’t be undone.`, the list shows the run's prompt, the focus is on **Cancel**, and the other button reads **Clear**
 - In step 5 the run shows again behind the dialog with the image moved back. After **Clear** the run leaves the page and the image moved back stays in its folder. A run whose providers all failed never counts toward the button and keeps its **Retry**
@@ -427,13 +427,13 @@ wait
 1. Select a frame of a run that `/generate-image` made and click **Edit prompt** in the inspector. The prompt opens in an editor, with an **Aspect ratio** and a **Size** menu set to the run's own (**Provider default** when it recorded none), and a button per provider with the run's own providers pressed
 2. Clear the prompt, then turn every provider off, and check that each disables **Resend**
 3. Change the prompt, pick `16:9` and `2K`, leave one provider on, and click **Resend** (or press ⌘↩, Ctrl+↩ off macOS)
-4. Rename the folder the run's images are in, click **Edit prompt** and **Resend** again, then rename the folder back
+4. Make a run whose providers all fail, so it never counts as gone and still offers **Edit prompt**, with its output in a scratch folder. From the plugin root, run `mkdir -p /tmp/resend-check && GEMINI_API_KEY=invalid IMAGE_DISPLAY=gallery bash scripts/gemini.sh --mode generate --prompt bird --output /tmp/resend-check/bird.png`. Select its failed Gemini frame, rename the folder (`mv /tmp/resend-check /tmp/resend-check-away`), click **Edit prompt** and **Resend**, then rename the folder back
 
 **Expected:**
 
 - After step 3 the editor closes and a new run of the same project shows at the top with the edited prompt and only the chosen provider. Its image is in the first run's image folder as `image-<YYYYMMDD-HHMMSS>-<provider>.png`, and `stat -f %Lp <file>` (`stat -c %a <file>` on Linux) prints `600`. Claude gets no result from the resend. The new run's `meta.json` holds `"aspect_ratio": "16:9"` and `"size": "2K"` under `arguments`
 - When the resent run has not started within 15 seconds, the editor closes and a toast naming the run reads `The resend started and will appear in the gallery.` and fades after 10 seconds; the run shows once it starts
-- Step 4 starts nothing: the editor stays open, and an error toast naming the run reads `run <id>'s image folder <path> is gone`. It stays until you close it, click **Resend** again, close the editor or delete the run
+- Step 4 starts nothing: the editor stays open, and an error toast naming the run reads `run <id>'s image folder /tmp/resend-check is gone`. It stays until you close it, click **Resend** again, close the editor or delete the run
 
 **Retry a failed frame:**
 
