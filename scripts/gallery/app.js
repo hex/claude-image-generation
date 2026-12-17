@@ -1266,7 +1266,7 @@ function applyFilter() {
     entry.film.node.hidden = entry.node.hidden;
     if (!entry.node.hidden) shown += 1;
     for (const card of entry.run.providers) entry.frames.get(card.name).node.hidden = !frameShown(card);
-    for (const thumb of entry.film.thumbs.children) thumb.hidden = !frameShown(entry.run.providers.find(card => card.name === thumb.dataset.provider));
+    for (const thumb of entry.film.thumbs.children) thumb.hidden = entry.frames.get(thumb.dataset.provider).node.hidden;
   }
   empty.textContent = emptyLine(selected);
   empty.hidden = shown > 0;
