@@ -375,7 +375,7 @@ wait
 3. Click **Delete**
 4. Quit Claude Code and stop the gallery server (`LC_ALL=C pkill -f 'gallery-server.py serve'`), then start a new run so the page opens again
 
-**Expected:** After step 3 the frame shows Deleted, the run's other frames keep their images, and the file no longer exists on disk. After step 4 the frame still shows Deleted. The run's **Delete run…** dialog no longer lists that file. A frame of a run still generating has no **Delete image…**.
+**Expected:** After step 3 the frame leaves the wall and the filmstrip, the frame that took its place in the wall's order takes the selection, the run's other frames keep their images, and the file no longer exists on disk. After step 4 the frame is still not on the page. The run's **Delete run…** dialog no longer lists that file. A frame of a run still generating has no **Delete image…**.
 
 **Delete project…:**
 
@@ -387,18 +387,35 @@ wait
 
 **Gone images and Clear gone runs:**
 
-1. Run `/generate-image a tin robot` in a project and wait for it to finish, then move its images out of their folder: `mkdir -p /tmp/away && mv <output base>-*.png /tmp/away/`
+1. Run `/generate-image a tin robot, with Gemini and OpenAI only` in a project and wait for it to finish, then move its Gemini image out of its folder: `mkdir -p /tmp/away && mv <output base>-gemini.png /tmp/away/`
 2. Select one of the run's frames, click **Delete run…**, check the dialog, and click **Cancel**
-3. Click **Clear 1 gone run…** on the top line and check the dialog
-4. With the dialog open, move one image back (`mv /tmp/away/<file> <folder>/`), then click **Clear**
+3. Move the run's other images out too: `mv <output base>-*.png /tmp/away/`
+4. Click **Clear 1 gone run…** on the top line and check the dialog
+5. With the dialog open, move one image back (`mv /tmp/away/<file> <folder>/`), then click **Clear**
 
 **Expected:**
 
-- Within a second of step 1, each of the run's frames turns into a tile at its shape reading `moved or deleted`, with the provider and time at its top, and the inspector offers **Delete image…** for it; the run still reads Done, and the top line shows **Clear 1 gone run…**. With a project picked in the rail, the button counts only that project's gone runs
-- Step 2's body reads `Removes it from the gallery. Its images are already gone, so it only removes the gallery entry. This can’t be undone.`, and the list shows each path as `<path>: already gone`
-- Step 3's title reads `Clear 1 gone run?`, the body `Removes it from the gallery and deletes no image file. This can’t be undone.`, the list shows the run's prompt, the focus is on **Cancel**, and the other button reads **Clear**
-- After step 4 the run leaves the page and the image moved back stays in its folder. A run whose providers all failed never counts toward the button and keeps its **Retry**
+- Within a second of step 1, the Gemini frame leaves the wall and the filmstrip and the OpenAI frame moves into its place; the run still reads Done
+- Step 2's body reads `Removes it from the gallery and deletes 1 image from disk. 1 image is already gone. This can’t be undone.`, and the list shows the Gemini image's path as `<path>: already gone`
+- Within a second of step 3, the run leaves the wall and the filmstrip, the counts in the rail and on the top line drop by one, and the top line shows **Clear 1 gone run…**. With a project picked in the rail, the button counts only that project's gone runs, and in a project with no other run the page reads `The images of every run from <project path> are gone: moved or deleted.`
+- Step 4's title reads `Clear 1 gone run?`, the body `Removes it from the gallery and deletes no image file. This can’t be undone.`, the list shows the run's prompt, the focus is on **Cancel**, and the other button reads **Clear**
+- In step 5 the run shows again behind the dialog with the image moved back. After **Clear** the run leaves the page and the image moved back stays in its folder. A run whose providers all failed never counts toward the button and keeps its **Retry**
 - With `chmod 0` on the folder of another finished run's images, within a second each of its frames reads `can’t be shown`, the run does not count toward **Clear gone runs…**, and its **Delete run…** dialog lists each file as `<path>: kept, Permission denied`, none as already gone. Put the folder's mode back afterwards
+
+**Gone images, focus and loupe:**
+
+1. With All projects picked in the rail, runs from another project on the page and the window wider than 720 pixels, run `/generate-image a clay owl, with Gemini and OpenAI only` and then `/generate-image a glass bird, with Gemini only` in one project, and wait for both to finish. Run each `mv` below in a terminal and come back to the browser with ⌘Tab (Alt+Tab off macOS), not with a click on the page, which would move the focus
+2. Click the glass bird's frame, then move its image out of its folder: `mkdir -p /tmp/away && mv <output base>-gemini.png /tmp/away/`. Once the run has left the wall, press Enter, close the loupe with Esc, and press Right
+3. Move the image back (`mv /tmp/away/<file> <folder>/`) and wait for the glass bird to show again. Click its button in the filmstrip, move the image away again, and press Right once the run has left the wall
+4. Move the image back and wait for the glass bird to show. Double-click its frame to open the loupe, move the image away again, and press Right once the loupe has closed
+5. Move the image back and wait for the glass bird to show. In the rail, pick the other project, then the glass bird's project. Double-click the glass bird's frame to open the loupe, and click the browser's Back button
+
+**Expected:**
+
+- In step 2, within a second the glass bird's run leaves the wall and the filmstrip, and the clay owl's Gemini frame takes the selection and the focus. Enter opens the loupe on it, which it does only while the focus is on a frame. After Esc, Right selects the owl's OpenAI frame
+- In step 3, within a second the glass bird's run leaves again, and the focus goes to the clay owl's button, which the filmstrip outlines. Right selects the first frame of the run after the owl, not the owl's OpenAI frame, and the focus stays on that run's button in the filmstrip
+- In step 4, within a second the loupe closes and the inspector shows the clay owl's Gemini frame. Right selects the owl's OpenAI frame
+- In step 5 the loupe closes, and the wall shows the other project's runs from the top, its first frame in the inspector
 
 **Prompt and editor:**
 
@@ -425,13 +442,13 @@ wait
 1. Select a frame of a run that `/generate-image` made and click **Edit prompt** in the inspector. The prompt opens in an editor, with an **Aspect ratio** and a **Size** menu set to the run's own (**Provider default** when it recorded none), and a button per provider with the run's own providers pressed
 2. Clear the prompt, then turn every provider off, and check that each disables **Resend**
 3. Change the prompt, pick `16:9` and `2K`, leave one provider on, and click **Resend** (or press ⌘↩, Ctrl+↩ off macOS)
-4. Rename the folder the run's images are in, click **Edit prompt** and **Resend** again, then rename the folder back
+4. Make a run whose providers all fail, so it never counts as gone and still offers **Edit prompt**, with its output in a scratch folder. From the plugin root, run `mkdir -p /tmp/resend-check && GEMINI_API_KEY=invalid IMAGE_DISPLAY=gallery bash scripts/gemini.sh --mode generate --prompt bird --output /tmp/resend-check/bird.png`. Select its failed Gemini frame, rename the folder (`mv /tmp/resend-check /tmp/resend-check-away`), click **Edit prompt** and **Resend**, then rename the folder back
 
 **Expected:**
 
 - After step 3 the editor closes and a new run of the same project shows at the top with the edited prompt and only the chosen provider. Its image is in the first run's image folder as `image-<YYYYMMDD-HHMMSS>-<provider>.png`, and `stat -f %Lp <file>` (`stat -c %a <file>` on Linux) prints `600`. Claude gets no result from the resend. The new run's `meta.json` holds `"aspect_ratio": "16:9"` and `"size": "2K"` under `arguments`
 - When the resent run has not started within 15 seconds, the editor closes and a toast naming the run reads `The resend started and will appear in the gallery.` and fades after 10 seconds; the run shows once it starts
-- Step 4 starts nothing: the editor stays open, and an error toast naming the run reads `run <id>'s image folder <path> is gone`. It stays until you close it, click **Resend** again, close the editor or delete the run
+- Step 4 starts nothing: the editor stays open, and an error toast naming the run reads `run <id>'s image folder /tmp/resend-check is gone`. It stays until you close it, click **Resend** again, close the editor or delete the run
 
 **Retry a failed frame:**
 
@@ -554,7 +571,7 @@ wait
 
 **Expected:**
 
-- In step 1 the wall scrolls to that run and selects its first frame, and the filmstrip outlines the run's button. Each button shows a small square thumbnail per frame, a dot for a frame at work, a cross for a failed frame, hatching for a stopped one and a dash for a gone image, over the run's state (none for Done) and its start time
+- In step 1 the wall scrolls to that run and selects its first frame, and the filmstrip outlines the run's button. Each button shows a small square thumbnail per frame, a dot for a frame at work, a cross for a failed frame, hatching for a stopped one and a dash for an image the page cannot show, over the run's state (none for Done) and its start time
 - In step 2 Right and Left select the next and the previous run's first frame and keep the focus in the filmstrip. The filmstrip takes one Tab stop, the current run's button
 - In step 3 J selects the first frame of the next run, scrolling the wall to it when off screen, and K the previous run's; the current run's button stays in view in the filmstrip. J and K do nothing while the focus is in the prompt editor, the slider or a radio button
 - In step 4 the wall scrolls back up with each step

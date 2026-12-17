@@ -1,9 +1,9 @@
 'use strict';
 
-// The gallery as a wall: every frame of every run, newest run first, in justified rows, each run
-// marked by a spine, and every run again in a filmstrip along the foot. A click selects a frame,
-// which the inspector on the right shows large with its prompt, facts and actions; a double-click,
-// Enter or Space opens it in the loupe. Every value from a
+// The gallery as a wall: the runs to show (runShown) and their frames to show (frameShown), newest
+// run first, in justified rows, each run marked by a spine, and those runs again in a filmstrip along
+// the foot. A click selects a frame, which the inspector on the right shows large with its prompt,
+// facts and actions; a double-click, Enter or Space opens it in the loupe. Every value from a
 // run goes into the page as text (textContent) or as an attribute set through the DOM, never as
 // HTML. Strips are kept by run id and frames by provider name, so a snapshot rebuilds only the parts
 // that changed and an image already shown never reloads.
@@ -181,6 +181,10 @@ let railKey = '';
 let unseen = 0;
 let firstSnapshot = true;
 let loupeAt = null;
+// True from openLoupe to closeLoupe. The open class, which fades the loupe in, follows two animation
+// frames after the loupe shows; loupeOpening is the frame still to come.
+let loupeOpen = false;
+let loupeOpening = 0;
 let loupeClosing = 0;
 // The loupe's zoom, 1 at the size that fits, and how far the zoomed image is moved from where it
 // sits fitted, in CSS pixels. Every image opens fitted.
@@ -316,14 +320,20 @@ function providerShown(name) {
   return !providersOff.has(name);
 }
 
-// A run the provider filter leaves a frame of; one with no frames, which it has nothing to hide of,
-// counts as shown.
+// A frame the wall and the filmstrip show: one from a provider turned on whose image is neither gone
+// nor deleted. One whose image the server cannot tell is there (gone null) shows, saying so.
+function frameShown(card) {
+  return providerShown(card.name) && card.gone !== true && card.state !== 'deleted';
+}
+
+// A run with a frame to show. A gone run hides whole, its failed frames too, as Clear counts it; one
+// with no frames, which has nothing to hide, counts as shown.
 function runHasShownFrame(run) {
-  return !run.providers.length || run.providers.some(card => providerShown(card.name));
+  return !run.gone && (!run.providers.length || run.providers.some(frameShown));
 }
 
 // A run in view: one of the project the rail picked (selected, or null for All projects) with a frame
-// the provider filter shows.
+// to show.
 function runShown(run, selected) {
   return (selected === null || run.cwd === selected) && runHasShownFrame(run);
 }
@@ -552,7 +562,7 @@ const FRAME_STATES = {
   complete: { plate: imagePlate, secs: (run, card) => el('span', { class: 'secs', text: seconds(card.ms) }) },
   error: { plate: errorPlate, secs: () => el('span', { class: 'secs', text: 'Failed' }) },
   interrupted: { plate: () => [el('span', { class: 'stopped-label', text: 'Stopped' })], secs: () => el('span', { class: 'secs' }) },
-  deleted: { plate: () => [el('span', { class: 'deleted-label', text: 'Deleted' })], secs: () => el('span', { class: 'secs' }) },
+  deleted: { plate: () => [], secs: () => el('span', { class: 'secs' }) },
 };
 
 function frameState(run, card) {
@@ -753,11 +763,12 @@ function updateFilmItem(entry) {
 }
 
 // A frame in the filmstrip: its image, cropped to the square, or a mark for a frame without one: a
-// dot while it works, a cross when it failed, hatching when it stopped and a dash when its image is
-// gone or cannot be shown. The image drags out as itself, as the wall's do (the dragstart handler).
+// dot while it works, a cross when it failed, hatching when it stopped and a dash when its image
+// cannot be shown or fails to load. It shows while its frame does (frameShown). The image drags out
+// as itself, as the wall's do (the dragstart handler).
 function filmThumb(run, card) {
   const thumb = el('span', { class: 'thumb', 'data-provider': card.name, 'data-state': card.state });
-  thumb.hidden = !providerShown(card.name);
+  thumb.hidden = !frameShown(card);
   if (card.state === 'error') thumb.append(icon('x'));
   if (card.state !== 'complete' || !card.image) return thumb;
   if (card.gone || card.gone === null) {
@@ -1216,7 +1227,7 @@ function railRow(label, href, count, live, current, key, title) {
 
 // One row per session, the one with the newest run first, after "All projects". A session is a working
 // directory: two that share a last folder are two rows, told apart by the path in their title. Each
-// counts the runs the provider filter shows, as the page does, and keeps its row at none.
+// counts the runs that show, as the page does, and keeps its row at none.
 function renderRail() {
   const sessions = new Map();
   for (const run of runs) {
@@ -1252,14 +1263,16 @@ function renderRail() {
 }
 
 function applyFilter() {
+  // Read before any node hides: the browser can take the focus off a node once it hides.
+  const focused = document.activeElement;
   const selected = selectedSession();
   let shown = 0;
   for (const entry of strips.values()) {
     entry.node.hidden = !runShown(entry.run, selected);
     entry.film.node.hidden = entry.node.hidden;
     if (!entry.node.hidden) shown += 1;
-    for (const [name, frame] of entry.frames) frame.node.hidden = !providerShown(name);
-    for (const thumb of entry.film.thumbs.children) thumb.hidden = !providerShown(thumb.dataset.provider);
+    for (const card of entry.run.providers) entry.frames.get(card.name).node.hidden = !frameShown(card);
+    for (const thumb of entry.film.thumbs.children) thumb.hidden = entry.frames.get(thumb.dataset.provider).node.hidden;
   }
   empty.textContent = emptyLine(selected);
   empty.hidden = shown > 0;
@@ -1275,15 +1288,34 @@ function applyFilter() {
   layWall();
   ensureSelection();
   showSelection();
+  // The focus never stays on a frame or a run that hid, where the keys would stop: it goes to the
+  // selected frame, or to the current run's button when it was in the filmstrip, or to the runs while
+  // no frame is selected.
+  const stranded = (stripList.contains(focused) || film.contains(focused)) && focused.closest('[hidden]');
+  if (stranded) {
+    if (film.contains(focused) && selection) strips.get(selection.runId).film.pick.focus({ preventScroll: true });
+    else focusSelected();
+  }
   renderInspector();
+  // An open loupe, not one fading out, closes once its frame no longer shows: its run or its frame hid
+  // or left the page.
+  if (loupeOpen) {
+    const node = nodeOf(loupeAt);
+    if (!node || node.closest('[hidden]')) closeLoupe();
+  }
 }
 
 // What the page says when no run is in view: there are none yet, every provider is off, the project
-// picked has none, or none of its runs has a frame from a provider turned on.
+// picked has none, none of its runs would show even with every provider on (each is gone, or each of
+// its frames' images is gone or deleted), or none of its runs has a frame from a provider turned on.
 function emptyLine(selected) {
   if (!runs.length) return NO_RUNS;
   if (PROVIDERS.every(([key]) => providersOff.has(key))) return 'Every provider is turned off. Turn one on under Providers to see its runs.';
   if (selected !== null && !runs.some(run => run.cwd === selected)) return 'No runs from ' + selected + '.';
+  const showsWithEveryProvider = run => !run.gone && (!run.providers.length || run.providers.some(card => card.gone !== true && card.state !== 'deleted'));
+  if (!runs.some(run => (selected === null || run.cwd === selected) && showsWithEveryProvider(run))) {
+    return 'The images of every run ' + (selected === null ? '' : 'from ' + selected + ' ') + 'are gone: moved or deleted.';
+  }
   return 'No runs ' + (selected === null ? '' : 'from ' + selected + ' ') + 'have a frame from the providers turned on.';
 }
 
@@ -2294,8 +2326,8 @@ async function deleteListed() {
 // The first frame on screen and where it stands, so what you are looking at stays put when runs
 // land above it or rows above it change. A run lays out no box of its own, so the anchor is a frame
 // (or the slot of a run with none); a hidden one has an empty box. The anchor is kept as its cell,
-// found again afterwards, since the same snapshot can redraw the frame's node. Nothing to keep at the
-// top of the page: there a new run shows itself.
+// found again afterwards, since the same snapshot can redraw the frame's node. One the snapshot hides
+// or removes keeps nothing. Nothing to keep at the top of the page: there a new run shows itself.
 function scrollAnchor() {
   if (window.scrollY <= 0) return null;
   for (const node of stripList.querySelectorAll('.frame, .run-slot')) {
@@ -2307,7 +2339,7 @@ function scrollAnchor() {
 
 function keepPlace(anchor) {
   const node = anchor && nodeOf(anchor.cell);
-  if (!node) return;
+  if (!node || node.offsetParent === null) return;
   const moved = node.getBoundingClientRect().top - anchor.top;
   if (moved) window.scrollBy(0, moved);
 }
@@ -2448,7 +2480,6 @@ function render(snapshot) {
   renderRail();
   keepPlace(anchor);
   keepFilmPlace(filmAnchor);
-  if (loupeAt && !loupe.hidden && !strips.has(loupeAt.runId)) closeLoupe();
   if (landed && anchor) showFresh(landed);
   firstSnapshot = false;
   const live = runs.filter(run => run.status === 'live').length;
@@ -2477,7 +2508,7 @@ loupeFlip.addEventListener('click', toggleFlip);
 document.getElementById('loupe-actions').append(loupeCopy, loupeGray, loupeFlip, loupeReveal, loupeFull, loupeClose);
 
 function framesWithImages(entry) {
-  return inProviderOrder(entry.run.providers).filter(card => providerShown(card.name) && hasImage(entry, card));
+  return inProviderOrder(entry.run.providers).filter(card => frameShown(card) && hasImage(entry, card));
 }
 
 function showInLoupe() {
@@ -2502,16 +2533,21 @@ function openLoupe(runId, name) {
   loupeAt = { runId, name };
   showInLoupe();
   clearTimeout(loupeClosing);
-  if (!loupe.hidden && loupe.classList.contains('open')) return;
+  if (loupeOpen) return;
+  loupeOpen = true;
   loupe.hidden = false;
   loupe.append(toastRegion);
   loupe.focus();
-  requestAnimationFrame(() => requestAnimationFrame(() => loupe.classList.add('open')));
+  loupeOpening = requestAnimationFrame(() => {
+    loupeOpening = requestAnimationFrame(() => loupe.classList.add('open'));
+  });
 }
 
 // Back to the frame on screen when the loupe closed, which may not be the one it opened on: the
 // selection follows the loupe, and the focus goes to that frame.
 function closeLoupe() {
+  loupeOpen = false;
+  cancelAnimationFrame(loupeOpening);
   document.body.append(toastRegion);
   loupe.classList.remove('open');
   loupeGesture = null;
