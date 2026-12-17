@@ -1293,6 +1293,12 @@ function applyFilter() {
     else focusSelected();
   }
   renderInspector();
+  // An open loupe, not one fading out, closes once its frame no longer shows: its run or its frame hid
+  // or left the page.
+  if (loupe.classList.contains('open')) {
+    const node = nodeOf(loupeAt);
+    if (!node || node.closest('[hidden]')) closeLoupe();
+  }
 }
 
 // What the page says when no run is in view: there are none yet, every provider is off, the project
@@ -2470,12 +2476,6 @@ function render(snapshot) {
   renderRail();
   keepPlace(anchor);
   keepFilmPlace(filmAnchor);
-  if (loupeAt && !loupe.hidden) {
-    // The loupe closes once its frame no longer shows: its run or its frame hid or left the page.
-    const entry = strips.get(loupeAt.runId);
-    const frame = entry && entry.frames.get(loupeAt.name);
-    if (!frame || entry.node.hidden || frame.node.hidden) closeLoupe();
-  }
   if (landed && anchor) showFresh(landed);
   firstSnapshot = false;
   const live = runs.filter(run => run.status === 'live').length;
