@@ -2467,7 +2467,12 @@ function render(snapshot) {
   renderRail();
   keepPlace(anchor);
   keepFilmPlace(filmAnchor);
-  if (loupeAt && !loupe.hidden && !strips.has(loupeAt.runId)) closeLoupe();
+  if (loupeAt && !loupe.hidden) {
+    // The loupe closes once its frame no longer shows: its run or its frame hid or left the page.
+    const entry = strips.get(loupeAt.runId);
+    const frame = entry && entry.frames.get(loupeAt.name);
+    if (!frame || entry.node.hidden || frame.node.hidden) closeLoupe();
+  }
   if (landed && anchor) showFresh(landed);
   firstSnapshot = false;
   const live = runs.filter(run => run.status === 'live').length;
