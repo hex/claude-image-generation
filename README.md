@@ -6,7 +6,8 @@ compare the results on one page in your browser.
 
 ![The browser gallery: Gemini, OpenAI and xAI draw the same prompt, each frame fills in as its picture arrives, and a retry fills the one that failed](assets/gallery-run.svg)
 
-This is the real gallery page, replaying a run with saved pictures and staged times.
+This is the real gallery page, replaying a run with saved pictures, staged times and a
+staged xAI failure.
 
 ## Install
 
@@ -29,7 +30,7 @@ export GEMINI_API_KEY="..."
 | --- | --- | --- | --- |
 | Gemini | `GEMINI_API_KEY` ([get one](https://aistudio.google.com/apikey)) | `gemini-nano-banana-3` | Up to 14 reference images, 4K, Google Search grounding |
 | OpenAI | `OPENAI_API_KEY` ([get one](https://platform.openai.com/api-keys)) | `gpt-image-2.6-sunburst` | Text in the image, transparent backgrounds |
-| xAI | `XAI_API_KEY` or `GROK_API_KEY` ([get one](https://console.x.ai)) | `grok-imagine-image-2.0` | A price per image, wide ratios such as `21:9` |
+| xAI | `XAI_API_KEY` or `GROK_API_KEY` ([get one](https://console.x.ai)) | `grok-imagine-image-2.0` | A price per image, set by resolution and quality |
 | OpenRouter | `OPENROUTER_API_KEY` ([get one](https://openrouter.ai/keys)) | `google/gemini-nano-banana-3` | Any OpenRouter image model through one key |
 
 The [provider comparison](docs/REFERENCE.md#provider-comparison) has the limits
@@ -50,14 +51,19 @@ request to its provider.
 You can also ask in plain words, such as "I need a hero image for the landing
 page". Claude then starts the image agent on its own.
 
-Gemini, OpenAI and xAI draw by default. If you have one key only, choose that
-provider in the **Default providers** row of `/config`. Each provider saves its
-own file, such as `hero-gemini.png`, and never overwrites one that exists.
+On Claude Code builds with function hooks, Claude calls the plugin's
+[generate tool](docs/USAGE.md#generate-tool-function-hooks-early-access), and Gemini,
+OpenAI and xAI all draw by default. If you have one key only, choose that provider in
+the **Default providers** row of `/config`. On other builds, the command asks you for
+a provider and a path.
+
+A run on more than one provider saves a file for each, such as `hero-gemini.png` and
+`hero-openai.png`. The scripts never overwrite a file.
 
 ## Where images show
 
-The **Image display** row in `/config` sets this, and an `IMAGE_DISPLAY`
-environment variable wins over it.
+The `IMAGE_DISPLAY` environment variable sets this. The generate tool also reads the
+**Image display** row in `/config`, and the variable wins over the row.
 
 | Value | Where images show |
 | --- | --- |

@@ -39,7 +39,7 @@ If a file of yours in that folder has the name `server.sock`, the gallery leaves
 
 The run makes the default folder, and a folder you name that does not exist yet, readable by you only. A folder you name that already exists keeps its permissions. The run uses it only if you own it and its permission bits let no other user write to it. Otherwise images show as with `pane`, and stderr says so. For a symlink, the check looks at the folder it points to. The check does not read macOS ACLs.
 
-It also happens before the run writes to the folder, so another user who can write to the folder that holds yours, such as `/tmp`, can create or swap your folder or link after the check. Name a folder inside one that only you can write to, such as your home folder
+The check also happens before the run writes to the folder, so another user who can write to the folder that holds yours, such as `/tmp`, can create or swap your folder or link after the check. Name a folder inside one that only you can write to, such as your home folder
 
 ## Layout
 
@@ -151,7 +151,7 @@ A click scrolls the wall to the run and selects its first frame. J and K select 
 
 The filmstrip outlines the current run's button and makes it its one stop for Tab. When the focus is on the button of a run that leaves the view, it moves to the button of the run that now holds the selection, or to the wall around the frames when no run shows.
 
-It scrolls the button into view when the current run changes, and once you scroll the filmstrip along, the button keeps its place as runs land. At the filmstrip's start, runs that land show there and can push the button out of view, and a filmstrip that shows again when the window widens past 720 pixels does not scroll to it. A mouse wheel over the filmstrip scrolls it sideways.
+The filmstrip scrolls the current run's button into view when the current run changes, and once you scroll the filmstrip along, the button keeps its place as runs land. At the filmstrip's start, runs that land show there and can push the button out of view, and a filmstrip that shows again when the window widens past 720 pixels does not scroll to it. A mouse wheel over the filmstrip scrolls it sideways.
 
 ## The rail
 
@@ -169,7 +169,7 @@ The switch at the bottom of the rail picks Auto (follow the system's light or da
 
 In the loupe, Left and Right move across the providers of the run, Up and Down move between runs, R reveals the file, and Esc, Space or a click outside the image closes it and selects the frame it shows.
 
-It also closes by itself when its frame leaves the page: its image file goes away, another tab deletes the frame or its run, or the project in view changes, as with the browser's Back button. The selection then stays on the selected frame if that frame still shows, or moves as it does whenever the selected frame leaves the view, and the focus goes to the wall around the frames.
+The loupe also closes by itself when its frame leaves the page: its image file goes away, another tab deletes the frame or its run, or the project in view changes, as with the browser's Back button. The selection then stays on the selected frame if that frame still shows, or moves as it does whenever the selected frame leaves the view, and the focus goes to the wall around the frames.
 
 The scroll wheel or a pinch over the loupe's image zooms around the pointer, out to the fitted size (or the actual size, when that is smaller) and in to 8 times the actual size. 1 shows the actual size, one image pixel to one pixel of the screen, and 0 or F fits the image again. Zoomed in until the image is larger than the loupe, drag it to move it; the drag leaves the loupe open and takes no image out. Shift and an arrow key move it too, a tenth of the loupe at a time, the way scrolling does: Shift+Right shows more of its right side. The arrow keys alone still move to another image. An image that still fits the loupe drags out as a file, zoomed in or not. Each image opens fitted, and the zoom never animates.
 
@@ -181,7 +181,7 @@ G shows the image in grayscale and H flips it left to right, as do the loupe's *
 
 Drag an image, from the wall or the loupe, into another app, such as Finder, PureRef, Figma or Slack, to drop it there as a file named like `0.jpg`, not with the image's own file name. The drag carries the image only, never its address, which holds the page's token, and the page's links, such as **Full size** and the projects in the rail, do not drag at all.
 
-This holds in Chromium browsers, such as Chrome and Arc; nobody has checked Safari or Firefox yet. The inspector's preview drags out through the same rule, though nobody has checked that drag yet.
+The drag works this way in Chromium browsers, such as Chrome and Arc; nobody has checked Safari or Firefox yet. The inspector's preview drags out through the same rule, though nobody has checked that drag yet.
 
 ## Toasts
 
@@ -203,7 +203,7 @@ The images go in the folder of the run's own output base, where its images went,
 
 The editor stays open while you select another run, and comes back with what you typed when you select a frame of its run again. When its run leaves the page, deleted from another tab, say, the editor goes with it, and the keys you type next leave the selection and the image size alone until you move the focus.
 
-Its results never reach Claude.
+The results of a resent run never reach Claude.
 
 The server never overwrites a file: when one of those paths already exists, as a file or a symlink (a dangling one too), it starts nothing, and an error toast names the path. It also refuses a blank prompt, one over 100,000 bytes or with a null character, an aspect ratio other than `W:H` with sides above zero or a size other than `1K`, `2K` or `4K` (the generate tool's rules), no provider, an unknown provider or one named twice, and a run whose working folder, image folder or input image no longer exists, naming it. The editor stays open, with the reason in an error toast.
 
@@ -223,7 +223,7 @@ When a `run-all.sh` run has a failed provider and a page is open, the run waits 
 
 Once a run with recorded arguments ends, **Retry** runs the failed provider again in the same run with its original prompt, mode, inputs, shape and extra arguments. It saves `<output base>-<provider>.png` with mode 600. A standalone script uses its entire output path as the base, so retrying `hero.png` with Gemini saves `hero.png-gemini.png`.
 
-The frame shows Generating, then the image or the new error, and the run says Working until it ends; a failed retry makes no **Retry failed** offer, since the frame's own button is the way back. Its results never reach Claude.
+The frame shows Generating, then the image or the new error, and the run says Working until it ends; a failed retry makes no **Retry failed** offer, since the frame's own button is the way back. The results of a retry never reach Claude.
 
 The server never overwrites a file: when that path already exists, as a file or a symlink (a dangling one too), it starts nothing and an error toast names the path.
 
@@ -239,7 +239,7 @@ The server starts `run-all.sh` for a retry as it does for a resend, with the sam
 
 The inspector has **Delete run…** for a finished run. A project's row in the rail shows a trash button when you hover over it or tab to it, and with a project selected the top line has **Delete project…**.
 
-Each one first opens a dialog that says how many image files it deletes from disk, counting only those still on disk, lists each by its path, lists each file that is already gone apart as already gone, lists each file that stays with the reason (a file the server cannot look at stays, naming the error, and never counts as gone), and says this can't be undone. When none of the files is on disk any more, the dialog says the delete only removes the gallery entry. Cancel has the focus; **Delete** removes the runs from the gallery and deletes those files.
+Each delete button first opens a dialog that says how many image files it deletes from disk, counting only those still on disk, lists each by its path, lists each file that is already gone apart as already gone, lists each file that stays with the reason (a file the server cannot look at stays, naming the error, and never counts as gone), and says this can't be undone. When none of the files is on disk any more, the dialog says the delete only removes the gallery entry. Cancel has the focus; **Delete** removes the runs from the gallery and deletes those files.
 
 A run still generating, or one with its retry offer open, has no **Delete run…**, and a project's delete leaves those runs where they are and says how many it leaves.
 
@@ -303,7 +303,7 @@ The prices in `scripts/image-prices.json` go stale: providers change them withou
 
 The server stops after 30 minutes with no image run going, no resend it started still running and no page open.
 
-It keeps the newest 200 runs. Removing older runs never removes their image files; only the delete buttons do that. A run folder it cannot read stays off the page, and `server.log` gets one line naming the folder and the reason.
+The server keeps the newest 200 runs. Removing older runs never removes their image files; only the delete buttons do that. A run folder it cannot read stays off the page, and `server.log` gets one line naming the folder and the reason.
 
 After a plugin update, the next run replaces a server of an older version. A run never replaces a server of its own version or a newer one; it uses that server, as a session that has not restarted since an update does. Versions compare part by part as numbers (`YYYY.M.PATCH`, so 2026.11.10 is newer than 2026.11.2), and a version not of that form counts as older.
 
@@ -319,4 +319,4 @@ Runs reach the server through `server.sock`, a socket in the gallery folder, so 
 
 Anyone who has the page's address can also delete every image file the gallery lists, as the delete buttons do: the Origin check stops other web pages, not a program that sends the token itself. A leaked token puts those files at risk, not only the view of them.
 
-It also spends money: anyone who has the address can resend a prompt as often as they like, to any provider whose API key the server holds. The server holds the keys in the environment of the run that started it, and resends use those keys. A key you add or rotate later reaches resends only after the server restarts, which happens once it stops on its own or you end its process.
+A leaked token also spends money: anyone who has the address can resend a prompt as often as they like, to any provider whose API key the server holds. The server holds the keys in the environment of the run that started it, and resends use those keys. A key you add or rotate later reaches resends only after the server restarts, which happens once it stops on its own or you end its process.
