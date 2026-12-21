@@ -4,7 +4,9 @@ A Claude Code plugin that generates and edits images with Google Gemini, OpenAI,
 xAI and OpenRouter. You ask once, the providers draw at the same time, and you
 compare the results on one page in your browser.
 
-![The browser gallery: three providers draw the same prompt, and each frame fills in as its image arrives](assets/gallery-run.svg)
+![The browser gallery: Gemini, OpenAI and xAI draw the same prompt, each frame fills in as its picture arrives, and a retry fills the one that failed](assets/gallery-run.svg)
+
+This is the real gallery page, replaying a run with saved pictures and staged times.
 
 ## Install
 

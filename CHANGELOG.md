@@ -9,6 +9,7 @@ cover the versions up to 2026.9.1.
 
 ### Changed
 - The README is now a short page: install, the first run, where images show and what the gallery does. The detail moved into `docs/USAGE.md`, `docs/GALLERY.md`, `docs/REFERENCE.md` and `docs/ARCHITECTURE.md`. It no longer lists `/plugin install hex/claude-image-generation`, since Claude Code installs a plugin from a marketplace.
+- The README opens with a banner and an animation of the gallery. `assets/capture/gallery-run.mjs` redraws the animation from the real page.
 
 ## 2026.12.3
 

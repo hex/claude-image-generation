@@ -48,6 +48,7 @@ The scripts (`gemini.sh`, `openai.sh`, `xai.sh`, `openrouter.sh`) are standalone
 | Tool input rules | `hooks/argv.ts` | Checks a `generate` call's input and builds `run-all.sh`'s argv |
 | Hooks manifest | `hooks/hooks.json` | Points the engine at `hooks/index.ts` |
 | Tool input type | `hooks/generate-input.d.ts` | Types the `generate` tool's input for the `tool.call` hook |
+| README animation | `assets/capture/gallery-run.mjs` | Redraws `assets/gallery-run.svg` from the real gallery page: starts a gallery server on a scratch folder, replays one run with three saved pictures and copies the page as SVG in light and dark |
 | TypeScript config | `tsconfig.json` | Type-checks `hooks/` and `tests/` against `.claude/types` |
 | Automated tests | `tests/` | bats test suite for all scripts; `argv.test.ts` for the tool's input rules and its refusal of an existing output file |
 
