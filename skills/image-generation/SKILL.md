@@ -248,7 +248,7 @@ with none open, a failed run returns at once.
 | `--output` | file path | (required) |
 | `--input-image` | file path, repeatable (max 16) | (edit only) |
 | `--size` | auto or WxH (gpt-image-2, the 2.5 and the 2.6 models: edges multiples of 16, max edge 3840, ratio up to 3:1, 655,360 to 8,294,400 pixels; above `2560x1440` is experimental on the 2.5 models) | `1024x1024` |
-| `--aspect-ratio` | a ratio from the README's table, drawn as its `WxH`; `--size` wins | (none) |
+| `--aspect-ratio` | a ratio from the table in `docs/REFERENCE.md`, drawn as its `WxH`; `--size` wins | (none) |
 | `--size-tier` | 1K, 2K, 4K, drawn as the table's `WxH` (1:1 when no ratio); `--size` wins | (none) |
 | `--quality` | auto, low, medium, high; xhigh and max on the 2.5 and 2.6 models | high |
 | `--background` | auto, transparent, opaque; transparent needs png or webp output | auto |
