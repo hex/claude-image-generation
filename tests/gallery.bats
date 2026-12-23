@@ -543,17 +543,22 @@ serve_other_version() {
   [[ "$(cat "$IMAGE_GALLERY_DIR/server.sock")" == notes ]]
 }
 
-@test "an IMAGE_DISPLAY that is not gallery, pane or none stops run-all before any provider runs" {
+@test "an IMAGE_DISPLAY that is not one of the displays stops run-all before any provider runs" {
   answer_provider_with "$GEMINI_IMAGE"
   IMAGE_DISPLAY=bogus run_all_gemini
   assert_status 1
-  [[ "$output" == "IMAGE_DISPLAY must be gallery, pane or none, got 'bogus'" ]] || { echo "output: $output"; return 1; }
+  [[ "$output" == "IMAGE_DISPLAY must be auto, tack, gallery, pane or none, got 'bogus'" ]] || { echo "output: $output"; return 1; }
   [[ ! -e "$MOCK_DIR/calls" && ! -e "$IMAGE_GALLERY_DIR" ]]
 }
 
-@test "display_mode: unset means gallery, SKIP_DISPLAY=1 means none, and no python3 means pane" {
-  run env -u IMAGE_DISPLAY bash -c 'source "$1"; display_mode' _ "$DISPLAY_SH"
+@test "display_mode: without Tack unset and auto mean gallery, SKIP_DISPLAY=1 means none, and no python3 means pane" {
+  # A tack of another kind first on PATH, so a Mac that has Tack decides as one that does not.
+  printf '#!/bin/bash\nexit 1\n' > "$MOCK_DIR/tack"
+  chmod +x "$MOCK_DIR/tack"
+  run env -u IMAGE_DISPLAY PATH="$MOCK_DIR:$PATH" bash -c 'source "$1"; display_mode' _ "$DISPLAY_SH"
   [[ "$status" -eq 0 && "$output" == gallery ]] || { echo "unset: $status $output"; return 1; }
+  run env IMAGE_DISPLAY=auto PATH="$MOCK_DIR:$PATH" bash -c 'source "$1"; display_mode' _ "$DISPLAY_SH"
+  [[ "$status" -eq 0 && "$output" == gallery ]] || { echo "auto: $status $output"; return 1; }
   run env SKIP_DISPLAY=1 IMAGE_DISPLAY=pane bash -c 'source "$1"; display_mode' _ "$DISPLAY_SH"
   [[ "$status" -eq 0 && "$output" == none ]] || { echo "skip: $status $output"; return 1; }
   mkdir -p "$MOCK_DIR/nopython"

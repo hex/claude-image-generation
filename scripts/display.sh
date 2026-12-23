@@ -412,35 +412,47 @@ __gallery_root_private() {
   [[ -O "$root" && -z "$writable" ]]
 }
 
-# Prints where images go, the one place that decides it: gallery (the browser gallery page),
-# pane (the tmux pane, or inline drawing outside tmux) or none. SKIP_DISPLAY=1 means none;
-# otherwise IMAGE_DISPLAY chooses, gallery when unset. Gallery without a usable python3, or with
-# an IMAGE_GALLERY_DIR other users can write, becomes pane, saying so on stderr. Any other
-# IMAGE_DISPLAY value fails, naming it. Usage: display_mode
+# Prints where images go, the one place that decides it: tack (a board in the Tack app), gallery (the
+# browser gallery page), pane (the tmux pane, or inline drawing outside tmux) or none. SKIP_DISPLAY=1
+# means none; otherwise IMAGE_DISPLAY chooses, auto when unset: tack where Tack's command is installed,
+# except over SSH, whose user is not looking at this Mac's screen, else gallery. Tack without its
+# command becomes gallery; gallery without a usable python3, and either with an IMAGE_GALLERY_DIR other
+# users can write, becomes pane, each saying so on stderr. Any other IMAGE_DISPLAY value fails, naming
+# it. Usage: display_mode
 display_mode() {
   if [[ "${SKIP_DISPLAY:-}" == "1" ]]; then
     echo none
     return 0
   fi
-  local mode="${IMAGE_DISPLAY:-gallery}"
+  local mode="${IMAGE_DISPLAY:-auto}"
   case "$mode" in
-    pane|none) echo "$mode" ;;
-    gallery)
-      if ! __gallery_python_usable; then
-        echo "image display: the gallery needs python3 3.9 or later, none found; using the terminal instead" >&2
-        echo pane
-      elif ! __gallery_root_private; then
-        echo "image display: IMAGE_GALLERY_DIR ${IMAGE_GALLERY_DIR} can be written by other users; using the terminal instead" >&2
-        echo pane
-      else
-        echo gallery
+    pane|none)
+      echo "$mode"
+      return 0
+      ;;
+    gallery) ;;
+    auto)
+      if [[ -z "${SSH_CONNECTION:-}${SSH_TTY:-}" ]] && __tack_installed; then mode=tack; else mode=gallery; fi
+      ;;
+    tack)
+      if ! __tack_installed; then
+        echo "image display: Tack's own tack command is not installed; using the gallery instead" >&2
+        mode=gallery
       fi
       ;;
     *)
-      echo "IMAGE_DISPLAY must be gallery, pane or none, got '${mode}'" >&2
+      echo "IMAGE_DISPLAY must be auto, tack, gallery, pane or none, got '${mode}'" >&2
       return 1
       ;;
   esac
+  if [[ "$mode" == gallery ]] && ! __gallery_python_usable; then
+    echo "image display: the gallery needs python3 3.9 or later, none found; using the terminal instead" >&2
+    mode=pane
+  elif ! __gallery_root_private; then
+    echo "image display: IMAGE_GALLERY_DIR ${IMAGE_GALLERY_DIR} can be written by other users; using the terminal instead" >&2
+    mode=pane
+  fi
+  echo "$mode"
 }
 
 # ── Browser Gallery ────────────────────────────────────────────────────
@@ -553,6 +565,163 @@ gallery_page_connected() {
   local clients
   clients=$(python3 -I "${__DISPLAY_SH_DIR}/gallery-server.py" clients --root "$(gallery_root)" 2>/dev/null) || return 1
   [[ "$clients" =~ ^[0-9]+$ && "$clients" -gt 0 ]]
+}
+
+# ── Tack Board ────────────────────────────────────────────────────────
+
+# Reports whether the tack command on PATH is the one inside the Tack app, which installs it as a link.
+# ncurses ships another tack, a terminfo checker, so the name alone says nothing: the link must lead
+# into a Tack.app whose bundle id is Tack's. Usage: __tack_installed
+__tack_installed() {
+  local command app
+  command=$(command -v tack) || return 1
+  command=$(realpath "$command" 2>/dev/null) || return 1
+  app="${command%/Contents/Helpers/tack}"
+  [[ "$app" != "$command" && "${app##*/}" == Tack.app ]] || return 1
+  [[ "$(plutil -extract CFBundleIdentifier raw -o - "$app/Contents/Info.plist" 2>/dev/null)" == com.hexul.tack ]]
+}
+
+# Set in the process that began a run for Tack (show_run_in) and never exported, so that process alone puts
+# the run's images on a board: not the providers it starts, and not a retry of the run from the gallery.
+__TACK_RUN=""
+
+# Has the run gallery_begin_run made in this process show in the gallery, its page opened now, or in Tack,
+# on the session's board once the run ends. A Tack run starts no server, yet its folder is where the
+# gallery looks, so the gallery can show, retry and resend it later. Usage: show_run_in <gallery|tack>
+show_run_in() {
+  if [[ "$1" == tack ]]; then
+    __TACK_RUN=1
+  else
+    gallery_ensure
+  fi
+}
+
+# Prints the path of the board this Claude session's images go on, named after its project's folder. Runs
+# outside a session, or in one whose id could not name a folder, share a board by day. Usage: __tack_board
+__tack_board() {
+  local session="${CLAUDE_CODE_SESSION_ID:-}" project="${CLAUDE_PROJECT_DIR:-$PWD}"
+  [[ "$session" =~ ^[A-Za-z0-9_-]+$ ]] || session="day-$(date +%Y%m%d)"
+  project="${project%/}"
+  project="${project##*/}"
+  printf '%s/boards/%s/%s.tack' "$(gallery_root)" "$session" "${project:-root}"
+}
+
+# Claims the next run number on <board>, whose folder it makes readable by this user only, and prints it.
+# mkdir makes each number's folder once, so runs that finish together get one each, and there is no lock
+# to go stale. A number whose images never reach the board stays claimed. Fails printing why.
+# Usage: __tack_claim_number <board>
+__tack_claim_number() {
+  local numbers="${1%.tack}.runs" n=1 said
+  said=$(umask 077 && mkdir -p "$numbers" 2>&1) || { echo "$said"; return 1; }
+  until said=$(mkdir -m 700 "$numbers/$n" 2>&1); do
+    [[ -d "$numbers/$n" ]] || { echo "$said"; return 1; }
+    n=$((n + 1))
+  done
+  echo "$n"
+}
+
+# Prints the path of the image <provider> saved last in the run, as its last complete record names it, or
+# nothing when it completed none. Usage: __run_image <provider>
+__run_image() {
+  local record path
+  record=$(LC_ALL=C awk -F '\t' -v provider="$1" '$1 == provider && $2 == "complete" { last = $0 } END { print last }' \
+    "$DISPLAY_PANE_DIR/status" 2>/dev/null) || return 0
+  path=$(pane_parse_status_line "$record" | tail -n 1)
+  printf '%b' "$path"
+}
+
+# Prints "<provider><tab><cost>" for each of the run's images whose cost is known, as the gallery prices
+# it. Without a usable python3 it prints none, saying so on stderr. Usage: __run_costs
+__run_costs() {
+  if ! __gallery_python_usable; then
+    echo "image display: no python3 3.9 or later was found, so the Tack board shows no costs" >&2
+    return 0
+  fi
+  python3 -I "${__DISPLAY_SH_DIR}/gallery-server.py" costs --root "$(gallery_root)" --run "${DISPLAY_PANE_DIR##*/}"
+}
+
+# Prints a provider's name as its maker spells it. Usage: __provider_title <provider>
+__provider_title() {
+  case "$1" in
+    gemini)     echo Gemini ;;
+    openai)     echo OpenAI ;;
+    xai)        echo xAI ;;
+    openrouter) echo OpenRouter ;;
+    *)          echo "$1" ;;
+  esac
+}
+
+# Runs tack, dropping the JSON it answers with, so a run's stdout stays the providers' own. On a failure
+# leaves tack's message in __TACK_FAILURE. Usage: __tack <argument>...
+__tack() {
+  local said status=0
+  said=$(tack "$@" 2>&1 >/dev/null) || status=$?
+  [[ $status -eq 0 ]] && return 0
+  [[ -n "$said" ]] || said="tack exited $status"
+  __TACK_FAILURE=$(jq -Rrs '((try (fromjson | .message) catch null) // .) | gsub("\\s+"; " ") | sub(" $"; "")' <<< "$said")
+  return 1
+}
+
+# Prints the pid of this user's running Tack, or nothing when it is not running. Usage: __tack_pid
+__tack_pid() {
+  LC_ALL=C pgrep -U "$UID" -x Tack 2>/dev/null || true
+}
+
+# Opens <board> in Tack unless the Tack running now has been asked to already: the pid it was opened in is
+# kept beside the board. So a window the user closed stays closed, and a Tack started since shows the
+# board again. Usage: __tack_open_once <board>
+__tack_open_once() {
+  local board="$1" opened_in="${1%.tack}.opened" pid
+  pid=$(__tack_pid)
+  [[ -n "$pid" && "$pid" == "$(cat "$opened_in" 2>/dev/null)" ]] && return 0
+  if ! __tack open "$board"; then
+    echo "image display: Tack could not open the board $board: $__TACK_FAILURE" >&2
+    return 0
+  fi
+  # Opening the board starts a Tack that was not running, so its pid is read afterwards.
+  __tack_pid > "$opened_in"
+}
+
+# Puts the images the run saved on the session's Tack board, side by side as one round in the order the
+# run names its providers, and opens the board. Each label is the run's number on the board, a letter, the
+# provider and what the image cost, such as "2B xAI $0.022": unique on the board, because tack mark finds
+# an image by its label. Images that are gone, and a run that saved none, leave the board as it is. Says
+# on stderr what is on the board, or in tack's words why it is not. Usage: tack_show_run
+tack_show_run() {
+  local provider path board number costs cost label labels="" i
+  local letters=ABCDEFGHIJKLMNOPQRSTUVWXYZ
+  local -a providers=() paths=() panels=()
+  while IFS= read -r provider; do
+    path=$(__run_image "$provider")
+    [[ -f "$path" ]] || continue
+    providers+=("$provider")
+    paths+=("$path")
+  done < <(jq -r '.providers[]' "$DISPLAY_PANE_DIR/meta.json")
+  [[ ${#paths[@]} -gt 0 ]] || return 0
+
+  board=$(__tack_board)
+  if ! number=$(__tack_claim_number "$board"); then
+    echo "image display: the images are saved but not on the Tack board $board: $number" >&2
+    return 0
+  fi
+  costs=$(__run_costs) || costs=""
+  for i in "${!paths[@]}"; do
+    label="$number${letters:i:1} $(__provider_title "${providers[$i]}")"
+    cost=$(LC_ALL=C awk -F '\t' -v provider="${providers[$i]}" '$1 == provider { print $2 }' <<< "$costs")
+    [[ -n "$cost" ]] && label="$label $cost"
+    labels="$labels${labels:+, }$label"
+    panels+=("${paths[$i]}=$label")
+  done
+
+  # The round names its sheet, since tack takes one for no sheet only while the board has a single one.
+  # Of two runs that finish together, the one whose tack new comes second finds the board there.
+  if { [[ -e "$board" ]] || __tack new "$board" --sheet Images || [[ -e "$board" ]]; } &&
+      __tack add "$board" --sheet Images -c "${#panels[@]}" "${panels[@]}"; then
+    echo "image display: $labels on the Tack board $board" >&2
+    __tack_open_once "$board"
+  else
+    echo "image display: the images are saved but not on the Tack board $board: $__TACK_FAILURE" >&2
+  fi
 }
 
 # ── Streaming Display Pane ────────────────────────────────────────────
@@ -672,7 +841,7 @@ gallery_provider_arguments() {
 }
 
 # Provider-script helpers, safe to call unconditionally. begin joins this window's shared pane
-# (pane mode) or starts a gallery run of its own (gallery mode, where the prompt goes into the
+# (pane mode) or starts a run of its own (gallery and tack modes, where the prompt goes into the
 # run's meta.json) when the caller has none, then records the querying state and starts the
 # timer — in pane mode outside tmux it does nothing, but inside it costs a tmux round-trip and
 # can wait briefly for another provider to finish opening the pane. finish/fail compute elapsed ms, emit the complete/error
@@ -680,18 +849,18 @@ gallery_provider_arguments() {
 display_pane_begin() {
   local provider="$1" model="$2" prompt="${3:-}"
   # A provider launched on its own inherits no DISPLAY_PANE_DIR, so it joins (or opens) this
-  # window's shared pane here, or starts a gallery run of its own. Doing it at begin rather than
+  # window's shared pane here, or starts a run of its own. Doing it at begin rather than
   # at render time is what keeps a batch to one pane: every provider lands on the same surface
   # before any image exists.
   if [[ -z "${DISPLAY_PANE_DIR:-}" ]]; then
     local mode
     mode=$(display_mode) || return 1
-    if [[ "$mode" == gallery ]]; then
+    if [[ "$mode" == gallery || "$mode" == tack ]]; then
       local arguments=""
       if [[ -n "${4:-}" ]]; then
         arguments=$(gallery_provider_arguments "$provider" "$4") || return 1
       fi
-      gallery_begin_run "$provider" "$prompt" "$arguments" "$provider" && gallery_ensure
+      gallery_begin_run "$provider" "$prompt" "$arguments" "$provider" && show_run_in "$mode"
     elif [[ "$mode" == pane ]] && is_tmux; then
       local watch_dir
       if watch_dir=$(display_pane_attach_or_open 2>/dev/null); then
@@ -732,7 +901,8 @@ __pane_acquire() {
   mv -f "$DISPLAY_PANE_DIR/active/.${1}.$$" "$DISPLAY_PANE_DIR/active/${1}.$$"
 }
 
-# Drops this participant's active token and closes the shared pane once the last one has released.
+# Drops this participant's active token and closes the shared pane once the last one has released. A run
+# begun for Tack goes on its board then.
 # Only a process that acquired the pane itself may close it; a process handed DISPLAY_PANE_DIR by
 # a parent renders into the pane and leaves the closing to whoever handed it down.
 #
@@ -757,6 +927,8 @@ __pane_release() {
   reg=$(cat "$DISPLAY_PANE_DIR/registry" 2>/dev/null) || reg=""
   [[ -n "$reg" ]] && rm -rf "$reg"
   touch "$DISPLAY_PANE_DIR/.done"
+  # In a subshell, so nothing that goes wrong there changes the exit status of a run whose images are saved.
+  [[ -z "$__TACK_RUN" ]] || ( tack_show_run ) || true
   return 0
 }
 
@@ -1517,7 +1689,7 @@ display_pane_attach_or_open() {
 display_image() {
   local file_path="$1"
 
-  # Only the pane mode draws in the terminal; the gallery shows images in the browser.
+  # Only the pane mode draws in the terminal; the gallery shows images in the browser, and Tack on a board.
   local mode
   mode=$(display_mode) || return 1
   if [[ "$mode" != pane ]]; then

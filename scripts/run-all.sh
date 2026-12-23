@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ABOUTME: Runs image provider scripts (Gemini, OpenAI, xAI, and opt-in OpenRouter) in parallel,
-# ABOUTME: showing them as one run in the browser gallery or one streaming tmux pane (IMAGE_DISPLAY).
+# ABOUTME: showing them as one run on a Tack board, in the browser gallery or in one tmux pane (IMAGE_DISPLAY).
 
 set -euo pipefail
 
@@ -13,14 +13,19 @@ Usage: $(basename "$0") --mode <generate|edit> --prompt <text> --output-base <ba
 
 Runs Gemini, OpenAI, and xAI in parallel and shows them as one run. Where the
 run shows is IMAGE_DISPLAY's choice:
-  gallery (default)  one run on the browser gallery's wall, a frame per provider
+  auto (default)     tack where the Tack app's tack command is installed and this is no SSH
+                     session, else gallery
+  tack               a board in the Tack app, one per Claude session: once the run ends, its
+                     images side by side, labelled such as "2B xAI \$0.022"; a failed provider is
+                     not offered a retry, and no gallery server starts
+  gallery            one run on the browser gallery's wall, a frame per provider
   pane               a single tmux pane with per-provider colored banners
                      (blue / gray / red / indigo) and an animated spinner
   none               nowhere; the images are only saved
 
 Each provider writes <base>-<provider>.png. In the tmux pane, per-provider
 stderr/stdout is captured under \$DISPLAY_PANE_DIR/logs/<provider>.{out,err} for
-debugging; in the gallery and with none it stays on this script's own output.
+debugging; with the others it stays on this script's own output.
 
 Options:
   --mode           generate or edit (required)
@@ -174,12 +179,13 @@ elif [[ -n "$GALLERY_RUN" ]]; then
   gallery_resume_run run-all "$GALLERY_RUN" || exit 1
   export DISPLAY_PANE_DIR
   trap '__pane_release run-all' EXIT
-elif [[ "$DISPLAY_MODE" == gallery && -z "${DISPLAY_PANE_DIR:-}" ]]; then
+elif [[ ( "$DISPLAY_MODE" == gallery || "$DISPLAY_MODE" == tack ) && -z "${DISPLAY_PANE_DIR:-}" ]]; then
   # The run directory comes first, so a server deciding whether it is idle already sees a live run.
   if gallery_begin_run run-all "$PROMPT" "$(run_arguments)" "${provider_list[@]}"; then
     export DISPLAY_PANE_DIR
+    # The trap also ends a run that is terminated, so the images it saved by then still show.
     trap '__pane_release run-all' EXIT
-    gallery_ensure
+    show_run_in "$DISPLAY_MODE"
   fi
 fi
 
@@ -290,8 +296,11 @@ offer_retry() {
   [[ ${#FAILED[@]} -gt 0 ]] || return 1
   [[ "$wait" =~ ^[0-9]+$ && $wait -gt 0 ]] || return 1
   [[ -n "$dir" && -d "$dir" ]] || return 1
-  # Nobody answers an offer on a gallery no page shows, and the generate tool would sit out the wait.
-  if [[ "$DISPLAY_MODE" == gallery ]]; then
+  # Nobody answers an offer on a gallery no page shows, or on a Tack board, which has no button for it,
+  # and the generate tool would sit out the wait.
+  if [[ "$DISPLAY_MODE" == tack ]]; then
+    return 1
+  elif [[ "$DISPLAY_MODE" == gallery ]]; then
     gallery_page_connected || return 1
   fi
   { printf '%s\n' "$wait"; printf '%s\n' "${FAILED[@]}"; } > "$dir/.retry-offer.tmp" 2>/dev/null || return 1
