@@ -78,7 +78,8 @@ STUB
 
 # install_tack <bundle id> — a Tack.app of this test's own, its tack command first on PATH through a link the
 # way Tack installs it. The command notes each call in $STUBS/tack.log, its arguments joined by |, and
-# answers as Tack does: one JSON document on stdout, or one JSON line on stderr and exit 1.
+# answers as Tack does: one JSON document on stdout, or one JSON line on stderr and exit 1. Like a Tack
+# from before boards had sheets, it takes no sheet option.
 install_tack() {
   local contents="$STUBS/Tack.app/Contents"
   mkdir -p "$contents/Helpers"
@@ -91,6 +92,7 @@ PLIST
 #!/bin/bash
 { printf '%s|' "\$@"; echo; } >> "$STUBS/tack.log"
 refuse() { printf '{"error":"%s","message":"%s"}\n' "\$1" "\$2" >&2; exit 1; }
+case " \$* " in *" --sheet"*|*" --new-sheet"*) refuse usage "unknown option" ;; esac
 case "\$1" in
   new) mkdir "\$2" 2>/dev/null || refuse board-exists "\$2 already exists" ;;
   *) [ -d "\$2" ] || refuse board-not-found "there is no board at \$2" ;;
@@ -198,8 +200,8 @@ assert_mode() {
   assert_status 1
   # An offer would hold the run for its 45 seconds.
   [[ $((SECONDS - started)) -lt 30 ]] || { echo "run-all took $((SECONDS - started)) s"; return 1; }
-  assert_equal "$(tack_calls new)" "new|$BOARD|--sheet|Images|"
-  assert_equal "$(tack_calls add)" "add|$BOARD|--sheet|Images|-c|2|$OUT-gemini.png=1A Gemini ≈ \$0.0336|$OUT-xai.png=1B xAI \$0.022|"
+  assert_equal "$(tack_calls new)" "new|$BOARD|"
+  assert_equal "$(tack_calls add)" "add|$BOARD|-c|2|$OUT-gemini.png=1A Gemini ≈ \$0.0336|$OUT-xai.png=1B xAI \$0.022|"
   assert_equal "$(tack_calls open)" "open|$BOARD|"
   assert_equal "$(grep '^image display: ' "$ERR")" "image display: 1A Gemini ≈ \$0.0336, 1B xAI \$0.022 on the Tack board $BOARD"
   # The run's stdout is the providers' own: the path each one saved to.
@@ -214,9 +216,9 @@ assert_mode() {
 @test "a session's runs share a board Tack is asked to open once, a Tack started since opens it again, and another session has its own" {
   local base="$OUT"
   for OUT in "$base-1" "$base-2"; do generate gemini; assert_status 0; done
-  assert_equal "$(tack_calls new)" "new|$BOARD|--sheet|Images|"
-  assert_equal "$(tack_calls add)" "add|$BOARD|--sheet|Images|-c|1|$base-1-gemini.png=1A Gemini ≈ \$0.0336|
-add|$BOARD|--sheet|Images|-c|1|$base-2-gemini.png=2A Gemini ≈ \$0.0336|"
+  assert_equal "$(tack_calls new)" "new|$BOARD|"
+  assert_equal "$(tack_calls add)" "add|$BOARD|-c|1|$base-1-gemini.png=1A Gemini ≈ \$0.0336|
+add|$BOARD|-c|1|$base-2-gemini.png=2A Gemini ≈ \$0.0336|"
   assert_equal "$(tack_calls open)" "open|$BOARD|"
 
   echo 5353 > "$STUBS/tack.pid"
@@ -229,7 +231,7 @@ open|$BOARD|"
   local other="$IMAGE_GALLERY_DIR/boards/session-two/harbour.tack"
   OUT="$base-4"
   generate gemini
-  assert_equal "$(tack_calls add | tail -n 1)" "add|$other|--sheet|Images|-c|1|$base-4-gemini.png=1A Gemini ≈ \$0.0336|"
+  assert_equal "$(tack_calls add | tail -n 1)" "add|$other|-c|1|$base-4-gemini.png=1A Gemini ≈ \$0.0336|"
   assert_equal "$(tack_calls open | tail -n 1)" "open|$other|"
 }
 
@@ -255,11 +257,11 @@ open|$BOARD|"
   rm "$STUBS/xai.hold"
   wait_until recorded xai complete
   assert_equal "$code" 143
-  assert_equal "$(tack_calls add)" "add|$BOARD|--sheet|Images|-c|1|$OUT-gemini.png=1A Gemini ≈ \$0.0336|"
+  assert_equal "$(tack_calls add)" "add|$BOARD|-c|1|$OUT-gemini.png=1A Gemini ≈ \$0.0336|"
   [[ -f "$(echo "$IMAGE_GALLERY_DIR"/runs/*/)/.done" ]] || { ls -laR "$IMAGE_GALLERY_DIR/runs"; return 1; }
 }
 
-@test "the real tack command makes the run one round of labelled images on a board" {
+@test "the real tack command makes each run one round of labelled images, on the board's first sheet once a person adds another" {
   [[ -n "$REAL_TACK" ]] || skip "Tack is not installed"
   # Every other verb would reach the running app.
   cat > "$STUBS/Tack.app/Contents/Helpers/tack" <<STUB
@@ -270,4 +272,11 @@ STUB
   assert_status 0
   assert_equal "$(tack list "$BOARD" | jq -c '[.rounds[] | {columns, labels: [.panels[].label]}]')" \
     '[{"columns":2,"labels":["1A Gemini ≈ $0.0336","1B xAI $0.022"]}]'
+
+  tack add "$BOARD" --new-sheet Notes "$OUT-gemini.png=Note" > /dev/null
+  OUT="$OUT-again"
+  generate gemini
+  assert_status 0
+  assert_equal "$(tack list "$BOARD" --sheet "Sheet 1" | jq -c '[.rounds[] | {columns, labels: [.panels[].label]}]')" \
+    '[{"columns":2,"labels":["1A Gemini ≈ $0.0336","1B xAI $0.022"]},{"columns":1,"labels":["2A Gemini ≈ $0.0336"]}]'
 }

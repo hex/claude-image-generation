@@ -652,14 +652,28 @@ __provider_title() {
 }
 
 # Runs tack, dropping the JSON it answers with, so a run's stdout stays the providers' own. On a failure
-# leaves tack's message in __TACK_FAILURE. Usage: __tack <argument>...
+# leaves the JSON error's code in __TACK_FAILURE_CODE, empty when there is none, and its message in
+# __TACK_FAILURE. Usage: __tack <argument>...
 __tack() {
   local said status=0
   said=$(tack "$@" 2>&1 >/dev/null) || status=$?
   [[ $status -eq 0 ]] && return 0
   [[ -n "$said" ]] || said="tack exited $status"
+  __TACK_FAILURE_CODE=$(jq -Rrs '(try (fromjson | .error) catch null) // ""' <<< "$said")
   __TACK_FAILURE=$(jq -Rrs '((try (fromjson | .message) catch null) // .) | gsub("\\s+"; " ") | sub(" $"; "")' <<< "$said")
   return 1
+}
+
+# Adds a round to <board>'s one sheet, or to its first once a person has added others: tack then asks
+# which, and the first keeps the id every board starts with, whatever it is renamed to. A Tack from before
+# boards had sheets never asks and takes no sheet option, so the first try names none.
+# Usage: __tack_add <board> <argument>...
+__tack_add() {
+  local board="$1"
+  shift
+  __tack add "$board" "$@" && return 0
+  [[ "$__TACK_FAILURE_CODE" == sheet-required ]] || return 1
+  __tack add "$board" --sheet-id s-00000000-0000-4000-8000-000000000000 "$@"
 }
 
 # Prints the pid of this user's running Tack, or nothing when it is not running. Usage: __tack_pid
@@ -713,10 +727,9 @@ tack_show_run() {
     panels+=("${paths[$i]}=$label")
   done
 
-  # The round names its sheet, since tack takes one for no sheet only while the board has a single one.
   # Of two runs that finish together, the one whose tack new comes second finds the board there.
-  if { [[ -e "$board" ]] || __tack new "$board" --sheet Images || [[ -e "$board" ]]; } &&
-      __tack add "$board" --sheet Images -c "${#panels[@]}" "${panels[@]}"; then
+  if { [[ -e "$board" ]] || __tack new "$board" || [[ -e "$board" ]]; } &&
+      __tack_add "$board" -c "${#panels[@]}" "${panels[@]}"; then
     echo "image display: $labels on the Tack board $board" >&2
     __tack_open_once "$board"
   else

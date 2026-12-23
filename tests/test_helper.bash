@@ -9,6 +9,9 @@ export IMAGE_DISPLAY=pane
 export IMAGE_GALLERY_DIR="${BATS_TMPDIR}/gallery-$$"
 export IMAGE_GALLERY_NO_OPEN=1
 
+# Tests that import gallery-server.py leave no __pycache__ beside it.
+export PYTHONDONTWRITEBYTECODE=1
+
 # Dummy API keys for tests that need them (no real calls are made)
 export DUMMY_GEMINI_KEY="test-gemini-key-not-real"
 export DUMMY_OPENAI_KEY="test-openai-key-not-real"
