@@ -6,6 +6,7 @@
     gallery-server.py serve   --root DIR [--version V]  detach and serve the runs under DIR/runs
     gallery-server.py ensure  --root DIR                 make sure a server of this version or newer runs
     gallery-server.py clients --root DIR                 print how many pages are connected
+    gallery-server.py costs   --root DIR --run ID        print what each of a run's images cost, no server needed
 
 Each run is a directory DIR/runs/<run-id> written by display.sh in the tmux pane's layout:
 meta.json, the status log, errors/<provider>.txt, costs/<provider>.json, active/<name>.<pid> tokens,
@@ -716,6 +717,27 @@ def frame_cost(provider, record, prices):
     if cost is None:
         return no_cost("the gallery reads no cost from %s's responses" % provider)
     return cost(record, prices)
+
+
+def dollar_text(usd):
+    """A cost in dollars as dollarText in gallery/app.js writes it: to four places at most and two at
+    least, a half rounding up, and one above zero that rounds to nothing as under $0.0001."""
+    with decimal.localcontext() as context:
+        context.rounding = decimal.ROUND_HALF_UP
+        # The digits a float prints as, which are what the page's Intl.NumberFormat rounds.
+        text = format(decimal.Decimal(repr(usd)), ",.4f")
+    if usd > 0 and text == "0.0000":
+        return "< $0.0001"
+    dollars, fraction = text.split(".")
+    return "$%s.%s" % (dollars, fraction.rstrip("0").ljust(2, "0"))
+
+
+def cost_text(cost):
+    """A frame's cost (card_cost) as costFact in gallery/app.js writes it, an estimate marked by its sign
+    alone, or None when there is no amount to show."""
+    if cost is None or cost["basis"] == "none":
+        return None
+    return ("\u2248 " if cost["basis"] == "estimated" else "") + dollar_text(cost["usd"])
 
 
 def card_cost(run_dir, name, image):
@@ -2233,19 +2255,35 @@ def clients(root):
     return 0
 
 
+def costs(root, run_id):
+    """Prints "<provider><tab><cost>" for each image of the run whose cost is known, in UTF-8 whatever the
+    locale, reading the run's files alone."""
+    if run_id is None or not RUN_ID.match(run_id):
+        raise ValueError("costs needs --run and a run's id, not %r" % run_id)
+    # Whether a process still holds the run changes none of its costs.
+    for card in read_run(root / "runs" / run_id, held=False)["providers"]:
+        text = cost_text(card["cost"])
+        if text is not None:
+            sys.stdout.buffer.write(("%s\t%s\n" % (card["name"], text)).encode())
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description="The image gallery server and its client commands.")
-    parser.add_argument("command", choices=["serve", "ensure", "clients"])
+    parser.add_argument("command", choices=["serve", "ensure", "clients", "costs"])
     parser.add_argument("--root", required=True, type=Path, help="the gallery's state directory")
     parser.add_argument("--version", help="the version serve reports (default: plugin.json's)")
+    parser.add_argument("--run", help="the id of the run costs reads")
     args = parser.parse_args()
     root = args.root.resolve()
     if args.command == "serve":
         serve(root, args.version or plugin_version())
         return 0
     try:
+        if args.command == "costs":
+            return costs(root, args.run)
         return ensure(root) if args.command == "ensure" else clients(root)
-    except (OSError, subprocess.CalledProcessError, ValueError) as e:
+    except (OSError, subprocess.CalledProcessError, ValueError, RunRejected) as e:
         print("image gallery: %s" % e, file=sys.stderr)
         return 1
 
