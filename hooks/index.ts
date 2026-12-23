@@ -75,9 +75,12 @@ export const register: Register = (on, options) => {
     // An IMAGE_DISPLAY already in Claude Code's environment beats the /config row, as it does for
     // the scripts run by hand; the env given here would otherwise be laid over it.
     const display = (await $.env.get('IMAGE_DISPLAY')) ?? defaults.display
+    // The run's Tack board is the session's, named after its project, and $.process.run tells a child
+    // neither. display.sh reads an empty one as unset.
+    const { CLAUDE_CODE_SESSION_ID = '', CLAUDE_PROJECT_DIR = '' } = await $.process.hookEnv()
     const { exitCode, stdout, stderr } = await $.process.run(run.argv, {
       timeoutMs: RUN_TIMEOUT_MS,
-      env: { DISPLAY_IMAGE_TARGET: '/dev/null', IMAGE_DISPLAY: display },
+      env: { DISPLAY_IMAGE_TARGET: '/dev/null', IMAGE_DISPLAY: display, CLAUDE_CODE_SESSION_ID, CLAUDE_PROJECT_DIR },
     })
 
     // Every path was free before the run, so a file there now is one this run saved.

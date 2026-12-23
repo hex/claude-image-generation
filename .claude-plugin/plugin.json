@@ -27,10 +27,12 @@
     "display": {
       "type": "string",
       "title": "Image display",
-      "description": "Where images show while they generate: \"gallery\" is one browser page every session shares, \"pane\" a tmux pane beside the chat (inline images outside tmux), \"none\" nowhere. An IMAGE_DISPLAY environment variable overrides this.",
+      "description": "Where images show: \"tack\" is a board in the Tack app, one per session, filled when a run ends; \"gallery\" one browser page every session shares; \"pane\" a tmux pane beside the chat (inline images outside tmux); \"none\" nowhere. \"auto\" is tack where Tack's tack command is installed, except over SSH, and gallery elsewhere. An IMAGE_DISPLAY environment variable overrides this.",
       "required": false,
-      "default": "gallery",
+      "default": "auto",
       "options": [
+        "auto",
+        "tack",
         "gallery",
         "pane",
         "none"
