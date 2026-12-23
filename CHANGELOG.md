@@ -5,7 +5,7 @@ This file lists every notable change to claude-image-generation. The format foll
 versioning in `YYYY.M.PATCH` format. [GitHub releases](https://github.com/hex/claude-image-generation/releases)
 cover the versions up to 2026.9.1.
 
-## Unreleased
+## 2026.12.4
 
 ### Added
 - Image runs can show on a board in [Tack](https://github.com/hex/Tack), a Mac app. Each Claude Code session has its own board. When a run ends, its images go on the board side by side, with labels such as `2B xAI $0.022`, and the board opens. A run on a board starts no gallery server and offers no retry, and the gallery still keeps a record of it.
@@ -15,6 +15,9 @@ cover the versions up to 2026.9.1.
 - `IMAGE_DISPLAY` and the **Image display** row in `/config` default to `auto`, which shows runs in Tack when you have Tack's command and in the gallery otherwise. Over SSH it always picks the gallery. Set `gallery` to keep every run in the browser.
 - The README is now a short page: install, the first run, where images show and what the gallery does. The detail moved into `docs/USAGE.md`, `docs/GALLERY.md`, `docs/REFERENCE.md` and `docs/ARCHITECTURE.md`. It no longer lists `/plugin install hex/claude-image-generation`, since Claude Code installs a plugin from a marketplace.
 - The README opens with a banner and an animation of the gallery. `assets/capture/gallery-run.mjs` redraws the animation from the real page.
+
+### Fixed
+- The docs and the usage text of `run-all.sh` now match what the scripts do. The `--gemini-extra`, `--openai-extra`, `--xai-extra` and `--openrouter-extra` strings split on spaces and tabs and ignore quotes, so no value in them can hold a space. `run-all.sh` warns about an unknown `--providers` name and skips it. `DISPLAY_IMAGE_HEIGHT` applies to inline iTerm2 display only, and inside tmux the `pane` display detects only iTerm2 and Kitty.
 
 ## 2026.12.3
 

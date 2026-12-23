@@ -1,7 +1,7 @@
 ---
 name: image-generation
 description: Generates and edits images using Google Gemini, OpenAI GPT Image, xAI Grok Image, and OpenRouter APIs via shell scripts. This skill should be used when the user asks to "generate an image", "create an image", "edit an image", "modify an image", "make a picture", "draw me a", "text to image", "generate with gemini", "generate with openai", "generate with xai", "generate with grok", "generate with openrouter", "gpt image", "gemini image", "grok image", or "openrouter image".
-version: 2026.12.3
+version: 2026.12.4
 ---
 
 # Image Generation with Gemini, OpenAI, xAI, and OpenRouter
@@ -57,7 +57,8 @@ an unused `outputBase` (add `-2`, `-3`) rather than deleting the old files. Use 
 option the tool does not take, such as `--quality`, `--background`, `--model`.
 
 A provider whose model does not draw the ratio you ask for, or takes no size when you give one,
-fails before its request, with an error that names the ratios it draws; the others still run.
+fails before its request; the error names the ratios the model draws, or says it takes no size. The
+others still run.
 openrouter checks only `google/` and `x-ai/` models, and sends any other model the ratio and size
 unchecked. xai keeps the input image's shape on a single-image edit, and draws `2k` for `4K`, and
 says so both times. openai
