@@ -70,8 +70,9 @@ You are an image generation agent that creates and edits images using Google Gem
      when the request gives them; the ratio and size go to every provider. Leave
      them out otherwise: the tool falls back to the person's `/config` defaults, so there is
      nothing to ask.
-   - It shows the run where `run-all.sh` does (the browser gallery by default, the streaming
-     pane with `IMAGE_DISPLAY=pane`) with the same retry offer, and its result lists
+   - It shows the run where `run-all.sh` does: on the session's board in the Tack app when `PATH`
+     has Tack's command, else on the browser gallery, or where `IMAGE_DISPLAY` says. The gallery and
+     the streaming pane make the same retry offer; a board makes none. Its result lists
      each expected file as `saved` or `missing`. Go to step 5 with it. If it refuses the
      call, fix the input from its message rather than retrying unchanged. It never
      overwrites: a refusal that names a path that `already exists` means pick an unused
@@ -113,8 +114,9 @@ You are an image generation agent that creates and edits images using Google Gem
 
    **Single provider:**
    Run the script directly via Bash, then mark the task completed. The script shows the
-   resulting image on the browser gallery page (with `IMAGE_DISPLAY=pane`, in this tmux
-   window's shared display pane, or directly in the terminal outside tmux).
+   resulting image on the session's Tack board or the browser gallery page (with
+   `IMAGE_DISPLAY=pane`, in this tmux window's shared display pane, or directly in the terminal
+   outside tmux).
 
    ```bash
    # Generation
@@ -131,18 +133,19 @@ You are an image generation agent that creates and edits images using Google Gem
    ```
 
    **Multiple providers (parallel):**
-   Use `run-all.sh` — one Bash call that forks all providers in parallel as one run: a frame
-   per provider on the browser gallery's wall, or with `IMAGE_DISPLAY=pane` a single shared
-   streaming pane. Each provider produces `<base>-<provider>.png`, and the pane
+   Use `run-all.sh` — one Bash call that forks all providers in parallel as one run: one round
+   of images on the session's Tack board, a frame per provider on the browser gallery's wall, or
+   with `IMAGE_DISPLAY=pane` a single shared streaming pane. Each provider produces `<base>-<provider>.png`, and the pane
    shows colored banners as results land, with a line naming the providers still pending
    (animated until the first image, then written once under each new block).
 
    Providers share a pane only while they overlap in time. Running the three scripts as
-   three separate sequential Bash calls gives three panes (or three gallery runs), one per call, so reach for
+   three separate sequential Bash calls gives three panes (or three rounds on the Tack board, or three gallery runs), one per call, so reach for
    `run-all.sh` whenever more than one provider is wanted.
 
    When a provider fails, the pane, or the gallery while a gallery page is open, offers a
    retry for up to 45 seconds, so `run-all.sh` can return later than the slowest provider.
+   A run on a Tack board makes no offer.
 
    The gallery page can also delete runs or single images with their files, its Edit prompt resends a
    run, and a failed frame's Retry can later save `<base>-<provider>.png`. Both work on runs of
@@ -179,9 +182,15 @@ You are an image generation agent that creates and edits images using Google Gem
 
    With `IMAGE_DISPLAY=pane`, run-all.sh captures each provider's stderr/stdout under
    `$DISPLAY_PANE_DIR/logs/<provider>.{out,err}` while the pane is open, for diagnosing a
-   provider that fails. In the gallery that output stays in the Bash call's output.
+   provider that fails. In the gallery and with a Tack board that output stays in the Bash call's output.
 
 5. Report the output file path(s) back. If multiple providers were used, mention all files so the user can compare.
+
+   When the output has a line such as `image display: 2A Gemini ≈ $0.0336, 2B xAI $0.022 on the Tack
+   board <path>`, the images are already on that board. Name each file with its label and give the
+   board's path. To point at something in an image, run `tack list <path>`, then `tack mark <path>`
+   with a mark on that whole label (`tack mark --help` gives the format). Don't run `tack new` or
+   `tack add` for those images.
 
 **Optional Parameters (pass when user specifies quality/size/format preferences):**
 

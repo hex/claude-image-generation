@@ -2,7 +2,8 @@
 
 A Claude Code plugin that generates and edits images with Google Gemini, OpenAI,
 xAI and OpenRouter. You ask once, the providers draw at the same time, and you
-compare the results on one page in your browser.
+compare the results side by side, on a board in [Tack](https://github.com/hex/Tack) or
+on one page in your browser.
 
 ![The browser gallery: Gemini, OpenAI and xAI draw the same prompt, each frame fills in as its picture arrives, and a retry fills the one that failed](assets/gallery-run.svg)
 
@@ -67,14 +68,20 @@ The `IMAGE_DISPLAY` environment variable sets this. The generate tool also reads
 
 | Value | Where images show |
 | --- | --- |
-| `gallery` (default) | One browser page that every Claude Code session shares |
+| `auto` (default) | `tack` when you have Tack's command, else `gallery`. Over SSH, always `gallery` |
+| `tack` | A board in [Tack](https://github.com/hex/Tack), one per Claude Code session |
+| `gallery` | One browser page that every Claude Code session shares |
 | `pane` | A tmux pane beside the chat, or inline in the terminal outside tmux |
 | `none` | Nowhere. The images are only saved |
 
+Tack is a Mac app for macOS 27 and Apple silicon. Install its command with **Tack >
+Install tack command**, and [your runs go on a board](docs/REFERENCE.md#tack-boards).
+
 ## The gallery
 
-The page opens in your default browser on the first run, and later runs reuse it.
-From there you can:
+The page opens in your default browser on the first run that shows there, and later
+runs reuse it. `/claude-image-generation:gallery` opens it at any time, and it has the
+runs from your Tack boards too. From there you can:
 
 - Retry a failed provider, or edit the prompt and send it again.
 - Zoom, copy an image, or drag it into another app.
@@ -109,7 +116,7 @@ covers every control, the keyboard shortcuts and the
 | --- | --- |
 | A provider fails on every run | Run `/claude-image-generation:status`. It shows whether you set the key, whether the provider accepts it and whether it lists the model. |
 | `/status` shows something else | Claude Code has a `/status` of its own. Type the full name. |
-| No gallery page opens | Install `python3` 3.9 or later. Over SSH the run prints the page's address instead. See [starting the gallery](docs/GALLERY.md#starting-the-gallery). |
+| No gallery page opens | With Tack's command, runs go on a Tack board. `/claude-image-generation:gallery` opens the page. Without Tack, install `python3` 3.9 or later. Over SSH the run prints the page's address instead. See [starting the gallery](docs/GALLERY.md#starting-the-gallery). |
 | The run says the file already exists | The scripts never overwrite. Choose another name or move the old file. |
 | A different model drew the image | Your key can't reach the default model, so the [fallback](docs/REFERENCE.md#model-fallback) drew it. |
 | Updating | Run `/plugin update claude-image-generation`, then restart Claude Code. |

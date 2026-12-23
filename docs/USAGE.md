@@ -11,6 +11,8 @@ The slash command, the agent, the generate tool and reference images, with examp
 
 Without the [generate tool](#generate-tool-function-hooks-early-access), the command prompts you to select a provider (Gemini, OpenAI, xAI, OpenRouter, or all in parallel) and an output path.
 
+`/claude-image-generation:gallery` opens the [browser gallery](GALLERY.md#open-the-gallery-yourself), which has the runs from your Tack boards too.
+
 ## Agent (automatic)
 
 The `image-generator` agent triggers automatically when conversation context involves image creation. It handles provider selection, parallel generation, and result delivery without requiring the slash command.
@@ -28,7 +30,7 @@ On Claude Code builds with function hooks, the plugin also registers a tool, `mc
 | `aspectRatio` | no | `W:H` such as `16:9` or `19.5:9`, for every provider (see [Aspect Ratio and Size](REFERENCE.md#aspect-ratio-and-size)) |
 | `size` | no | `1K`, `2K` or `4K`, for every provider (see [Aspect Ratio and Size](REFERENCE.md#aspect-ratio-and-size)) |
 
-The tool runs `scripts/run-all.sh`, so the gallery (or the streaming pane) and the retry offer work as they do for the slash command. It answers with a `saved` or `missing` line per expected file, the exit code, and whatever the providers printed. When no provider saved a file it refuses the call, with the same text.
+The tool runs `scripts/run-all.sh`, so the Tack board, the gallery, the streaming pane and the retry offer work as they do for the slash command. It answers with a `saved` or `missing` line per expected file, the exit code, and whatever the providers printed. For a run on a [Tack board](REFERENCE.md#tack-boards), which makes no retry offer, the answer also has each image's label and the board's path. When no provider saved a file it refuses the call, with the same text.
 
 The tool also refuses a call that fails a field check before anything runs: a blank prompt, a prompt over 100,000 bytes or with a null character (U+0000), a field of the wrong type, an unknown provider or one named twice, an `outputBase` that is blank, ends in `/`, or ends in `.png`, `.jpg`, `.jpeg` or `.webp` (any case), a control character in `outputBase` or an `inputImages` path, an aspect ratio that is not `W:H` with whole or decimal sides above zero (so xAI's `auto` needs the scripts), or a `size` other than `1K`, `2K` or `4K`.
 
@@ -43,7 +45,7 @@ Three rows in `/config` set its defaults:
 | Setting | Values | Default |
 |---------|--------|---------|
 | Default providers | `all` (gemini, openai, xai), `gemini`, `openai`, `xai`, `openrouter` | `all` |
-| Image display | `gallery`, `pane`, `none` (see [Image Display](REFERENCE.md#image-display)) | `gallery` |
+| Image display | `auto`, `tack`, `gallery`, `pane`, `none` (see [Image Display](REFERENCE.md#image-display)) | `auto` |
 | Output directory | any path, relative to the session's working directory | `.` |
 
 The slash command, the agent and the skill use the tool whenever the session offers it, and skip the provider and path questions. They fall back to running the scripts through Bash on builds without it, or when a request needs an option the tool does not take (quality, transparent background, a specific model, or another per-provider flag).

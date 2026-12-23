@@ -17,7 +17,7 @@ hooks/                         -- Function hooks module registering the generate
 tests/                         -- Automated tests (bats, argv.test.ts)
 ```
 
-The scripts (`gemini.sh`, `openai.sh`, `xai.sh`, `openrouter.sh`) are standalone bash programs that handle API communication, base64 encoding/decoding, and error reporting. They are invoked by the command, agent, and skill layers. All of them source `display.sh`, which decides the display mode from `IMAGE_DISPLAY`, writes each run for the browser gallery by default, and with `IMAGE_DISPLAY=pane` detects the terminal and draws the images with its protocol (see [Terminal Image Display](REFERENCE.md#terminal-image-display)).
+The scripts (`gemini.sh`, `openai.sh`, `xai.sh`, `openrouter.sh`) are standalone bash programs that handle API communication, base64 encoding/decoding, and error reporting. They are invoked by the command, agent, and skill layers. All of them source `display.sh`, which decides the display mode from `IMAGE_DISPLAY`. For `gallery` and `tack` it writes each run into the gallery folder, and for `tack` it also puts the run's images on a [Tack board](REFERENCE.md#tack-boards) when the run ends. With `IMAGE_DISPLAY=pane` it detects the terminal and draws the images with its protocol (see [Terminal Image Display](REFERENCE.md#terminal-image-display)).
 
 ## Plugin components
 
@@ -27,6 +27,8 @@ The scripts (`gemini.sh`, `openai.sh`, `xai.sh`, `openrouter.sh`) are standalone
 | Skill | `skills/image-generation/SKILL.md` | API knowledge, prompting tips, script reference |
 | Command | `commands/generate-image.md` | `/generate-image` slash command |
 | Status command | `commands/status.md` | `/claude-image-generation:status` slash command |
+| Gallery command | `commands/gallery.md` | `/claude-image-generation:gallery` slash command |
+| Gallery opener | `scripts/open-gallery.sh` | Starts the gallery server when none is running and opens its page, for the gallery command |
 | Status script | `scripts/check-status.sh` | Per provider: key set, key accepted, model in the live model list |
 | Price table | `scripts/image-prices.json` | Gemini and OpenAI token rates the gallery's cost estimates read (see [Frame Cost](GALLERY.md#frame-cost)) |
 | Agent | `agents/image-generator.md` | Autonomous image generation |
@@ -39,9 +41,9 @@ The scripts (`gemini.sh`, `openai.sh`, `xai.sh`, `openrouter.sh`) are standalone
 | Input image check | `scripts/input-images.sh` | Copies each `--input-image` into a private temp folder, reads the copy's type from its bytes and refuses anything that is not a PNG, JPEG, WebP or GIF file |
 | Output image save | `scripts/output-image.sh` | Refuses an `--output` that already exists, decodes the image into a temp file beside it and hard-links that to the output's name, so it never replaces or follows anything at the path |
 | Aspect ratio tables | `scripts/aspect-ratios.sh` | The ratios each Gemini and xAI model draws, OpenAI's ratio-to-`WxH` table, and the checks that refuse a ratio or size before the script pays for a request |
-| Parallel runner | `scripts/run-all.sh` | Forks all providers in parallel as one gallery run or under one streaming pane; holds a token for the batch |
-| Display utility | `scripts/display.sh` | Decides the display mode, writes gallery runs, and does multi-protocol terminal image display (iTerm2, Kitty, Sixel, tmux pane, shared streaming pane with colored banners + pending-provider waiting line) |
-| Gallery server | `scripts/gallery-server.py` | Serves the gallery's runs on 127.0.0.1, deletes runs or a single frame with their image files, starts `run-all.sh` again for a resend or a failed frame's Retry, prices each frame from the run's `costs/<provider>.json` (Gemini and OpenAI at the rates in `scripts/image-prices.json`, xAI and OpenRouter at the charge they report), and starts, reuses or replaces that server for `display.sh` |
+| Parallel runner | `scripts/run-all.sh` | Forks all providers in parallel as one run, for a Tack board, the gallery or one streaming pane; holds a token for the batch |
+| Display utility | `scripts/display.sh` | Decides the display mode, writes gallery runs, puts a finished run's images on the session's Tack board, and does multi-protocol terminal image display (iTerm2, Kitty, Sixel, tmux pane, shared streaming pane with colored banners + pending-provider waiting line) |
+| Gallery server | `scripts/gallery-server.py` | Serves the gallery's runs on 127.0.0.1, deletes runs or a single frame with their image files, starts `run-all.sh` again for a resend or a failed frame's Retry, prices each frame from the run's `costs/<provider>.json` (Gemini and OpenAI at the rates in `scripts/image-prices.json`, xAI and OpenRouter at the charge they report), and starts, reuses or replaces that server for `display.sh`. Its `costs` command prints one run's costs for the Tack labels, with no server |
 | Gallery page | `scripts/gallery/` | The page, script and stylesheet the gallery server serves |
 | API reference | `skills/image-generation/references/api-details.md` | Endpoint and payload documentation |
 | Hooks module | `hooks/index.ts` | Registers the `generate` tool and serves its calls through `run-all.sh` |

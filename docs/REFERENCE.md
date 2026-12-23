@@ -4,7 +4,7 @@ Every variable, model, flag and default. The [README](../README.md) covers insta
 
 - [Requirements](#requirements), [provider status](#provider-status) and [provider comparison](#provider-comparison)
 - [Model selection](#model-selection) and [model fallback](#model-fallback)
-- [Image display](#image-display)
+- [Image display](#image-display) and [Tack boards](#tack-boards)
 - [Aspect ratio and size](#aspect-ratio-and-size)
 - [Direct script usage](#direct-script-usage) and [retries](#retries)
 
@@ -13,8 +13,11 @@ Every variable, model, flag and default. The [README](../README.md) covers insta
 - `curl` -- HTTP requests to provider APIs
 - `jq` -- JSON construction and parsing
 - `base64` -- Image data encoding/decoding (included in macOS and most Linux distributions)
-- `python3` 3.9 or later -- the browser gallery (without it, images show as with `IMAGE_DISPLAY=pane`)
+- `python3` 3.9 or later -- the browser gallery (without it, images show as with `IMAGE_DISPLAY=pane`) and the costs on a Tack board
 - At least one API key: `GEMINI_API_KEY`, `OPENAI_API_KEY`, `XAI_API_KEY`, `GROK_API_KEY`, or `OPENROUTER_API_KEY`
+
+**Optional (for [Tack boards](#tack-boards)):**
+- [Tack](https://github.com/hex/Tack) with its `tack` command -- needs macOS 27 and Apple silicon
 
 **Optional (for Sixel image display):**
 - `img2sixel` (from libsixel), `chafa`, or `magick` (ImageMagick 7) -- any one of these enables Sixel terminal display
@@ -165,17 +168,57 @@ Delete the verdict directory to try the default again before the verdict expires
 
 ## Image display
 
-`IMAGE_DISPLAY` chooses where images show while they generate. The generate tool takes it from the **Image display** row in `/config`. An `IMAGE_DISPLAY` already set in Claude Code's environment wins over that row, and the scripts read the variable directly.
+`IMAGE_DISPLAY` chooses where images show. The generate tool takes it from the **Image display** row in `/config`. An `IMAGE_DISPLAY` already set in Claude Code's environment wins over that row, and the scripts read the variable directly.
 
 | Value | Where images show |
 |-------|-------------------|
-| `gallery` (default) | One browser page that every Claude Code session shares. Nothing draws in the terminal |
+| `auto` (default) | `tack` when you have Tack's command, else `gallery`. Over SSH, always `gallery`, because a board opens on the Mac's own screen |
+| `tack` | A board in the Tack app, one per Claude Code session (see [Tack boards](#tack-boards)). Nothing draws in the terminal |
+| `gallery` | One browser page that every Claude Code session shares. Nothing draws in the terminal |
 | `pane` | The tmux pane beside the chat, or inline in the terminal outside tmux (see [Terminal Image Display](#terminal-image-display)) |
 | `none` | Nowhere; the images are only saved. `SKIP_DISPLAY=1` means the same |
 
-Any other value stops the run before it calls any provider, with `IMAGE_DISPLAY must be gallery, pane or none, got '<value>'`.
+Any other value stops the run before it calls any provider, with `IMAGE_DISPLAY must be auto, tack, gallery, pane or none, got '<value>'`.
+
+When a display can't work on your machine, the run uses another one and says so on stderr. `tack` without Tack's command becomes `gallery`, and `gallery` without `python3` 3.9 or later becomes `pane`. Both become `pane` when other users can write to [the gallery folder](GALLERY.md#the-gallery-folder).
 
 The [gallery guide](GALLERY.md) covers the browser page.
+
+### Tack boards
+
+[Tack](https://github.com/hex/Tack) is a Mac app that shows images on boards. It needs macOS 27 and Apple silicon. The plugin works with Tack 2026.12.2.
+
+Install the app, then choose **Tack > Install tack command**. That makes the link `~/.local/bin/tack`, so `~/.local/bin` has to be on your `PATH`. The plugin checks that `tack` leads into Tack.app, because ncurses has a command with the same name.
+
+When a run ends, its images go on the session's board side by side, as one round, and the board opens in Tack. Nothing shows until the slowest provider finishes. If you stop `run-all.sh` early, the images it saved by then still go on the board. A provider script you run on its own adds a round of one image.
+
+A running Tack opens the board in the background. If Tack isn't running, macOS can bring it to the front as it starts.
+
+#### Labels and output
+
+Each image has a label such as `2B xAI $0.022`: the run's number on the board, a letter, the provider and the cost. If a run's images never reach the board, its number goes unused. The cost is [the one the gallery shows](GALLERY.md#frame-cost), and `≈` marks an estimate, which Gemini and OpenAI costs always are. When the cost isn't known, or without `python3` 3.9 or later, the label ends at the provider.
+
+The run prints the labels and the board's path on stderr:
+
+```text
+image display: 2A Gemini ≈ $0.0336, 2B xAI $0.022 on the Tack board <path>
+```
+
+`tack mark` finds an image by its label, so you can ask Claude to circle something on `2B xAI $0.022`.
+
+A board holds only saved images. A failed provider's error stays in the run's output, and the run offers no [retry](#retries). If Tack can't take the images, they are still saved, the run keeps its exit status, and stderr gives Tack's reason.
+
+#### Where the boards are
+
+A board is `boards/<session id>/<project>.tack` in [the gallery folder](GALLERY.md#the-gallery-folder), named after the project's folder. Outside a Claude Code session, runs from the same folder share one board per day, `boards/day-<YYYYMMDD>/<folder>.tack`.
+
+The plugin opens a board once each time Tack starts. If you close its window, later runs still add to the board, but it opens again only after Tack restarts. If you add sheets to a board, later runs go on its first sheet.
+
+A board holds copies of the images, and the plugin never deletes a board. To free the space, delete the session's folder under `boards/`.
+
+#### The same runs in the gallery
+
+A run on a board starts no gallery server, but the gallery has a record of it. `/claude-image-generation:gallery` [opens the gallery](GALLERY.md#open-the-gallery-yourself), where **Retry**, **Edit prompt** and the delete buttons work on that run too. The images a retry or a resend draws show in the gallery only. A delete there leaves the copy on the board.
 
 ### Display size
 
@@ -470,7 +513,7 @@ bash scripts/openrouter.sh \
 
 ### run-all.sh
 
-`run-all.sh` runs the chosen provider scripts in parallel as one run, on the gallery or in one streaming pane (see [Image Display](#image-display)).
+`run-all.sh` runs the chosen provider scripts in parallel as one run, on a Tack board, on the gallery or in one streaming pane (see [Image Display](#image-display)).
 
 ```bash
 # Generate with every default provider
@@ -521,3 +564,5 @@ When a provider run through `run-all.sh` fails outright, its error shows under a
 Pressing `r` re-runs only the failed providers inside the same run; Esc closes the pane and the run returns with what it has. `DISPLAY_PANE_RETRY_WAIT` sets how long the offer stays open (default 45 seconds; 0 disables it), and a run with a failure can take that much longer plus one more provider round.
 
 In the gallery the offer is the run's **Retry failed** button, made only while a page is open, and once the run has ended each failed frame has its own **Retry** (see [Retry](GALLERY.md#retry)).
+
+A run on a [Tack board](#tack-boards) makes no offer. To retry it, open the gallery with `/claude-image-generation:gallery` and use the failed frame's **Retry**.

@@ -1,8 +1,8 @@
 # The browser gallery
 
-The gallery is the default display: one local page that shows the image runs of every Claude Code session. The [README](../README.md) covers install and the first run, and the [reference](REFERENCE.md#image-display) covers the other ways to show images.
+The gallery is one local page that shows the image runs of every Claude Code session. Runs show here by default, except on a Mac with Tack's command, where they go on a [Tack board](REFERENCE.md#tack-boards) and the gallery keeps a record of them. The [README](../README.md) covers install and the first run, and the [reference](REFERENCE.md#image-display) covers the other ways to show images.
 
-- [Starting the gallery](#starting-the-gallery), [settings](#settings) and [security](#security)
+- [Starting the gallery](#starting-the-gallery), [opening it yourself](#open-the-gallery-yourself), [settings](#settings) and [security](#security)
 - [Layout](#layout), [the wall](#the-wall), [the inspector](#the-inspector), [the filmstrip](#the-filmstrip), [the rail](#the-rail) and [the loupe](#the-loupe)
 - [Edit prompt](#edit-prompt), [retry](#retry), [delete](#delete) and [drag out](#drag-an-image-out)
 - [Frame cost](#frame-cost)
@@ -13,7 +13,7 @@ The gallery needs `python3` 3.9 or later. Without it the run uses `pane` and say
 
 On macOS, `/usr/bin/python3` counts only after you install the Command Line Tools (`xcode-select -p` names a path), because running it before that opens an install dialog.
 
-The first run starts a small server, `scripts/gallery-server.py`, on 127.0.0.1 and opens the page in the default browser (`open -g` on macOS, so the browser does not take focus; `xdg-open` on Linux).
+The first run that shows here starts a small server, `scripts/gallery-server.py`, on 127.0.0.1 and opens the page in the default browser (`open -g` on macOS, so the browser does not take focus; `xdg-open` on Linux).
 
 The browser gets a one-time address, `/launch/<code>`, which works once within a minute and sends it on to the page, so the page's token never shows up in a command line. The code does, for a moment. If another user on this machine reads it and uses it first, they get the page and your tab shows an error.
 
@@ -25,13 +25,21 @@ The address holds the token, so don't share it: anyone on this machine who has i
 
 A server that cannot start costs one line on stderr; the images are still saved.
 
+### Open the gallery yourself
+
+`/claude-image-generation:gallery` opens the gallery without a run. It starts the server when none is running and opens the page when no tab shows it. Over SSH it prints the page's address instead. From a clone, `bash scripts/open-gallery.sh` does the same.
+
+Use it to get to the runs on your [Tack boards](REFERENCE.md#tack-boards). A failed frame has **Retry** here and a run has **Edit prompt**, and the images they draw show here, not on the board.
+
+The command opens the page even with `IMAGE_GALLERY_NO_OPEN=1`. It stops with an error when there is no `python3` 3.9 or later, or when other users can write to [the gallery folder](#the-gallery-folder).
+
 ## Settings
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `IMAGE_DISPLAY` | `gallery` | `gallery`, `pane` or `none` |
-| `IMAGE_GALLERY_DIR` | `$XDG_STATE_HOME/claude-image-generation/gallery`, else `~/.local/state/claude-image-generation/gallery` | The server's files (`server.sock`, `server.lock`, `token`, `last-port`, `server.log`), the output of each resend under `resend-logs/`, and one folder per run under `runs/`. See [The gallery folder](#the-gallery-folder) |
-| `IMAGE_GALLERY_NO_OPEN` | unset | `1` never opens the browser and prints no address |
+| `IMAGE_DISPLAY` | `auto` | `auto`, `tack`, `gallery`, `pane` or `none` (see [Image display](REFERENCE.md#image-display)) |
+| `IMAGE_GALLERY_DIR` | `$XDG_STATE_HOME/claude-image-generation/gallery`, else `~/.local/state/claude-image-generation/gallery` | The server's files (`server.sock`, `server.lock`, `token`, `last-port`, `server.log`), the output of each resend under `resend-logs/`, one folder per run under `runs/`, and the [Tack boards](REFERENCE.md#tack-boards) under `boards/`. See [The gallery folder](#the-gallery-folder) |
+| `IMAGE_GALLERY_NO_OPEN` | unset | `1` keeps a run from opening the browser or printing the address |
 
 ### The gallery folder
 
@@ -217,7 +225,7 @@ The resent `run-all.sh` writes its output to a file in `resend-logs/` in the gal
 
 ### While the run waits
 
-When a `run-all.sh` run has a failed provider and a page is open, the run waits up to `DISPLAY_PANE_RETRY_WAIT` seconds (45) for the run's **Retry failed** button, which re-runs only the failed providers. The button, in the inspector, counts down the time left, and so does the run's spine, or in Day mode the run's own button at the left of its first frame. With no page open it makes no offer and returns at once.
+When a `run-all.sh` run has a failed provider and a page is open, the run waits up to `DISPLAY_PANE_RETRY_WAIT` seconds (45) for the run's **Retry failed** button, which re-runs only the failed providers. The button, in the inspector, counts down the time left, and so does the run's spine, or in Day mode the run's own button at the left of its first frame. With no page open it makes no offer and returns at once. A run on a Tack board makes no offer either, even with a page open.
 
 ### A failed frame
 
@@ -248,6 +256,8 @@ A run still generating, or one with its retry offer open, has no **Delete run…
 The server deletes only the files that the run's own records name as its images, and only if each path is absolute and its file name ends in `-<provider>` and `.png`, `.jpg`, `.jpeg`, `.webp` or `.gif`, as in `hero-gemini.png`. A file that breaks that rule stays on disk while its run leaves the gallery, and so does a path that is relative or holds a null character. The dialog lists each one as kept with the reason before you confirm. A single provider script called with `--output ./generated.png` records such a file.
 
 For a symlink it removes the link, not the file the link points to.
+
+A [Tack board](REFERENCE.md#tack-boards) holds its own copies, so an image you delete here stays on the board.
 
 The page sends only the files still on disk, so a file that comes back after the dialog opened stays; the server answers a listed file that is already gone as missing, not as a failure, and deletes the run all the same.
 
@@ -305,7 +315,7 @@ The server stops after 30 minutes with no image run going, no resend it started 
 
 The server keeps the newest 200 runs. Removing older runs never removes their image files; only the delete buttons do that. A run folder it cannot read stays off the page, and `server.log` gets one line naming the folder and the reason.
 
-After a plugin update, the next run replaces a server of an older version. A run never replaces a server of its own version or a newer one; it uses that server, as a session that has not restarted since an update does. Versions compare part by part as numbers (`YYYY.M.PATCH`, so 2026.11.10 is newer than 2026.11.2), and a version not of that form counts as older.
+After a plugin update, the next run that shows here replaces a server of an older version, and so does `/claude-image-generation:gallery`. A run never replaces a server of its own version or a newer one; it uses that server, as a session that has not restarted since an update does. Versions compare part by part as numbers (`YYYY.M.PATCH`, so 2026.11.10 is newer than 2026.11.2), and a version not of that form counts as older.
 
 An open page reconnects to the new server on the same port, so the run opens no second tab. When that server's version differs from the one that served the page, the page reloads itself to get the server's own script, once per version; a page still out of step after that reload says so in a toast that asks you to reload it and stays until you do.
 
@@ -319,4 +329,4 @@ Runs reach the server through `server.sock`, a socket in the gallery folder, so 
 
 Anyone who has the page's address can also delete every image file the gallery lists, as the delete buttons do: the Origin check stops other web pages, not a program that sends the token itself. A leaked token puts those files at risk, not only the view of them.
 
-A leaked token also spends money: anyone who has the address can resend a prompt as often as they like, to any provider whose API key the server holds. The server holds the keys in the environment of the run that started it, and resends use those keys. A key you add or rotate later reaches resends only after the server restarts, which happens once it stops on its own or you end its process.
+A leaked token also spends money: anyone who has the address can resend a prompt as often as they like, to any provider whose API key the server holds. The server holds the keys in the environment of the run or command that started it, and resends use those keys. A key you add or rotate later reaches resends only after the server restarts, which happens once it stops on its own or you end its process.

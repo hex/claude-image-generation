@@ -49,8 +49,8 @@ When `mcp__claude-image-generation__generate` is available (Claude Code builds w
 hooks), prefer it over the scripts below. It takes `prompt`, and optionally `providers`,
 `outputBase` (a path without extension), `inputImages` (switches to edit mode) and
 `aspectRatio` (`W:H`) and `size` (`1K`, `2K` or `4K`), each for every provider. Leave `providers` and `outputBase` out unless the request
-gives them: the tool uses the person's `/config` defaults. It runs `run-all.sh`, so the gallery
-or pane and the retry offer behave as described under Parallel Generation, and it answers with each
+gives them: the tool uses the person's `/config` defaults. It runs `run-all.sh`, so the Tack board,
+the gallery or pane and the retry offer behave as described under Parallel Generation, and it answers with each
 expected file marked `saved` or `missing`. It never overwrites: when any
 `<outputBase>-<provider>.png` already exists it refuses the call and names each path, so pick
 an unused `outputBase` (add `-2`, `-3`) rather than deleting the old files. Use the scripts instead when the request needs an
@@ -129,8 +129,22 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/openrouter.sh" \
 ### Parallel Generation
 
 Use `scripts/run-all.sh` — a single Bash call that forks all providers in parallel as one run.
-By default (`IMAGE_DISPLAY=gallery`) the run shows on the browser gallery page every session
-shares: a run of frames on the wall, one per provider, filled in as each finishes, with nothing drawn in the terminal.
+By default (`IMAGE_DISPLAY=auto`) the run shows on the session's board in the Tack app when `PATH`
+has Tack's command, and on the browser gallery page otherwise or over SSH.
+
+With a Tack board, nothing shows until every provider has finished. Then the saved images go on the
+board side by side, and run-all.sh prints each image's label and the board's path on stderr, such as
+`image display: 2A Gemini ≈ $0.0336, 2B xAI $0.022 on the Tack board <path>`. For those images:
+- Call each one by its label, such as `2B xAI $0.022`
+- To point at something in one, run `tack list <path>`, then `tack mark <path>` with a mark on that whole label. `tack mark --help` gives the format
+- Don't run `tack new` or `tack add` for them, because the run already put them on the board
+
+A provider's error stays in run-all.sh's output, and the run makes no retry offer. The gallery has
+the run too: the person opens it with `/claude-image-generation:gallery` to retry a failed frame, edit
+the prompt or delete images. A delete there leaves the copy on the board.
+
+The browser gallery page, which every session shares, shows the run as frames on the wall, one per
+provider, filled in as each finishes, with nothing drawn in the terminal.
 The page can also delete a finished run, one image of it, or every finished run of a project, with the image files
 they saved, after a dialog that lists each file. Its Edit prompt button sends the prompt of a run-all.sh run, or of a run a provider script started on its own, again,
 edited, with an aspect ratio and size, to the providers the person picks, and once a run has ended each failed frame has a
@@ -167,12 +181,12 @@ Optional flags:
 In pane mode, providers share a pane only while they overlap in time: each finds this tmux window's pane
 through a registry entry and joins it, and the pane closes once the last provider sharing it
 has finished. Running the provider scripts as separate sequential Bash calls therefore gives a
-pane (or a gallery run) per call, which is why `run-all.sh` is the way to reach more than one provider at once.
+pane (or a round on the Tack board, or a gallery run) per call, which is why `run-all.sh` is the way to reach more than one provider at once.
 
 In pane mode, run-all.sh captures each provider's stderr/stdout under
 `$DISPLAY_PANE_DIR/logs/<provider>.{out,err}` while the pane is open, and errors render as a
-red error banner inline. In the gallery, provider output stays on run-all.sh's own output and
-errors show in the provider's frame of the run. After all providers finish, run-all.sh closes the pane (or
+red error banner inline. In the gallery and with a Tack board, provider output stays on run-all.sh's own output, and
+errors show in the provider's frame of the gallery run. After all providers finish, run-all.sh closes the pane (or
 marks the gallery run finished) and exits with status 0 if every provider succeeded, 1
 otherwise.
 
@@ -182,7 +196,7 @@ letting the offer expire or pressing Esc closes the pane and returns the run's e
 The offer counts down until the first image is on the pane; after that it shows the time budget
 once (`close (up to 45s)`), because a rewritten line erases the pane's images. In the gallery
 the offer is the run's Retry failed button, and run-all.sh makes it only while a gallery page is open;
-with none open, a failed run returns at once.
+with none open, a failed run returns at once. A run on a Tack board makes no offer.
 
 ## Prompting Tips
 
@@ -221,7 +235,7 @@ with none open, a failed run returns at once.
 | `IMAGE_RETRY_DELAY` | 1 | Starting retry delay in seconds; doubles on each attempt |
 | `IMAGE_AVAILABILITY_TTL` | 86400 | Seconds a remembered "default model unavailable" verdict holds; 0 tries the default every run |
 | `DISPLAY_PANE_RETRY_WAIT` | 45 | Seconds the retry offer (the pane's, or the gallery's Retry failed button) stays open after a run-all.sh failure; 0 disables the offer |
-| `IMAGE_DISPLAY` | gallery | Where images show: `gallery` (browser page), `pane` (tmux pane, or inline outside tmux), `none` |
+| `IMAGE_DISPLAY` | auto | Where images show: `auto` (`tack` when `PATH` has Tack's command and it isn't an SSH session, else `gallery`), `tack` (the session's board in the Tack app), `gallery` (browser page), `pane` (tmux pane, or inline outside tmux), `none` |
 
 ## Script Options Reference
 

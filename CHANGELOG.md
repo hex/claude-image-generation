@@ -7,7 +7,12 @@ cover the versions up to 2026.9.1.
 
 ## Unreleased
 
+### Added
+- Image runs can show on a board in [Tack](https://github.com/hex/Tack), a Mac app. Each Claude Code session has its own board. When a run ends, its images go on the board side by side, with labels such as `2B xAI $0.022`, and the board opens. A run on a board starts no gallery server and offers no retry, and the gallery still keeps a record of it.
+- `/claude-image-generation:gallery` opens the browser gallery without a run. Use it to retry, resend or delete a run that went on a Tack board.
+
 ### Changed
+- `IMAGE_DISPLAY` and the **Image display** row in `/config` default to `auto`, which shows runs in Tack when you have Tack's command and in the gallery otherwise. Over SSH it always picks the gallery. Set `gallery` to keep every run in the browser.
 - The README is now a short page: install, the first run, where images show and what the gallery does. The detail moved into `docs/USAGE.md`, `docs/GALLERY.md`, `docs/REFERENCE.md` and `docs/ARCHITECTURE.md`. It no longer lists `/plugin install hex/claude-image-generation`, since Claude Code installs a plugin from a marketplace.
 - The README opens with a banner and an animation of the gallery. `assets/capture/gallery-run.mjs` redraws the animation from the real page.
 
