@@ -679,7 +679,7 @@ wait
 
 ### 3.8 Tack Board
 
-**Setup:** A Mac with Tack open and its command on `PATH`, `IMAGE_DISPLAY` unset, **Image display** in `/config` on `auto`, `python3` 3.9 or later, and keys for Gemini and xAI. Costs three images.
+**Setup:** A new Claude Code session on a Mac with Tack open and its command on `PATH`, `IMAGE_DISPLAY` unset, **Image display** in `/config` on `auto`, `python3` 3.9 or later, and keys for Gemini and xAI. Costs three images.
 
 1. Run `/claude-image-generation:generate-image a red kite over a beach, with Gemini and xAI only`, and stay in the terminal while it draws
 2. Close the board's window, then run `/claude-image-generation:generate-image a blue kite over a beach, with xAI only`

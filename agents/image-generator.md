@@ -71,8 +71,8 @@ You are an image generation agent that creates and edits images using Google Gem
      them out otherwise: the tool falls back to the person's `/config` defaults, so there is
      nothing to ask.
    - It shows the run where `run-all.sh` does: on the session's board in the Tack app when `PATH`
-     has Tack's command, else on the browser gallery, or where `IMAGE_DISPLAY` says. The gallery and
-     the streaming pane make the same retry offer; a board makes none. Its result lists
+     has Tack's command, on the browser gallery otherwise or over SSH, or where `IMAGE_DISPLAY` says.
+     The gallery and the streaming pane make the same retry offer; a board makes none. Its result lists
      each expected file as `saved` or `missing`. Go to step 5 with it. If it refuses the
      call, fix the input from its message rather than retrying unchanged. It never
      overwrites: a refusal that names a path that `already exists` means pick an unused

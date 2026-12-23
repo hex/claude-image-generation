@@ -68,8 +68,7 @@ The `IMAGE_DISPLAY` environment variable sets this. The generate tool also reads
 
 | Value | Where images show |
 | --- | --- |
-| `auto` (default) | `tack` when you have Tack's command, else `gallery`. Over SSH, always `gallery` |
-| `tack` | A board in [Tack](https://github.com/hex/Tack), one per Claude Code session |
+| `auto` (default) or `tack` | A board in [Tack](https://github.com/hex/Tack), one per Claude Code session. Without Tack's command, or with `auto` over SSH, the gallery |
 | `gallery` | One browser page that every Claude Code session shares |
 | `pane` | A tmux pane beside the chat, or inline in the terminal outside tmux |
 | `none` | Nowhere. The images are only saved |
