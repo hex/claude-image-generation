@@ -41,10 +41,11 @@ Options:
                    for google/ and x-ai/ models, fail before their request when the model does
                    not draw it, and openrouter sends it unchecked to any other model
   --size           size tier for every provider: 1K, 2K or 4K; xAI draws 2K for 4K
-  --gemini-extra     extra args passed to gemini.sh     (single shell-split string)
-  --openai-extra     extra args passed to openai.sh     (single shell-split string)
-  --xai-extra        extra args passed to xai.sh        (single shell-split string)
-  --openrouter-extra extra args passed to openrouter.sh (single shell-split string)
+  --gemini-extra     extra args passed to gemini.sh     (one string, split on spaces and tabs)
+  --openai-extra     extra args passed to openai.sh     (one string, split on spaces and tabs)
+  --xai-extra        extra args passed to xai.sh        (one string, split on spaces and tabs)
+  --openrouter-extra extra args passed to openrouter.sh (one string, split on spaces and tabs)
+                     Quotes do not group words, so no value there can hold a space.
                      A provider's own flag in its extra args, such as --image-size for
                      gemini or --size for openai, wins over --aspect-ratio and --size.
   --gallery-run    the id of a gallery run that has ended, to run the providers again in: their

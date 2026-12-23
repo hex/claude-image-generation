@@ -1,6 +1,6 @@
 # Using the plugin
 
-The slash command, the agent, the generate tool and reference images, with examples. The [README](../README.md) covers install and the first run. [REFERENCE.md](REFERENCE.md) lists every flag, variable and default.
+The slash command, the agent, the generate tool and reference images, with examples. The [README](../README.md) covers install and the first run. [REFERENCE.md](REFERENCE.md) lists the flags, variables and defaults, and [GALLERY.md](GALLERY.md#settings) the gallery's variables.
 
 ## Slash command
 

@@ -166,8 +166,9 @@ You are an image generation agent that creates and edits images using Google Gem
    OpenRouter is opt-in, so add it explicitly with `--providers gemini,openai,xai,openrouter`.
    To run a subset of providers, pass `--providers gemini,openai` (comma-separated). To pass
    per-provider tuning flags, use `--gemini-extra "..."`, `--openai-extra "..."`,
-   `--xai-extra "..."`, `--openrouter-extra "..."` — each is a single shell-split string of
-   additional arguments forwarded to that provider (e.g. `--openrouter-extra "--model openai/gpt-image-2"`).
+   `--xai-extra "..."`, `--openrouter-extra "..."`. Each is one string of extra arguments for that
+   provider, such as `--openrouter-extra "--model openai/gpt-image-2"`. The script splits it on
+   spaces and tabs and ignores quotes, so no value in it can hold a space.
 
    ```bash
    # Generate at 4K with Gemini, high quality with OpenAI, 2K with xAI

@@ -1,6 +1,6 @@
 # Reference
 
-Every variable, model, flag and default. The [README](../README.md) covers install and the first run, [USAGE.md](USAGE.md) the workflows and [GALLERY.md](GALLERY.md) the browser gallery.
+Every model, flag and default, and the variables you set, except the gallery's own, which are in [GALLERY.md](GALLERY.md#settings). The [README](../README.md) covers install and the first run, [USAGE.md](USAGE.md) the workflows and [GALLERY.md](GALLERY.md) the browser gallery.
 
 - [Requirements](#requirements), [provider status](#provider-status) and [provider comparison](#provider-comparison)
 - [Model selection](#model-selection) and [model fallback](#model-fallback)
@@ -231,7 +231,7 @@ Control the terminal image display dimensions (in pixels):
 | `DISPLAY_PANE_IMAGE_PCT` | `30` | Image width in the streaming pane under iTerm2, as a percent of the pane width |
 | `DISPLAY_PANE_IMAGE_PX` | `240` | Longest edge, in pixels, of the preview copy the streaming pane draws; sets sharpness, not on-screen size |
 
-The first two apply to inline display (iTerm2, Sixel), to the tmux panes a direct `display_image` or `display_images` call opens, and to Sixel in the streaming pane. Under iTerm2 the streaming pane sizes images with `DISPLAY_PANE_IMAGE_PCT` instead.
+`DISPLAY_IMAGE_WIDTH` applies to inline display (iTerm2, Sixel), to the tmux panes a direct `display_image` or `display_images` call opens, and to Sixel in the streaming pane. `DISPLAY_IMAGE_HEIGHT` applies to inline iTerm2 display only. Kitty graphics use neither. Under iTerm2 the streaming pane sizes images with `DISPLAY_PANE_IMAGE_PCT` instead.
 
 ### Terminal image display
 
@@ -244,6 +244,8 @@ This section describes `IMAGE_DISPLAY=pane`.
 | Ghostty | Kitty graphics | `TERM_PROGRAM=ghostty` |
 | WezTerm | Kitty graphics | `TERM_PROGRAM=WezTerm` |
 | Sixel terminals | Sixel (via img2sixel/chafa/magick) | Tool + terminal detection |
+
+Inside tmux the plugin detects only iTerm2 (`LC_TERMINAL`, `ITERM_SESSION_ID`) and Kitty (`KITTY_WINDOW_ID`). Ghostty, WezTerm and any other terminal use a Sixel tool there, or a line of text when there is none.
 
 When running inside **tmux** (including Claude Code sessions), provider images stream into a shared pane taking 30% of the terminal's longer axis, targeting the originating pane (via `$TMUX_PANE`). Every provider generating at that moment renders into that one pane.
 
@@ -541,7 +543,7 @@ bash scripts/run-all.sh \
 | `--prompt` | text | -- | Yes |
 | `--output-base` | path without extension; each provider saves `<base>-<provider>.png` | -- | Yes |
 | `--input-image` | file path, repeatable; forwarded to every provider in either mode (see [Reference Images and Multi-Image Composition](USAGE.md#reference-images-and-multi-image-composition)) | -- | Edit mode |
-| `--providers` | comma-separated subset of `gemini`, `openai`, `xai`, `openrouter` | `gemini,openai,xai` | No |
+| `--providers` | comma-separated subset of `gemini`, `openai`, `xai`, `openrouter`; the script warns about an unknown name and skips it, and the exit code stays the same | `gemini,openai,xai` | No |
 | `--aspect-ratio` | `W:H` with both sides above zero, for every provider (see [Aspect Ratio and Size](#aspect-ratio-and-size)) | (none) | No |
 | `--size` | `1K`, `2K`, `4K`, for every provider, handed on as `--size-tier` | (none) | No |
 | `--gemini-extra` | one string of extra arguments for `gemini.sh`, split on spaces and tabs | (none) | No |
@@ -559,7 +561,7 @@ Each provider script retries a transient API error (HTTP 429, 500, 502, 503 or 5
 
 Inside a streaming pane, a retry shows on the `waiting on` line as `(retry 2/3)`; once an image is on the pane that line is only written when the next block lands, so a retry that starts between blocks shows only in the final banner or error text.
 
-When a provider run through `run-all.sh` fails outright, its error shows under a red `✗ provider error` heading, and if any provider failed the pane offers `[r] retry failed (xai) · [esc/ctrl-d] close 45s`. The offer counts down until the first image is on the pane; after that it shows the time budget once, as `[r] retry failed (xai) · [esc/ctrl-d] close (up to 45s)`, because a rewritten line erases the pane's images.
+When a provider run through `run-all.sh` fails outright, its error shows under a red heading with its name, such as `✗ xai error`, and if any provider failed the pane offers `[r] retry failed (xai) · [esc/ctrl-d] close 45s`. The offer counts down until the first image is on the pane; after that it shows the time budget once, as `[r] retry failed (xai) · [esc/ctrl-d] close (up to 45s)`, because a rewritten line erases the pane's images.
 
 Pressing `r` re-runs only the failed providers inside the same run; Esc closes the pane and the run returns with what it has. `DISPLAY_PANE_RETRY_WAIT` sets how long the offer stays open (default 45 seconds; 0 disables it), and a run with a failure can take that much longer plus one more provider round.
 

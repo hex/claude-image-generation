@@ -11,7 +11,8 @@ The plugin is organized into Claude Code extension points:
 commands/                      -- Slash command definitions
 agents/                        -- Autonomous agent definitions
 skills/                        -- Skill knowledge and references
-scripts/                       -- Shell scripts for API calls
+scripts/                       -- Provider scripts, run-all.sh, and the display and gallery code
+assets/                        -- README banner and animation, and the script that redraws it
 docs/                          -- Guides: usage, gallery, reference, architecture
 hooks/                         -- Function hooks module registering the generate tool
 tests/                         -- Automated tests (bats, argv.test.ts)
@@ -66,7 +67,7 @@ The watcher renders per-provider colored banners (blue/gray/red/indigo) with mod
 
 A resize wipes those images too, so once a new pane width has held for about half a second the watcher clears the pane and replays every image and error block in the order they were drawn.
 
-Provider scripts emit status events (`querying` / `complete` / `error`) via `display_pane_status` when running under `DISPLAY_PANE_DIR`; otherwise they fall back to `display_image` for direct terminal rendering.
+Provider scripts emit status events (`querying` / `retrying` / `complete` / `error`) via `display_pane_status` when running under `DISPLAY_PANE_DIR`; otherwise they fall back to `display_image` for direct terminal rendering.
 
 ## Versioning
 
