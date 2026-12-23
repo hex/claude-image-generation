@@ -19,8 +19,11 @@ Generate or edit an image based on the user's request.
      the arguments name them; the ratio and size go to every provider. Leave
      them out otherwise: the tool falls back to the person's `/config` defaults, so don't ask
      which provider to use or where to save.
-   - The tool shows the run where `run-all.sh` does (the browser gallery by default, the
-     streaming pane with `IMAGE_DISPLAY=pane`) and makes the same retry offer.
+   - The tool shows the run where `run-all.sh` does: on the session's board in the Tack app when
+     `PATH` has Tack's command, else on the browser gallery, or where `IMAGE_DISPLAY` says. The
+     gallery and the streaming pane make the same retry offer; a board makes none.
+   - A run on a board names each image's label and the board's path in the result's stderr, such as
+     `2B xAI $0.022`. Call the images by those labels.
    - Its result lists each expected file as `saved` or `missing`; go to step 6 with it. If it
      refuses the call, show its message and fix the input rather than retrying unchanged.
      It never overwrites: when the refusal says a file `already exists`, call it again with an
@@ -64,10 +67,10 @@ Generate or edit an image based on the user's request.
       - subject: "Generate image with all providers in parallel"
       - activeForm: "Generating with Gemini, OpenAI, and xAI..."
    b. Mark it in_progress with TaskUpdate.
-   c. Run `scripts/run-all.sh` in a single Bash call. It shows the run on the browser gallery
-      (with `IMAGE_DISPLAY=pane`, it opens the streaming pane and captures provider stdio under
-      `$DISPLAY_PANE_DIR/logs/`), forks all providers in parallel, and finishes the run when
-      every provider has returned:
+   c. Run `scripts/run-all.sh` in a single Bash call. It shows the run on the session's Tack board
+      or the browser gallery (with `IMAGE_DISPLAY=pane`, it opens the streaming pane and captures
+      provider stdio under `$DISPLAY_PANE_DIR/logs/`), forks all providers in parallel, and
+      finishes the run when every provider has returned:
       ```bash
       bash "${CLAUDE_PLUGIN_ROOT}/scripts/run-all.sh" \
         --mode <generate|edit> \
@@ -81,10 +84,11 @@ Generate or edit an image based on the user's request.
       `--openai-extra "..."`, `--xai-extra "..."`, `--openrouter-extra "..."` (e.g.
       `--openrouter-extra "--model openai/gpt-image-2"`).
    d. Mark the task completed when run-all.sh exits. Its exit status reports whether any
-      provider failed. Each provider's error shows in its frame of the run on the gallery page, or inline in the
-      streaming pane as a red banner; in the gallery the providers' output also stays in the
-      Bash call's output. The per-provider logs under `$DISPLAY_PANE_DIR/logs/` exist only in
-      pane mode, while the pane is open: the pane deletes them when it closes.
+      provider failed. Each provider's error shows in its frame of the run on the gallery page, or
+      inline in the streaming pane as a red banner; a Tack board holds only the saved images. With
+      the board or the gallery, the providers' output also stays in the Bash call's output. The
+      per-provider logs under `$DISPLAY_PANE_DIR/logs/` exist only in pane mode, while the pane is
+      open: the pane deletes them when it closes.
       When a provider fails, the pane, or the gallery's Retry failed button while a gallery page is
       open, offers a retry for up to 45 seconds, so the call can return later than the
       slowest provider.
