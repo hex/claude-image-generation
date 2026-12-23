@@ -596,22 +596,31 @@ show_run_in() {
   fi
 }
 
-# Prints the path of the board this Claude session's images go on, named after its project's folder. Runs
-# outside a session, or in one whose id could not name a folder, share a board by day. Usage: __tack_board
+# Prints the path of the board this Claude session's images go on: the one its folder holds already, since
+# Claude runs scripts from any folder, else one named after the working folder. Runs outside a session, or
+# in one whose id could not name a folder, share a board by day and working folder. Usage: __tack_board
 __tack_board() {
-  local session="${CLAUDE_CODE_SESSION_ID:-}" project="${CLAUDE_PROJECT_DIR:-$PWD}"
-  [[ "$session" =~ ^[A-Za-z0-9_-]+$ ]] || session="day-$(date +%Y%m%d)"
-  project="${project%/}"
-  project="${project##*/}"
-  printf '%s/boards/%s/%s.tack' "$(gallery_root)" "$session" "${project:-root}"
+  local session="${CLAUDE_CODE_SESSION_ID:-}" project="${PWD##*/}" folder existing
+  if [[ "$session" =~ ^[A-Za-z0-9_-]+$ ]]; then
+    folder="$(gallery_root)/boards/$session"
+    for existing in "$folder"/*.tack; do
+      [[ -d "$existing" ]] || continue
+      printf '%s' "$existing"
+      return 0
+    done
+  else
+    folder="$(gallery_root)/boards/day-$(date +%Y%m%d)"
+  fi
+  printf '%s/%s.tack' "$folder" "${project:-root}"
 }
 
-# Claims the next run number on <board>, whose folder it makes readable by this user only, and prints it.
+# Claims the next run number in <board>'s folder, which it makes readable by this user only, and prints it.
+# The numbers are the folder's, so a board renamed or remade there never repeats a label.
 # mkdir makes each number's folder once, so runs that finish together get one each, and there is no lock
 # to go stale. A number whose images never reach the board stays claimed. Fails printing why.
 # Usage: __tack_claim_number <board>
 __tack_claim_number() {
-  local numbers="${1%.tack}.runs" n=1 said
+  local numbers="${1%/*}/runs" n=1 said
   said=$(umask 077 && mkdir -p "$numbers" 2>&1) || { echo "$said"; return 1; }
   until said=$(mkdir -m 700 "$numbers/$n" 2>&1); do
     [[ -d "$numbers/$n" ]] || { echo "$said"; return 1; }
@@ -699,15 +708,27 @@ __tack_open_once() {
 # Puts the images the run saved on the session's Tack board, side by side as one round in the order the
 # run names its providers, and opens the board. Each label is the run's number on the board, a letter, the
 # provider and what the image cost, such as "2B xAI $0.022": unique on the board, because tack mark finds
-# an image by its label. Images that are gone, and a run that saved none, leave the board as it is. Says
+# an image by its label. Images that are gone, and a run that saved none, leave the board as it is, and one
+# of a kind Tack cannot show, such as SVG, stays off it, since tack would refuse the others with it. Says
 # on stderr what is on the board, or in tack's words why it is not. Usage: tack_show_run
 tack_show_run() {
-  local provider path board number costs cost label labels="" i
+  local provider path kind board number costs cost label labels="" i
   local letters=ABCDEFGHIJKLMNOPQRSTUVWXYZ
   local -a providers=() paths=() panels=()
   while IFS= read -r provider; do
     path=$(__run_image "$provider")
     [[ -f "$path" ]] || continue
+    kind=$(file -bL --mime-type -- "$path")
+    if [[ "$kind" != image/* || "$kind" == image/svg+xml ]]; then
+      echo "image display: Tack cannot show $path ($kind), so it is not on the board" >&2
+      continue
+    fi
+    # tack reads <file>=<label> up to the first = that ends the name of a file that exists, so a path
+    # holding one could put another file on the board. A link in the run's folder stands in for it.
+    if [[ "$path" == *=* ]]; then
+      ln -s "$path" "$DISPLAY_PANE_DIR/$provider.image"
+      path="$DISPLAY_PANE_DIR/$provider.image"
+    fi
     providers+=("$provider")
     paths+=("$path")
   done < <(jq -r '.providers[]' "$DISPLAY_PANE_DIR/meta.json")
@@ -727,8 +748,9 @@ tack_show_run() {
     panels+=("${paths[$i]}=$label")
   done
 
-  # Of two runs that finish together, the one whose tack new comes second finds the board there.
-  if { [[ -e "$board" ]] || __tack new "$board" || [[ -e "$board" ]]; } &&
+  # Of two runs that finish together, the one whose tack new comes second finds the board there. A board made
+  # where an earlier one was moved away or deleted has yet to be opened.
+  if { [[ -e "$board" ]] || { __tack new "$board" && rm -f "${board%.tack}.opened"; } || [[ -e "$board" ]]; } &&
       __tack_add "$board" -c "${#panels[@]}" "${panels[@]}"; then
     echo "image display: $labels on the Tack board $board" >&2
     __tack_open_once "$board"

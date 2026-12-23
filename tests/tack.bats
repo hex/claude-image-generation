@@ -21,7 +21,8 @@ setup() {
   unset IMAGE_DISPLAY SKIP_DISPLAY DISPLAY_PANE_DIR SSH_CONNECTION SSH_TTY
   export IMAGE_GALLERY_DIR="${BATS_TEST_TMPDIR}/gallery"
   export CLAUDE_CODE_SESSION_ID=session-one
-  export CLAUDE_PROJECT_DIR="${BATS_TEST_TMPDIR}/harbour"
+  mkdir -p "${BATS_TEST_TMPDIR}/harbour/assets"
+  cd "${BATS_TEST_TMPDIR}/harbour"
   export XDG_CACHE_HOME="${BATS_TEST_TMPDIR}/cache"
   export GEMINI_API_KEY="$DUMMY_GEMINI_KEY" OPENAI_API_KEY="$DUMMY_OPENAI_KEY" XAI_API_KEY="$DUMMY_XAI_KEY"
   BOARD="$IMAGE_GALLERY_DIR/boards/session-one/harbour.tack"
@@ -213,7 +214,7 @@ assert_mode() {
   assert_equal "$(find "$IMAGE_GALLERY_DIR/boards" -maxdepth 1 -type d ! -perm 700)" ""
 }
 
-@test "a session's runs share a board Tack is asked to open once, a Tack started since opens it again, and another session has its own" {
+@test "a session's runs share a board from any folder, opened once in each Tack and again when remade, and another session has its own" {
   local base="$OUT"
   for OUT in "$base-1" "$base-2"; do generate gemini; assert_status 0; done
   assert_equal "$(tack_calls new)" "new|$BOARD|"
@@ -227,11 +228,24 @@ add|$BOARD|-c|1|$base-2-gemini.png=2A Gemini ≈ \$0.0336|"
   assert_equal "$(tack_calls open)" "open|$BOARD|
 open|$BOARD|"
 
-  export CLAUDE_CODE_SESSION_ID=session-two
-  local other="$IMAGE_GALLERY_DIR/boards/session-two/harbour.tack"
+  # Claude runs a script itself from whatever folder it is in.
+  cd assets
   OUT="$base-4"
   generate gemini
-  assert_equal "$(tack_calls add | tail -n 1)" "add|$other|-c|1|$base-4-gemini.png=1A Gemini ≈ \$0.0336|"
+  assert_equal "$(tack_calls add | tail -n 1)" "add|$BOARD|-c|1|$base-4-gemini.png=4A Gemini ≈ \$0.0336|"
+  cd ..
+
+  mv "$BOARD" "${BATS_TEST_TMPDIR}/kept.tack"
+  OUT="$base-5"
+  generate gemini
+  assert_equal "$(tack_calls add | tail -n 1)" "add|$BOARD|-c|1|$base-5-gemini.png=5A Gemini ≈ \$0.0336|"
+  assert_equal "$(tack_calls open | wc -l | tr -d ' ')" 3
+
+  export CLAUDE_CODE_SESSION_ID=session-two
+  local other="$IMAGE_GALLERY_DIR/boards/session-two/harbour.tack"
+  OUT="$base-6"
+  generate gemini
+  assert_equal "$(tack_calls add | tail -n 1)" "add|$other|-c|1|$base-6-gemini.png=1A Gemini ≈ \$0.0336|"
   assert_equal "$(tack_calls open | tail -n 1)" "open|$other|"
 }
 
@@ -243,6 +257,23 @@ open|$BOARD|"
   assert_equal "$output" "$OUT-gemini.png"
   assert_equal "$(grep -v -e '^Calling ' -e '^Image saved to: ' -e '^Format: ' "$ERR")" \
     "image display: the images are saved but not on the Tack board $BOARD: the disk is full"
+}
+
+@test "an image Tack cannot show stays off the board without the others, and a path with = names its own image" {
+  local svg run_dir
+  svg=$(printf '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>' | base64)
+  printf '{"data":[{"b64_json":"%s"}]}\n200\n' "$svg" > "$STUBS/xai.answer"
+  # tack reads <file>=<label> up to the first = that ends the name of a file that exists.
+  OUT="${BATS_TEST_TMPDIR}/out/pic=v2"
+  mkdir -p "${BATS_TEST_TMPDIR}/out"
+  echo other > "${BATS_TEST_TMPDIR}/out/pic"
+  generate gemini,xai
+  assert_status 0
+  run_dir=$(echo "$IMAGE_GALLERY_DIR"/runs/*)
+  assert_equal "$(tack_calls add)" "add|$BOARD|-c|1|$run_dir/gemini.image=1A Gemini ≈ \$0.0336|"
+  cmp "$run_dir/gemini.image" "$OUT-gemini.png"
+  assert_equal "$(grep '^image display: ' "$ERR")" "image display: Tack cannot show $OUT-xai.png (image/svg+xml), so it is not on the board
+image display: 1A Gemini ≈ \$0.0336 on the Tack board $BOARD"
 }
 
 @test "a run that is terminated puts the image it saved by then on the board" {

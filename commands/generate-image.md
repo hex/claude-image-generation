@@ -20,10 +20,12 @@ Generate or edit an image based on the user's request.
      them out otherwise: the tool falls back to the person's `/config` defaults, so don't ask
      which provider to use or where to save.
    - The tool shows the run where `run-all.sh` does: on the session's board in the Tack app when
-     `PATH` has Tack's command, else on the browser gallery, or where `IMAGE_DISPLAY` says. The
+     `PATH` has Tack's command, on the browser gallery otherwise or over SSH, or where `IMAGE_DISPLAY` says. The
      gallery and the streaming pane make the same retry offer; a board makes none.
    - A run on a board names each image's label and the board's path in the result's stderr, such as
-     `2B xAI $0.022`. Call the images by those labels.
+     `2B xAI $0.022`. Call the images by those labels. To point at something in one, run `tack list`
+     on that path, then `tack mark` with a mark on its whole label. Don't run `tack new` or `tack add`
+     for images already on the board.
    - Its result lists each expected file as `saved` or `missing`; go to step 6 with it. If it
      refuses the call, show its message and fix the input rather than retrying unchanged.
      It never overwrites: when the refusal says a file `already exists`, call it again with an

@@ -186,7 +186,7 @@ The [gallery guide](GALLERY.md) covers the browser page.
 
 ### Tack boards
 
-[Tack](https://github.com/hex/Tack) is a Mac app that shows images on boards. It needs macOS 27 and Apple silicon. The plugin works with Tack 2026.12.2.
+[Tack](https://github.com/hex/Tack) is a Mac app that shows images on boards. It needs macOS 27 and Apple silicon. The plugin uses only commands that Tack 2026.12.2 already has.
 
 Install the app, then choose **Tack > Install tack command**. That makes the link `~/.local/bin/tack`, so `~/.local/bin` has to be on your `PATH`. The plugin checks that `tack` leads into Tack.app, because ncurses has a command with the same name.
 
@@ -206,11 +206,11 @@ image display: 2A Gemini ≈ $0.0336, 2B xAI $0.022 on the Tack board <path>
 
 `tack mark` finds an image by its label, so you can ask Claude to circle something on `2B xAI $0.022`.
 
-A board holds only saved images. A failed provider's error stays in the run's output, and the run offers no [retry](#retries). If Tack can't take the images, they are still saved, the run keeps its exit status, and stderr gives Tack's reason.
+A board holds only saved images. An image Tack can't show, such as an SVG, stays off the board, and stderr names it. A failed provider's error stays in the run's output, and the run offers no [retry](#retries). If Tack can't take the images, they are still saved, the run keeps its exit status, and stderr gives Tack's reason.
 
 #### Where the boards are
 
-A board is `boards/<session id>/<project>.tack` in [the gallery folder](GALLERY.md#the-gallery-folder), named after the project's folder. Outside a Claude Code session, runs from the same folder share one board per day, `boards/day-<YYYYMMDD>/<folder>.tack`.
+A board is `boards/<session id>/<folder>.tack` in [the gallery folder](GALLERY.md#the-gallery-folder), named after the folder the session's first run started in. Later runs of the session go on it from any folder. If you move or delete the board, the next run makes a new one and opens it. Outside a Claude Code session, runs from the same folder share one board per day, `boards/day-<YYYYMMDD>/<folder>.tack`.
 
 The plugin opens a board once each time Tack starts. If you close its window, later runs still add to the board, but it opens again only after Tack restarts. If you add sheets to a board, later runs go on its first sheet.
 

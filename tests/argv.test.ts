@@ -9,7 +9,7 @@ const ROOT = '/plugin'
 const DEFAULTS = { defaultProviders: 'all', outputDir: '.' }
 const STAMP = '20260925-120000'
 const TOOL = 'mcp__claude-image-generation__generate'
-const SESSION = { CLAUDE_CODE_SESSION_ID: 'session-one', CLAUDE_PROJECT_DIR: '/work/harbour' }
+const SESSION = 'session-one'
 
 // The engine hands an fs hook the path made absolute under the working directory.
 function isAt(path: string, relative: string): boolean {
@@ -180,7 +180,7 @@ describe('generate tool', () => {
     on('fs.stat', async ($, e) => written !== '' && isAt(e.path, written)
       ? { value: { kind: 'file', size: 4, mtimeMs: 0, isLink: false } }
       : { deny: `$.fs.stat(${e.path}) failed: ENOENT` })
-    on('process.hookEnv', async () => ({ value: SESSION }))
+    on('session.id', async () => ({ value: SESSION }))
     on('process.run', async ($, e) => {
       runs.push(e.argv)
       written = 'art/hero-openai.png'
@@ -220,7 +220,7 @@ describe('generate tool', () => {
     const runs: (readonly string[])[] = []
     on('fs.exists', async () => ({ value: false }))
     on('fs.stat', async ($, e) => ({ deny: `$.fs.stat(${e.path}) failed: ENOENT` }))
-    on('process.hookEnv', async () => ({ value: SESSION }))
+    on('session.id', async () => ({ value: SESSION }))
     on('process.run', async ($, e) => {
       runs.push(e.argv)
       return { value: { exitCode: 1, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
@@ -239,7 +239,7 @@ describe('generate tool', () => {
     on('env.get', async ($, e) => ({ value: environment[e.name] }))
     on('fs.exists', async () => ({ value: false }))
     on('fs.stat', async ($, e) => ({ deny: `$.fs.stat(${e.path}) failed: ENOENT` }))
-    on('process.hookEnv', async () => ({ value: SESSION }))
+    on('session.id', async () => ({ value: SESSION }))
     on('process.run', async ($, e) => {
       displays.push(e.init?.env?.IMAGE_DISPLAY)
       return { value: { exitCode: 1, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
@@ -252,13 +252,13 @@ describe('generate tool', () => {
     expect(displays).toEqual(['auto', 'pane'])
   })
 
-  test('the run is told the session and its project folder, which its Tack board is named after, and no other session variable', async ($, on) => {
+  test('the run is told the session, whose Tack board its images go on', async ($, on) => {
     mock.clock(on)
     mock.env(on, {})
     const environments: unknown[] = []
     on('fs.exists', async () => ({ value: false }))
     on('fs.stat', async ($, e) => ({ deny: `$.fs.stat(${e.path}) failed: ENOENT` }))
-    on('process.hookEnv', async () => ({ value: { ...SESSION, CLAUDE_PLUGIN_DATA: '/plugin-data' } }))
+    on('session.id', async () => ({ value: SESSION }))
     on('process.run', async ($, e) => {
       environments.push(e.init?.env)
       return { value: { exitCode: 1, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
@@ -267,7 +267,7 @@ describe('generate tool', () => {
     await $.tool.call({ tool: TOOL, prompt: 'x', providers: ['gemini'], outputBase: 'art/a' })
 
     expect(environments).toEqual([{
-      DISPLAY_IMAGE_TARGET: '/dev/null', IMAGE_DISPLAY: 'auto', CLAUDE_CODE_SESSION_ID: 'session-one', CLAUDE_PROJECT_DIR: '/work/harbour',
+      DISPLAY_IMAGE_TARGET: '/dev/null', IMAGE_DISPLAY: 'auto', CLAUDE_CODE_SESSION_ID: 'session-one',
     }])
   })
 })
